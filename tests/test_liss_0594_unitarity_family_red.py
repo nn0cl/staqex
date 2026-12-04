@@ -9,8 +9,11 @@ compatibility module. No production module layout is prescribed.
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -46,6 +49,52 @@ _IMPLEMENTATION_HELPERS = {
     "_op_name",
     "_children",
 }
+
+_UNITARITY_PATHS = {
+    "compiler/staqex/unitarity_check.py": "aa81cb2059c4637cda4b4b586bcbb27deb85a8608b8b35a0ae8413d3fcf48102",
+    "compiler/staqex/unitarity_ast.py": "21c64e253974e7a6654b340fa47eb7d1b0505ba9388796f5874311d2c2a88476",
+    "compiler/staqex/unitarity_closed.py": "35c760036dd633887404b57fc3a363bfb211a93c3c263f58dc2f1625b760e927",
+    "compiler/staqex/unitarity_expression.py": "9da5269596155f334cefd4641d491eebbebe43cd681c2bda9cd9173c89c998d6",
+    "compiler/staqex/unitarity_lineage.py": "07007ed7709482254859067826d07fb6ddb6a6e9875d4b02245535a03273b9df",
+    "compiler/staqex/unitarity_operators.py": "06d86fee8520d344636db717cae9fcde20cef79ed1ef6b51f5230e5cd5ce600a",
+    "compiler/staqex/unitarity_transparency.py": "88856953ceb5013244fe8ab1ba9e2ae79034ac1ca64ad652fc967503150c6359",
+}
+_PRE_SPLIT_SHA = "5b143ef91ee4513ed9514f915935f6f72b823bff04d28253cb7e7160d335c3ea"
+_PRE_SPLIT_COMMIT = "3a2b0bf71528108085ebdce8ce053d647fd5a330"
+
+
+def _source_shape(root: Path, shape: str) -> Path:
+    """Build distinct, real source roots without rewriting frozen fixtures."""
+    source = _REPO / "compiler/staqex"
+    destination = root / "compiler/staqex"
+    destination.mkdir(parents=True)
+    for path in source.glob("*.py"):
+        if not path.name.startswith("unitarity_") and path.name != "unitarity_check.py":
+            shutil.copyfile(path, destination / path.name)
+    if shape == "pre":
+        raw = subprocess.check_output(
+            ["git", "show", f"{_PRE_SPLIT_COMMIT}:compiler/staqex/unitarity_check.py"],
+            cwd=_REPO,
+        )
+        assert hashlib.sha256(raw).hexdigest() == _PRE_SPLIT_SHA
+        (destination / "unitarity_check.py").write_bytes(raw)
+    else:
+        for relative in _UNITARITY_PATHS:
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(_REPO / relative, target)
+        for relative, expected in _UNITARITY_PATHS.items():
+            assert hashlib.sha256((root / relative).read_bytes()).hexdigest() == expected
+    assert (destination / "unitarity_check.py").is_file()
+    if shape == "pre":
+        assert {path.name for path in destination.glob("unitarity_*.py")} == {"unitarity_check.py"}
+    else:
+        assert {path.relative_to(root).as_posix() for path in destination.glob("unitarity_*.py")} == set(_UNITARITY_PATHS)
+    return root
+
+
+def _unitarity_source_paths(root: Path) -> set[str]:
+    return {path.relative_to(root).as_posix() for path in (root / "compiler/staqex").glob("unitarity_*.py")}
 
 
 def _unitarity_diagnostics(source: str) -> list[dict[str, object]]:
@@ -206,32 +255,66 @@ def test_phase1_structure_moves_recursive_walker_out_of_public_module() -> None:
     module layout.
     """
     tree = ast.parse(_SOURCE_MODULE.read_text(encoding="utf-8"))
-    module_functions = {
-        node.name
-        for node in tree.body
+    all_function_definitions = [
+        node
+        for node in ast.walk(tree)
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    retained_helpers = sorted(module_functions & _IMPLEMENTATION_HELPERS)
+    ]
+    retained_helpers = sorted(
+        {node.name for node in all_function_definitions} & _IMPLEMENTATION_HELPERS
+    )
     assert retained_helpers == [], (
         "private Unitarity implementation bodies still live in the public "
         f"facade: {retained_helpers}"
     )
 
+    # `_op_name` also exists in the unrelated physical-axiom family. Treat
+    # that known owner separately while leaving destination filenames open.
+    unrelated_owners = {
+        "_op_name": {Path("compiler/staqex/physical_axioms.py")},
+    }
     package_sources = sorted((_REPO / "compiler/staqex").rglob("*.py"))
-    definitions: dict[str, list[Path]] = {name: [] for name in _IMPLEMENTATION_HELPERS}
+    definitions: dict[str, list[tuple[Path, bool]]] = {
+        name: [] for name in _IMPLEMENTATION_HELPERS
+    }
     for source_path in package_sources:
         source_tree = ast.parse(source_path.read_text(encoding="utf-8"))
-        for node in source_tree.body:
+        for node in ast.walk(source_tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if node.name in definitions:
-                    definitions[node.name].append(source_path)
+                    is_top_level = node in source_tree.body
+                    definitions[node.name].append((source_path, is_top_level))
 
-    duplicate_owners = {
-        name: [path.relative_to(_REPO).as_posix() for path in paths]
-        for name, paths in definitions.items()
-        if len(paths) > (2 if name == "_children" else 1)
-    }
-    assert duplicate_owners == {}, f"multiple live helper owners: {duplicate_owners}"
+    invalid_owners = {}
+    for name, owners in definitions.items():
+        unrelated = unrelated_owners.get(name, set())
+        target_owners = [
+            (path, is_top_level)
+            for path, is_top_level in owners
+            if path.relative_to(_REPO) not in unrelated
+        ]
+        unrelated_matches = [
+            (path.relative_to(_REPO), is_top_level)
+            for path, is_top_level in owners
+            if path.relative_to(_REPO) in unrelated
+        ]
+        actual_unrelated = {path for path, _ in unrelated_matches}
+        if (
+            len(target_owners) != 1
+            or not target_owners[0][1]
+            or actual_unrelated != unrelated
+            or len(unrelated_matches) != len(unrelated)
+            or not all(is_top_level for _, is_top_level in unrelated_matches)
+        ):
+            invalid_owners[name] = [
+                f"{path.relative_to(_REPO).as_posix()}"
+                f" ({'module' if is_top_level else 'nested'})"
+                for path, is_top_level in owners
+            ]
+    assert invalid_owners == {}, (
+        "each private implementation helper must have exactly one "
+        f"module-level owner: {invalid_owners}"
+    )
 
 
 FOLLOW_ON_TEST_PATH = "tests/test_liss_0594_unitarity_family_red.py"
@@ -341,3 +424,128 @@ def test_guard_compatibility_rejects_a_missing_follow_on_artifact(
 
     with pytest.raises(AssertionError, match="artifact missing"):
         guard.new_test_paths()
+
+
+@pytest.mark.parametrize("shape", ["pre", "post"], ids=["pre-split", "post-split"])
+def test_s01_s03_real_source_roots_preserve_distinct_historical_and_successor_shapes(
+    tmp_path: Path, shape: str
+) -> None:
+    root = _source_shape(tmp_path / shape, shape)
+    source_paths = _unitarity_source_paths(root)
+    if shape == "pre":
+        assert source_paths == {"compiler/staqex/unitarity_check.py"}
+        assert hashlib.sha256((root / "compiler/staqex/unitarity_check.py").read_bytes()).hexdigest() == _PRE_SPLIT_SHA
+    else:
+        assert source_paths == set(_UNITARITY_PATHS)
+
+
+def test_s04_historical_readonly_consumer_keeps_the_original_facade_bytes(
+    tmp_path: Path,
+) -> None:
+    """The old source path remains historical evidence after the split."""
+    from tests import liss_0591_guard_support as primary
+
+    pre = _source_shape(tmp_path / "pre", "pre")
+    post = _source_shape(tmp_path / "post", "post")
+    expected = (pre / "compiler/staqex/unitarity_check.py").read_bytes()
+    assert primary.readonly_bytes(pre, "compiler/staqex/unitarity_check.py") == expected
+    assert primary.readonly_bytes(post, "compiler/staqex/unitarity_check.py") == expected
+
+
+def test_s05_production_inventory_accepts_only_the_exact_successor_modules(
+    tmp_path: Path,
+) -> None:
+    from tests import liss_0591_guard_support as primary
+
+    root = _source_shape(tmp_path / "post", "post")
+    historical = set(primary.baseline()["production_paths"])
+    successors = set(_UNITARITY_PATHS) - {"compiler/staqex/unitarity_check.py"}
+    candidate = historical | successors
+    assert primary.production_paths(root, candidate) == historical
+    assert primary.unitarity_source_paths(root) == successors
+
+
+def test_s06_private_helper_edges_and_public_consumers_are_inventoried() -> None:
+    """Static imports expose the exact internal helpers; external callers stay public."""
+    expected_internal = {
+        "unitarity_check.py": {
+            "unitarity_closed": {"_is_numeric_lit", "_lit_value"},
+            "unitarity_expression": {"_check_expr_unitarity"},
+            "unitarity_lineage": {
+                "_check_measure_target", "_expr_is_classical_scalar", "_expr_is_quantum"
+            },
+        },
+        "unitarity_expression.py": {
+            "unitarity_ast": {"_children", "_op_name"},
+            "unitarity_closed": {
+                "_lambda_collapses_bits", "_lambda_is_constant", "_when_collapses"
+            },
+            "unitarity_lineage": {"_expr_is_quantum"},
+            "unitarity_operators": {
+                "_check_apply_unitary", "_check_hamiltonian_hermitian"
+            },
+            "unitarity_transparency": {"_expr_is_transparent"},
+        },
+        "unitarity_closed.py": {"unitarity_ast": {"_children"}},
+        "unitarity_lineage.py": {"unitarity_ast": {"_op_name"}},
+        "unitarity_transparency.py": {
+            "unitarity_ast": {"_op_name"},
+            "unitarity_lineage": {"_QUANTUM_OPS"},
+        },
+        "unitarity_ast.py": {},
+        "unitarity_operators.py": {},
+    }
+    actual_internal: dict[str, dict[str, set[str]]] = {}
+    for source in sorted((_REPO / "compiler/staqex").glob("unitarity_*.py")):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        edges: dict[str, set[str]] = {}
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:
+                if node.module.startswith("unitarity_"):
+                    edges[node.module] = {alias.name for alias in node.names}
+        actual_internal[source.name] = edges
+    assert actual_internal == expected_internal
+
+    external_facade_imports: set[tuple[str, str]] = set()
+    for source in sorted((_REPO / "compiler").rglob("*.py")) + sorted((_REPO / "tests").rglob("*.py")):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module in {
+                "compiler.staqex.unitarity_check", "staqex.unitarity_check"
+            }:
+                external_facade_imports.update((node.module, alias.name) for alias in node.names)
+    assert external_facade_imports == {
+        ("compiler.staqex.unitarity_check", "check_unitarity")
+    }
+
+
+@pytest.mark.parametrize("relative", sorted(_UNITARITY_PATHS))
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_s08_successor_reader_rejects_missing_or_mutated_source(
+    tmp_path: Path, relative: str, mutation: str
+) -> None:
+    from tests import liss_0591_guard_support as primary
+
+    root = _source_shape(tmp_path / "post", "post")
+    path = root / relative
+    expected = (_REPO / relative).read_bytes()
+    if mutation == "missing":
+        path.unlink()
+        with pytest.raises((AssertionError, FileNotFoundError)):
+            primary.readonly_bytes(root, relative)
+    else:
+        path.write_bytes(expected + b"\n# unauthorized source mutation\n")
+        with pytest.raises(AssertionError):
+            primary.readonly_bytes(root, relative)
+
+
+def test_s08_successor_inventory_rejects_an_unexpected_module(tmp_path: Path) -> None:
+    from tests import liss_0591_guard_support as primary
+
+    root = _source_shape(tmp_path / "post", "post")
+    extra = "compiler/staqex/unitarity_unreviewed.py"
+    target = root / extra
+    target.write_text("# unexpected source\n", encoding="utf-8")
+    candidate = set(primary.baseline()["production_paths"]) | (set(_UNITARITY_PATHS) - {"compiler/staqex/unitarity_check.py"}) | {extra}
+    with pytest.raises(AssertionError):
+        primary.production_paths(root, candidate)

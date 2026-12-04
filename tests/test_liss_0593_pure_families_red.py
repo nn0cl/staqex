@@ -312,10 +312,23 @@ def test_f04_f05_cold_actual_consumer_imports(first):
 
 
 def test_f06_other_production_and_original_non_target_bodies_are_frozen():
-    assert set(guard.baseline()["production_sha256"]) == set(subprocess.check_output(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "compiler"], cwd=guard.ROOT, text=True).splitlines())
+    primary = importlib.import_module("tests.liss_0591_guard_support")
+    actual_paths = set(subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "compiler"],
+        cwd=guard.ROOT, text=True).splitlines())
+    expected_successors = (
+        set(primary.UNITARITY_SUCCESSORS)
+        if primary.unitarity_source_shape(guard.ROOT) == "post"
+        else set()
+    )
+    assert set(guard.baseline()["production_sha256"]) | expected_successors == actual_paths
     for path, digest in guard.baseline()["production_sha256"].items():
-        assert guard.sha(guard.readonly_bytes(guard.ROOT, path)) == digest, path
+        data = (
+            primary.historical_unitarity_facade_bytes(guard.ROOT)
+            if path == primary.UNITARITY_FACADE
+            else guard.readonly_bytes(guard.ROOT, path)
+        )
+        assert guard.sha(data) == digest, path
 
 
 def test_f10_no_production_test_guard_or_historical_fixture_edit_during_red():

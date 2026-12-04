@@ -2,8 +2,8 @@
 
 - Local issue ID: LISS-0594
 - GitHub issue: none; local planning
-- Status: in_progress — GU supplement verification after Active-Red renewal accepted through `a544e2a9`; main decomposition remains Phase 1 Red
-- Phase: Phase 1 Red
+- Status: in_progress — source split and accepted LISS-0595 guard compatibility are in Phase 2 Green implementation
+- Phase: Phase 2 Green / implementation in progress
 - Type: behavior-preserving source decomposition
 - Priority: WP-0175 candidate 4; ordering is inventory guidance, not an implementation commitment
 - Initial / current planning size: L / L; no reclassification
@@ -14,6 +14,7 @@
 - Related branch: `codex/liss-0594-unitarity-family-design`
 - Specification: [accepted U01–U10](../specs/unitarity-check-family-separation.md)
 - Design intake / trace: [2026-10-23](../collaboration/traces/2026-10-23-liss-0594-unitarity-family-design.md)
+- Guard compatibility supplement: [LISS-0595 S01–S11 proposal](LISS-0595-unitarity-source-split-guard-compatibility.md)
 
 ## Scope and decision boundary
 
@@ -725,3 +726,54 @@ implementation, commit, or remote delivery.
 - Next gate: separate approval to commit this acceptance/status record and
   rerun blocking checks at the resulting actual SHA. No push, PR, or merge is
   authorized.
+
+## Corrected main-cohort Phase 1 Red correction and re-review (2026-12-01)
+
+- Approval: Adjudicator authorized limited test correction and re-review on
+  2026-12-01. Human acceptance of this exact corrected cohort remains pending.
+- Review route: `same_context` per `runtime-routing.toml`; this is weaker than
+  separate-context review. The reviewer re-read the accepted U01–U10 spec,
+  issue, corrected test, and verification output from disk.
+- Correction: the structural acceptance check now detects nested helper
+  definitions in the public facade and requires exactly one module-level
+  definition for each named implementation helper across `compiler/staqex`.
+  The `_children` duplicate-owner exception was removed. Private import aliases
+  are consumer edges rather than implementation owners; U02 requires those
+  edges to be inventoried and covered by consumer checks separately.
+- Findings: the previous gaps are closed. The test remains destination-name
+  independent and records the known unrelated `_op_name` owner explicitly.
+  The immutable pre-implementation control still fails for the intended
+  reason: helper bodies reside in `unitarity_check.py`. No test was changed to
+  accommodate a production behavior change.
+- Test artifact SHA-256:
+  `fa53097989f1e2eeb3752550adf3028125a03bbfd5353e08e0d9e0362623e216`.
+- Focused LISS-0594 plus LISS-0411/0436/0376 and inherited LISS-0591/0592/0593
+  guard suites: 371 passed / 1 expected structural Red in 97.98s. No other
+  failure was observed. Environment: Darwin arm64, CPython 3.12.6, pytest
+  9.0.3; tested working tree based on HEAD
+  `3a2b0bf71528108085ebdce8ce053d647fd5a330`.
+- `git diff --check`: passed. The initial lifecycle check correctly rejected
+  the expired 2026-11-20 deadline. Following explicit Adjudicator approval,
+  `review_by` is renewed to 2026-12-08; the updated lifecycle check passed.
+- Re-review disposition: pass; human acceptance of the exact corrected test
+  cohort is the next test gate. The separate Phase 2 implementation approval
+  was received on 2026-12-01 and is active, but source-split Green is blocked
+  on a separate guard-compatibility supplement.
+
+## Corrected Phase 1 Red cohort accepted (2026-12-01)
+
+- Approval: Adjudicator accepted the exact corrected Phase 1 Red cohort on
+  2026-12-01, SHA-256
+  `6a2d6e00d960161205185c36ae4de24a34d9ed23abfbf536b257aa270e767007`.
+- Accepted review: [same-context review packet](../collaboration/reviews/2026-12-01-liss-0594-phase1-red-review.md).
+- Accepted evidence: focused characterization/consumer set 30 passed; the
+  immutable pre-split source control reproduced the intended structural Red;
+  spec verification 161/161, Python compilation, Ruff, Active-Red lifecycle,
+  document lifecycle, and `git diff --check` passed.
+- This acceptance covers the corrected LISS-0594 Phase 1 Red cohort only. It
+  does not authorize changing LISS-0591/0592/0593 guards or fixtures. Those
+  changes are in the separately accepted LISS-0595 Phase 0 scope and still
+  require explicit Phase 1 Red execution approval.
+- The structural cohort now passes in the split-source worktree and its
+  Active-Red exclusion was retired. This does not establish full Phase 2 Green
+  because inherited guard suites still reject the source inventory.

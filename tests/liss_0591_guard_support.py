@@ -2,7 +2,6 @@
 
 import ast
 from tests.liss_0593_guard_support import NEW_TESTS as _semantic_tests, NEW_FIXTURES as _semantic_fixtures
-import copy
 import hashlib
 import json
 from pathlib import Path
@@ -11,10 +10,22 @@ import tempfile
 import textwrap
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_EVIDENCE_ROOT = ROOT
 FIXTURES = ROOT / "tests/fixtures/liss_0591"
 PARSER = "compiler/staqex/parser.py"
 OPERATORS = "compiler/staqex/parsing/operators.py"
 CONTEXT = "compiler/staqex/parsing/operator_context.py"
+UNITARITY_FACADE = "compiler/staqex/unitarity_check.py"
+UNITARITY_SUCCESSORS = {
+    "compiler/staqex/unitarity_ast.py": "21c64e253974e7a6654b340fa47eb7d1b0505ba9388796f5874311d2c2a88476",
+    "compiler/staqex/unitarity_closed.py": "35c760036dd633887404b57fc3a363bfb211a93c3c263f58dc2f1625b760e927",
+    "compiler/staqex/unitarity_expression.py": "9da5269596155f334cefd4641d491eebbebe43cd681c2bda9cd9173c89c998d6",
+    "compiler/staqex/unitarity_lineage.py": "07007ed7709482254859067826d07fb6ddb6a6e9875d4b02245535a03273b9df",
+    "compiler/staqex/unitarity_operators.py": "06d86fee8520d344636db717cae9fcde20cef79ed1ef6b51f5230e5cd5ce600a",
+    "compiler/staqex/unitarity_transparency.py": "88856953ceb5013244fe8ab1ba9e2ae79034ac1ca64ad652fc967503150c6359",
+}
+UNITARITY_SOURCE_PATHS = {UNITARITY_FACADE, *UNITARITY_SUCCESSORS}
+UNITARITY_FACADE_SHA256 = "aa81cb2059c4637cda4b4b586bcbb27deb85a8608b8b35a0ae8413d3fcf48102"
 IMPORT = "from .parsing.operators import _legacy_parse_operator_expression as _operator_parse_successor\n"
 BLOCK = '''    _legacy_parse_operator_expression = _operator_parse_successor
 
@@ -157,6 +168,12 @@ def parser_bytes(directory):
 
 
 def readonly_bytes(directory, path):
+    path = str(path)
+    if path == UNITARITY_FACADE:
+        return historical_unitarity_facade_bytes(directory)
+    if path in UNITARITY_SUCCESSORS:
+        assert unitarity_source_shape(directory) == "post", "successor source missing"
+        return (Path(directory) / path).read_bytes()
     if path in ('compiler/staqex/scientific_semantic/legacy.py', 'compiler/staqex/scientific_semantic/fingerprint.py', 'compiler/staqex/scientific_semantic/builder.py'):
         from tests.liss_0593_guard_support import readonly_bytes as semantic_bytes
         return semantic_bytes(directory, path)
@@ -169,6 +186,51 @@ def readonly_bytes(directory, path):
     return (Path(directory) / path).read_bytes()
 
 
+def unitarity_source_shape(directory):
+    """Validate the exact original or reviewed split source tree from real files."""
+    directory = Path(directory)
+    facade = directory / UNITARITY_FACADE
+    assert facade.is_file(), "unitarity facade missing"
+    source_files = {
+        path.relative_to(directory).as_posix()
+        for path in (directory / "compiler/staqex").glob("unitarity_*.py")
+    }
+    original_hash = baseline()["readonly_sha256"][UNITARITY_FACADE]
+    facade_hash = sha(facade.read_bytes())
+    if source_files == {UNITARITY_FACADE} and facade_hash == original_hash:
+        return "pre"
+
+    assert source_files == UNITARITY_SOURCE_PATHS, "unauthorized/mixed unitarity source paths"
+    for relative, expected in UNITARITY_SUCCESSORS.items():
+        source = directory / relative
+        assert source.is_file(), f"unitarity successor missing: {relative}"
+        assert sha(source.read_bytes()) == expected, f"unapproved unitarity successor bytes: {relative}"
+    assert facade_hash == UNITARITY_FACADE_SHA256, "unapproved unitarity facade bytes"
+    return "post"
+
+
+def unitarity_source_paths(directory):
+    """Return only added successor modules; the historical facade stays frozen."""
+    if unitarity_source_shape(directory) == "pre":
+        return set()
+    return set(UNITARITY_SUCCESSORS)
+
+
+def historical_unitarity_facade_bytes(directory):
+    """Project the exact old facade bytes while validating the live source shape."""
+    directory = Path(directory)
+    shape = unitarity_source_shape(directory)
+    current = (directory / UNITARITY_FACADE).read_bytes()
+    if shape == "pre":
+        return current
+    original = subprocess.check_output(
+        ["git", "show", f"{baseline()['base']}:{UNITARITY_FACADE}"],
+        cwd=SOURCE_EVIDENCE_ROOT,
+    )
+    assert sha(original) == baseline()["readonly_sha256"][UNITARITY_FACADE], "historical unitarity evidence changed"
+    return original
+
+
 def parser_context_paths(directory):
     directory = Path(directory)
     if (directory / CONTEXT).exists():
@@ -179,8 +241,16 @@ def parser_context_paths(directory):
 
 def production_paths(directory, paths):
     paths = set(paths)
-    assert paths - parser_context_paths(directory) == set(baseline()["production_paths"]), "unexpected production path"
-    return paths - parser_context_paths(directory)
+    parser_context = parser_context_paths(directory)
+    successors = set(UNITARITY_SUCCESSORS) & paths
+    if successors:
+        assert successors == set(UNITARITY_SUCCESSORS), "missing unitarity successor path"
+        assert unitarity_source_shape(directory) == "post"
+    expected = set(baseline()["production_paths"]) | successors
+    assert paths - parser_context == expected, "unexpected production path"
+    # Keep the predecessor API's historical inventory as its return value;
+    # the successor paths are validated here and exposed separately.
+    return set(baseline()["production_paths"])
 
 
 def copy_parser_dependencies(origin, destination):
@@ -194,6 +264,38 @@ def copy_parser_dependencies(origin, destination):
         if source.is_file() and not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source.read_bytes())
+    destination = Path(destination)
+    facade = destination / UNITARITY_FACADE
+    source_files = {
+        path.relative_to(destination).as_posix()
+        for path in (destination / "compiler/staqex").glob("unitarity_*.py")
+    }
+    successors = set(UNITARITY_SUCCESSORS)
+    if not facade.is_file():
+        assert not source_files, "orphan unitarity sources without facade"
+        return
+
+    facade_sha = sha(facade.read_bytes())
+    original_sha = baseline()["readonly_sha256"][UNITARITY_FACADE]
+    if facade_sha == original_sha:
+        assert source_files == {UNITARITY_FACADE}, "mixed pre-split unitarity source shape"
+        return
+
+    assert facade_sha == UNITARITY_FACADE_SHA256, "unapproved unitarity facade bytes"
+    assert source_files <= UNITARITY_SOURCE_PATHS, "unauthorized unitarity source path"
+    for relative in source_files & successors:
+        assert sha((destination / relative).read_bytes()) == UNITARITY_SUCCESSORS[relative], (
+            f"unapproved copied unitarity source: {relative}"
+        )
+    for relative, expected in UNITARITY_SUCCESSORS.items():
+        source = SOURCE_EVIDENCE_ROOT / relative
+        target = destination / relative
+        assert sha(source.read_bytes()) == expected, f"unapproved unitarity source: {relative}"
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+        assert sha(target.read_bytes()) == expected, f"unapproved copied unitarity source: {relative}"
+    assert unitarity_source_shape(destination) == "post"
 
 
 def carrier_after(path):
@@ -205,8 +307,8 @@ def carrier_after(path):
         text = replace_once(text, anchor, replacement)
         text = replace_once(text, "    return destination\n", "    from tests.liss_0591_guard_support import copy_parser_dependencies\n    copy_parser_dependencies(origin, destination)\n    return destination\n")
     elif path.endswith("test_liss_0590_operator_ownership_red.py"):
-        text = replace_once(text, "import importlib\n", "import importlib\nfrom tests.liss_0591_guard_support import parser_context_paths\n")
-        text = replace_once(text, "<= {guard.CONTEXT}", "<= {guard.CONTEXT} | parser_context_paths(guard.ROOT)")
+        text = replace_once(text, "import importlib\n", "import importlib\nfrom tests.liss_0591_guard_support import parser_context_paths, unitarity_source_paths\n")
+        text = replace_once(text, "<= {guard.CONTEXT}", "<= {guard.CONTEXT} | parser_context_paths(guard.ROOT) | unitarity_source_paths(guard.ROOT)")
     elif path.endswith("test_liss_0585_tensor_guard_migration_red.py"):
         text = replace_once(text, '\n\n@pytest.fixture(name="guarded")', '\n    from tests.liss_0591_guard_support import copy_parser_dependencies\n    copy_parser_dependencies(origin, destination)\n\n\n@pytest.fixture(name="guarded")')
     elif path.endswith("liss_0592_guard_support.py"):

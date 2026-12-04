@@ -7,6 +7,160 @@ Record meta-level patterns only. No session transcripts.
 
 ## Lesson
 
+- Date:2026-12-04
+- Class:split-consumer-inventory-must-validate-exact-successors
+- Pattern:historical file inventories can fail after a reviewed source split
+  because the guard recognizes only old paths; broad path-set relaxation would
+  hide unrelated additions.
+- What later design or implementation must do:validate the complete reviewed
+  source shape first, add only hash-pinned successors to the path inventory,
+  and keep historical reads projected to original evidence bytes.
+- Source issue or work plan:LISS-0595 S12/S13 F06/F10.
+- Status:applied; S12 validates the exact six successors and S13 accepts only
+  the exact carrier SHA while preserving the historical projection.
+
+## Lesson
+
+- Date:2026-12-04
+- Class:red-candidate-must-match-live-carrier-composition
+- Pattern:an exact-byte guard may compare a live support carrier to a test-side
+  generated candidate; changing the implementation without updating that
+  candidate makes Green impossible even when direct behavior tests pass.
+- What later design or implementation must do:inventory raw carrier hashes and
+  generated candidate functions during Phase 0; when the approved behavior
+  changes a carrier, cover both direct consumer behavior and exact expected
+  composition in Phase 1, including the candidate's Active-Red lifecycle.
+- Source issue or work plan:LISS-0595 G05 copied-root composition.
+- Status:applied; the accepted G05 correction uses the same live helper and
+  exact candidate composition, with all exact-byte checks passing.
+
+## Lesson
+
+- Date:2026-12-04
+- Class:red-test-must-exercise-live-implementation-boundary
+- Pattern:a copied-root regression test can use a locally generated candidate
+  that remains stale after the live support implementation changes, so a Red
+  result no longer measures the code being implemented.
+- What later design or implementation must do:identify the actual live module
+  and consumer entrypoint during Phase 0; make the accepted Red test call that
+  same boundary; ensure candidate generators are only used when the
+  implementation contract explicitly targets the generated artifact.
+- Source issue or work plan:LISS-0595 copied-root helper scope correction.
+- Status:applied; approved follow-up changes only the helper binding, and the
+  exact test ID now invokes the live shared copy helper.
+
+## Lesson
+
+- Date:2026-12-03
+- Class:active-red-phase-sync-on-correction
+- Pattern:when a bounded Phase 1 correction is reopened while earlier Red nodes
+  remain active, changing only the new entries leaves the manifest inconsistent
+  with the issue's current phase.
+- What later design or implementation must do:keep every active-Red entry for
+  the issue aligned to its current phase marker, preserve each exact node ID
+  and review condition, then run the lifecycle checker before reporting the
+  Red artifact as reviewable.
+- Source issue or work plan:LISS-0595 copied-root helper scope correction.
+- Status:applied; the current LISS-0595 Active-Red entry matches `Phase 1 Red
+  supplement for F06/F10`, and `check-test-lifecycle.py` passes.
+
+## Lesson
+
+- Date:2026-12-03
+- Class:historical-inventory-return-with-successor-validation
+- Pattern:a successor source split can add exact production paths while an
+  unchanged predecessor consumer still requires its historical inventory as
+  the return value of a shared helper.
+- What later design or implementation must do:keep the predecessor inventory
+  query stable, validate the complete actual inventory against the exact
+  historical-plus-successor set, and expose successor paths as a separate
+  projection. Exercise both the historical consumer and the successor-shape
+  negative controls. Do not rewrite predecessor records or hide additions
+  behind a broad exception.
+- Source issue or work plan:LISS-0595 S05/S07, R06 inventory correction.
+- Status:applied in the reviewed Phase 1 projection; accepted 2026-12-03.
+
+## Lesson
+
+- Date:2026-12-03
+- Class:copied-consumer-root-successor-closure
+- Pattern:inherited copied-root consumers can include the changed facade but
+  omit newly declared sibling modules because their setup copies only
+  predecessor manifests; a strict validator then correctly rejects the mixed
+  tree before the historical reader runs.
+- What later design or implementation must do:inventory every copied-root
+  constructor and its actual source closure during Phase 0. Compose the exact
+  successor paths into each affected root, validate each pinned digest and the
+  complete shape before invoking consumers, and keep pre/post source shapes
+  distinct. Do not weaken the reader to accept missing siblings.
+- Source issue or work plan:LISS-0595 S07 / WP-0175.
+- Status:applied in the accepted S07 Red composition; Phase 2 copy behavior
+  and inherited consumer acceptance remain in progress.
+
+## Lesson
+
+- Date:2026-12-01
+- Class:negative-control-must-assert-rejection
+- Pattern:a mutated-artifact negative control can accidentally assert that a
+  reader returns normalized/original bytes, which allows the test to pass only
+  when the reader silently accepts the mutation and makes correct rejection
+  fail.
+- What later design or implementation must do:write each mutation control as
+  an observable rejection assertion against the real consumer; first verify
+  that the unchanged consumer fails because it does not reject, then confirm
+  the corrected behavior passes. Keep positive projection tests separate from
+  changed-byte rejection tests.
+- Source issue or work plan:LISS-0595 S08 Phase 1 correction.
+- Status:applied in the corrected assertion and same-context re-review; the
+  Adjudicator accepted the corrected cohort before Phase 2 resumed.
+
+## Lesson
+
+- Date:2026-12-01
+- Class:frozen-live-carrier-vs-successor-composition
+- Pattern:a predecessor suite may freeze the bytes of a live support carrier
+  while a successor compatibility contract requires that carrier to compose
+  an exact new projection; preserving its old digest then makes the accepted
+  consumer behavior impossible to satisfy.
+- What later design or implementation must do:identify and classify live
+  carrier files separately from immutable historical snapshots during Phase 0.
+  For every live carrier that must change, specify the exact raw composition
+  expectation and keep all unrelated carrier digests fixed before Phase 1
+  acceptance. Do not discover required carrier changes only after Green begins.
+- Source issue or work plan:LISS-0595 / LISS-0593 G01/G05.
+- Status:applied to exact G01 and G05 corrected compositions; the 16 O07
+  consumer failures remain explicit blockers and are not waived.
+
+## Lesson
+
+- Date:2026-12-01
+- Class:split-guard-dual-source-projection
+- Pattern:an approved source split can make a predecessor's exact-byte reader
+  reject the new facade and new modules even when runtime behavior is unchanged;
+  testing only the successor shape can also accidentally obscure what old
+  historical evidence must still mean.
+- What later design or implementation must do:construct the original source
+  tree from immutable Git evidence and the successor tree from its real files;
+  assert both shapes before invoking readers; keep historical-byte projection
+  and exact successor path/hash validation distinct; run the actual inherited
+  copied-root consumers and classify identical failures separately from new
+  Red nodes. Do not rewrite predecessor snapshots to make the successor pass.
+- Source issue or work plan:LISS-0595 / WP-0175.
+- Status:applied in Phase 1 Red through distinct pre/post roots, exact path/hash
+  pins, inherited B03/B07/R06/F09/G07 execution, and unchanged predecessor
+  fixtures. Human test acceptance and later implementation remain separate.
+
+## Lesson
+
+- Date:2026-12-01
+- Class:structural-guard-complete-ownership
+- Pattern:a source-split acceptance guard can appear to enforce unique ownership while inspecting only module-level definitions or allowing unexplained duplicate-owner exceptions.
+- What later design or implementation must do:inspect nested definitions as well as module-level owners; require exactly one module-level implementation owner for every named moved helper within its owning subsystem; record known same-name helpers in unrelated subsystems explicitly, without constraining destination filenames. Do not count import aliases as implementation ownership, but inventory private import/call edges separately where the specification requires consumer coverage.
+- Source issue or work plan:LISS-0594 Phase 1 Red review.
+- Status:applied in the corrected structural acceptance test and re-review; immutable original-source control confirms its intended pre-migration Red. Review and human test acceptance remain separate from Phase 2 implementation approval.
+
+## Lesson
+
 - Date:2026-10-21
 - Class:immutable-evidence-history-prerequisite
 - Pattern:tests that compare against immutable Git objects pass in a full
