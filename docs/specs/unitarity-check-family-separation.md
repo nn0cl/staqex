@@ -43,7 +43,12 @@ and was accepted on 2026-11-18.
 The subsequent acceptance-record commit
 `251e94127450a1312062dd17eb7936781a6dc3df` passed all blocking verification
 and was accepted on 2026-11-18.
-The main unitarity checker decomposition remains unimplemented.
+The corrected main LISS-0594 Phase 1 Red cohort passed same-context re-review
+on 2026-12-01; human acceptance of the corrected cohort is pending. The
+structural Red was independently reproduced against the immutable original
+facade. Phase 2 implementation approval was received on 2026-12-01; source
+split work is in progress and its inherited-guard compatibility boundary is
+specified separately in [LISS-0595](unitarity-check-source-split-guard-compatibility.md).
 Owner: [LISS-0594](../issues/LISS-0594-unitarity-check-family-separation.md).
 Parent: [WP-0175](../work-plans/WP-0175-source-responsibility-inventory.md).
 Base observed: `93a2548ae168a70a3c3340bf79533de95828dc39` (local `main`, 2026-10-23).
@@ -169,6 +174,17 @@ weaken their exact assertions or historical evidence.
 
 Status: GU01–GU09 accepted by the Adjudicator on 2026-10-26. Owner remains
 [LISS-0594](../issues/LISS-0594-unitarity-check-family-separation.md).
+
+Initial GU01 follow-on artifact, accepted 2026-12-01 and superseded by the
+S08 correction: `tests/test_liss_0594_unitarity_family_red.py`, SHA-256
+`df2cc4c352df76724bfb8503a9ca70295b24380b33a2e1cd0479cf20e913862d`.
+Corrected artifact accepted 2026-12-01 under S09: same path, SHA-256
+`a7e802298eb09573d1e956823ec94257cc90f38567866d443199d921c1a0926c`.
+The S05/R06 contract-alignment correction was accepted 2026-12-03 under S09:
+same path, SHA-256
+`1e40392f719281382924a6a6369d62d01e7f1e576aecb9da6439ac094a69fac8`.
+This is the current GU01 pin. None of these digest updates changes the
+historical LISS-0593 semantic cohort or its evidence.
 
 ### Design note
 

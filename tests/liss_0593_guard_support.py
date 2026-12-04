@@ -18,6 +18,7 @@ CARRIERS = (
     "tests/liss_0591_guard_support.py",
     "tests/test_liss_0591_ownership_red.py",
 )
+LISS_0595_CARRIER_SHA256 = "b467e45bb436357d65307637e403759512c4985ee6844f9825f707b874b45cd7"
 FUNCTIONS = {
     "semantic_fingerprint": FINGERPRINT,
     "build_inspection": BUILDER,
@@ -122,7 +123,12 @@ def carrier_after(path):
 
     if path == CARRIERS[0]:
         anchor = b"    data = (directory / path).read_bytes()\n"
-        return replace_once(data, anchor, anchor + dispatch)
+        unitary_dispatch = (
+            b'    if path == "compiler/staqex/unitarity_check.py":\n'
+            b"        from tests.liss_0591_guard_support import readonly_bytes as unitary_bytes\n"
+            b"        return unitary_bytes(directory, path)\n"
+        )
+        return replace_once(data, anchor, anchor + unitary_dispatch + dispatch)
     if path == CARRIERS[1]:
         anchor = b"def readonly_bytes(directory, path):\n"
         data = replace_once(data, anchor, anchor + dispatch)
@@ -161,7 +167,10 @@ def historical_carrier_bytes(directory, path, data, *, rejection_message="unauth
 
     original = evidence(path)
     allowed_shapes = (original, carrier_after(path))
-    assert data in allowed_shapes, rejection_message
+    approved_liss_0595_shape = (
+        path == CARRIERS[1] and sha(data) == LISS_0595_CARRIER_SHA256
+    )
+    assert data in allowed_shapes or approved_liss_0595_shape, rejection_message
     return original
 
 

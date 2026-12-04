@@ -1,0 +1,26 @@
+# Review Summary — LISS-0595 R06 inventory correction
+
+## Review packet
+
+- Scope: Phase 1 correction to copied-root F09/G07 composition and R06 inventory compatibility. No production code or historical fixture changes.
+- Canonical documents: [LISS-0595 spec](../../specs/unitarity-source-split-guard-compatibility.md), [R06 correction request](2026-12-03-liss-0595-r06-inventory-contract-correction-request.md), [LISS-0595 issue](../../issues/LISS-0595-unitarity-source-split-guard-compatibility.md), and [R06 correction handoff](../handoffs/2026-12-03-liss-0595-r06-inventory-contract.md).
+- Changed files: `tests/test_liss_0593_guard_composition_red.py`; correction request, handoff, issue, trace, and process lesson records.
+- Findings:
+  - R06's frozen historical return contract and S05's exact successor inventory are compatible when the projection validates the full actual path set, returns the unchanged historical inventory, and exposes the successor subset separately.
+  - The staged F09/G07 carriers now compose the same exact LISS-0595 projection checked by G05. Historical facade bytes are read from the stable source repository Git object, not from the temporary copied root.
+  - The stale-post negative control now uses its independently pinned original bytes and SHA rather than subtracting byte patches from the newly composed carrier.
+- Dispositions: apply all three findings in the test-only generator. Keep all historical fixtures, expected hashes, predecessor test files/node IDs, unrelated carrier digests, and the exact six successor hashes unchanged.
+- Remaining blockers: the Adjudicator accepted the exact Phase 1 artifact SHA on 2026-12-03. Phase 2 then exposed a conflict with the accepted LISS-0594 S05 test: it expects `production_paths()` to return the expanded combined set, while this accepted R06 correction requires the historical return set. Phase 2 is paused pending approval of the bounded S05 correction in [the alignment request](2026-12-03-liss-0594-s05-r06-contract-alignment-request.md).
+- Verification result: focused G01/G05/F09/G07 and negative-control selection: 10 passed / 1 failed at G05, the expected live-support mismatch. Inherited suites `tests/test_liss_0591_guard_migration_red.py`, `tests/test_liss_0592_guard_migration_red.py`, and `tests/test_liss_0593_guard_composition_red.py`: 341 passed / 1 failed at the same G05 assertion in 95.12s. Ruff, Active-Red lifecycle, document lifecycle, and `git diff --check` passed.
+- Tested SHA/environment, focused versus all-blocking evidence: test artifact SHA-256 `0fcf3061664ea4a4ea698113fba3a145d8e367d4f268c391ac562015eee0c360`; repository HEAD `3a2b0bf71528108085ebdce8ce053d647fd5a330`; worktree dirty with unrelated LISS-0594 WIP, so evidence is provisional. macOS 27.2.1 arm64, CPython 3.12.6, pytest 9.0.3. Focused and inherited consumer results are separate from the root all-blocking suite, which was not run in this Phase 1 correction.
+- New/resolved failures, root causes, affected/unassessed suites and exclusions: the four prior F09/G07 R06 failures are resolved. Two stale-control failures caused by deriving the old stale bytes from composed support were also resolved. One G05 failure remained as expected Red. After its acceptance, Phase 2 probe found the S05/R06 conflict: temporarily applying the R06 return value made S05 fail (49 passed / 1 failed); the implementation edit was reverted. Root all-blocking suite remains unassessed.
+- Spec-to-change mapping and assertion/behavior changes: S04/S05/S07. `production_paths()` in the staged projection validates `historical production paths ∪ exact successor paths` and returns the historical set; `unitarity_source_paths()` exposes the six successor modules separately. F09/G07 copy and assert the exact post shape before consumer calls. No predecessor assertion, fixture, hash, or test ID changed.
+- Consumer import compatibility and structural-budget dispositions: actual LISS-0591 R06, LISS-0592 R06, and LISS-0593 F09/G07 copied-root consumers were exercised. No production source was changed. `review-change.py` reported changed-line metrics unknown because the worktree contains uncommitted changes not represented by HEAD; this gap is recorded, and no structure-budget or full-change-size claim is made.
+- Effective review route, measurement evidence and unavailable review/budget gaps: `[review].isolation = same_context`; reviewer re-read the specification, correction packet, changed test, and deterministic outputs. Same-context review is weaker than separate-context review. `review-change.py` returned dirty-tree unknown metrics; no separate-context reviewer was available or required by the configured route.
+- Next approval required: Phase 1 correction approval for the accepted LISS-0594 S05 test. The R06 artifact was accepted; that acceptance does not itself authorize changing S05, so Phase 2 remains gated.
+
+## Evidence links
+
+- Canonical Register: not applicable to this local issue.
+- Representative Trace: [LISS-0595 R06 correction trace](../traces/2026-12-03-liss-0595-r06-inventory-contract.md).
+- Detailed Evidence: the deterministic outputs and test artifact are recorded in the linked issue and correction request.

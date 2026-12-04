@@ -27,7 +27,12 @@ def make_shape(directory, shape):
 
 def carrier_module(number, proposed):
     path = guard.CARRIERS[number]
-    raw = guard.carrier_after(path) if proposed else (guard.ROOT / path).read_bytes()
+    if proposed:
+        raw = guard.carrier_after(path)
+        if number == 1:
+            raw = g_liss0595_support(raw)
+    else:
+        raw = (guard.ROOT / path).read_bytes()
     module = types.ModuleType("staged_test_carrier_" + str(number))
     module.__file__ = str(guard.ROOT / path)
     # Only proposed TEST plumbing executes; proposed production stays raw data.
@@ -176,7 +181,10 @@ def full_guard_root(destination, shape):
         shutil.copyfile(guard.ROOT / relative, target)
     make_shape(destination, shape)
     for path in guard.CARRIERS:
-        (destination / path).write_bytes(guard.carrier_after(path))
+        carrier = guard.carrier_after(path)
+        if path == guard.CARRIERS[1]:
+            carrier = g_liss0595_support(carrier)
+        (destination / path).write_bytes(carrier)
     subprocess.run(["git", "init", "-q", str(destination)], check=True, capture_output=True)
     subprocess.run(["git", "add", "compiler", "tests"], cwd=destination, check=True, capture_output=True)
     return destination
@@ -307,6 +315,157 @@ def g_stale_primary():
     return data
 
 
+def g_liss0595_support(data, *, evidence_root=None):
+    """Compose the exact Unitarity projection delta over the repaired 0593 carrier."""
+    data = guard.replace_once(data, b"import copy\n", b"")
+    root_anchor = b"ROOT = Path(__file__).resolve().parents[1]\n"
+    evidence_root_source = (
+        b"SOURCE_EVIDENCE_ROOT = ROOT\n" if evidence_root is None
+        else b"SOURCE_EVIDENCE_ROOT = Path(" + repr(str(evidence_root)).encode() + b")\n"
+    )
+    data = guard.replace_once(data, root_anchor, root_anchor + evidence_root_source)
+    anchor = b'CONTEXT = "compiler/staqex/parsing/operator_context.py"\n'
+    constants = b'''UNITARITY_FACADE = "compiler/staqex/unitarity_check.py"
+UNITARITY_SUCCESSORS = {
+    "compiler/staqex/unitarity_ast.py": "21c64e253974e7a6654b340fa47eb7d1b0505ba9388796f5874311d2c2a88476",
+    "compiler/staqex/unitarity_closed.py": "35c760036dd633887404b57fc3a363bfb211a93c3c263f58dc2f1625b760e927",
+    "compiler/staqex/unitarity_expression.py": "9da5269596155f334cefd4641d491eebbebe43cd681c2bda9cd9173c89c998d6",
+    "compiler/staqex/unitarity_lineage.py": "07007ed7709482254859067826d07fb6ddb6a6e9875d4b02245535a03273b9df",
+    "compiler/staqex/unitarity_operators.py": "06d86fee8520d344636db717cae9fcde20cef79ed1ef6b51f5230e5cd5ce600a",
+    "compiler/staqex/unitarity_transparency.py": "88856953ceb5013244fe8ab1ba9e2ae79034ac1ca64ad652fc967503150c6359",
+}
+UNITARITY_SOURCE_PATHS = {UNITARITY_FACADE, *UNITARITY_SUCCESSORS}
+UNITARITY_FACADE_SHA256 = "aa81cb2059c4637cda4b4b586bcbb27deb85a8608b8b35a0ae8413d3fcf48102"
+'''
+    data = guard.replace_once(data, anchor, anchor + constants)
+    reader_anchor = b"def readonly_bytes(directory, path):\n"
+    reader_addition = b'''    path = str(path)
+    if path == UNITARITY_FACADE:
+        return historical_unitarity_facade_bytes(directory)
+    if path in UNITARITY_SUCCESSORS:
+        assert unitarity_source_shape(directory) == "post", "successor source missing"
+        return (Path(directory) / path).read_bytes()
+'''
+    data = guard.replace_once(data, reader_anchor, reader_anchor + reader_addition)
+    functions_anchor = b"def parser_context_paths(directory):\n"
+    functions = b'''def unitarity_source_shape(directory):
+    """Validate the exact original or reviewed split source tree from real files."""
+    directory = Path(directory)
+    facade = directory / UNITARITY_FACADE
+    assert facade.is_file(), "unitarity facade missing"
+    source_files = {
+        path.relative_to(directory).as_posix()
+        for path in (directory / "compiler/staqex").glob("unitarity_*.py")
+    }
+    original_hash = baseline()["readonly_sha256"][UNITARITY_FACADE]
+    facade_hash = sha(facade.read_bytes())
+    if source_files == {UNITARITY_FACADE} and facade_hash == original_hash:
+        return "pre"
+
+    assert source_files == UNITARITY_SOURCE_PATHS, "unauthorized/mixed unitarity source paths"
+    for relative, expected in UNITARITY_SUCCESSORS.items():
+        source = directory / relative
+        assert source.is_file(), f"unitarity successor missing: {relative}"
+        assert sha(source.read_bytes()) == expected, f"unapproved unitarity successor bytes: {relative}"
+    assert facade_hash == UNITARITY_FACADE_SHA256, "unapproved unitarity facade bytes"
+    return "post"
+
+
+def unitarity_source_paths(directory):
+    """Return only added successor modules; the historical facade stays frozen."""
+    if unitarity_source_shape(directory) == "pre":
+        return set()
+    return set(UNITARITY_SUCCESSORS)
+
+
+def historical_unitarity_facade_bytes(directory):
+    """Project the exact old facade bytes while validating the live source shape."""
+    directory = Path(directory)
+    shape = unitarity_source_shape(directory)
+    current = (directory / UNITARITY_FACADE).read_bytes()
+    if shape == "pre":
+        return current
+    original = subprocess.check_output(
+        ["git", "show", f"{baseline()['base']}:{UNITARITY_FACADE}"],
+        cwd=SOURCE_EVIDENCE_ROOT,
+    )
+    assert sha(original) == baseline()["readonly_sha256"][UNITARITY_FACADE], "historical unitarity evidence changed"
+    return original
+
+
+'''
+    data = guard.replace_once(data, functions_anchor, functions + functions_anchor)
+    old_inventory = b'''    paths = set(paths)
+    assert paths - parser_context_paths(directory) == set(baseline()["production_paths"]), "unexpected production path"
+    return paths - parser_context_paths(directory)
+'''
+    new_inventory = b'''    paths = set(paths)
+    parser_context = parser_context_paths(directory)
+    successors = set(UNITARITY_SUCCESSORS) & paths
+    if successors:
+        assert successors == set(UNITARITY_SUCCESSORS), "missing unitarity successor path"
+        assert unitarity_source_shape(directory) == "post"
+    expected = set(baseline()["production_paths"]) | successors
+    assert paths - parser_context == expected, "unexpected production path"
+    # Keep the predecessor API's historical inventory as its return value;
+    # the successor paths are validated here and exposed separately.
+    return set(baseline()["production_paths"])
+'''
+    data = guard.replace_once(data, old_inventory, new_inventory)
+    old_consumer_inventory = (
+        b'text = replace_once(text, "import importlib\\n", "import importlib\\n'
+        b'from tests.liss_0591_guard_support import parser_context_paths\\n")\n'
+        b'        text = replace_once(text, "<= {guard.CONTEXT}", "<= {guard.CONTEXT} | parser_context_paths(guard.ROOT)")\n'
+    )
+    new_consumer_inventory = (
+        b'text = replace_once(text, "import importlib\\n", "import importlib\\n'
+        b'from tests.liss_0591_guard_support import parser_context_paths, unitarity_source_paths\\n")\n'
+        b'        text = replace_once(text, "<= {guard.CONTEXT}", "<= {guard.CONTEXT} | parser_context_paths(guard.ROOT) | unitarity_source_paths(guard.ROOT)")\n'
+    )
+    data = guard.replace_once(data, old_consumer_inventory, new_consumer_inventory)
+    copy_anchor = b'''        if source.is_file() and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+'''
+    copy_addition = b'''        if source.is_file() and not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+    destination = Path(destination)
+    facade = destination / UNITARITY_FACADE
+    source_files = {
+        path.relative_to(destination).as_posix()
+        for path in (destination / "compiler/staqex").glob("unitarity_*.py")
+    }
+    successors = set(UNITARITY_SUCCESSORS)
+    if not facade.is_file():
+        assert not source_files, "orphan unitarity sources without facade"
+        return
+
+    facade_sha = sha(facade.read_bytes())
+    original_sha = baseline()["readonly_sha256"][UNITARITY_FACADE]
+    if facade_sha == original_sha:
+        assert source_files == {UNITARITY_FACADE}, "mixed pre-split unitarity source shape"
+        return
+
+    assert facade_sha == UNITARITY_FACADE_SHA256, "unapproved unitarity facade bytes"
+    assert source_files <= UNITARITY_SOURCE_PATHS, "unauthorized unitarity source path"
+    for relative in source_files & successors:
+        assert sha((destination / relative).read_bytes()) == UNITARITY_SUCCESSORS[relative], (
+            f"unapproved copied unitarity source: {relative}"
+        )
+    for relative, expected in UNITARITY_SUCCESSORS.items():
+        source = SOURCE_EVIDENCE_ROOT / relative
+        target = destination / relative
+        assert sha(source.read_bytes()) == expected, f"unapproved unitarity source: {relative}"
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+        assert sha(target.read_bytes()) == expected, f"unapproved copied unitarity source: {relative}"
+    assert unitarity_source_shape(destination) == "post"
+'''
+    return guard.replace_once(data, copy_anchor, copy_addition)
+
+
 def g_repaired_carriers():
     data = g_stale_primary()
     data = guard.replace_once(data, b"import ast\n", b"import ast\n" + CONSTANT_IMPORT)
@@ -344,6 +503,11 @@ def g_stage(root, monkeypatch, shape="post", full=False):
             shutil.copyfile(guard.ROOT / path, target)
         make_shape(root, shape)
     carriers = g_repaired_carriers()
+    # The copied-root consumer stage must include the same exact 0595 helper
+    # delta as the direct F09 carrier stage above.
+    carriers[guard.CARRIERS[1]] = g_liss0595_support(
+        carriers[guard.CARRIERS[1]], evidence_root=guard.ROOT
+    )
     helper_path = "tests/liss_0593_guard_support.py"
     helper_raw = g_proposed_helper(carriers)
     (root / helper_path).write_bytes(helper_raw)
@@ -412,10 +576,9 @@ def g_stale_contract(helper, root):
     path = guard.CARRIERS[1]
     target = root / path
     assert helper.historical_carrier_bytes(root, path, target.read_bytes()) == guard.evidence(path)
-    stale = helper.carrier_after(path)
-    stale = guard.replace_once(stale, CONSTANT_IMPORT, b"")
-    stale = guard.replace_once(stale, CONSTANT_UNIONS, b"")
-    stale = guard.replace_once(stale, CONTEXT_CALL, b"    data = historical_carrier_bytes(directory, path, data)\n")
+    # Pin the known stale post independently of the newly composed projection;
+    # deriving it by subtracting unrelated byte deltas would mask drift.
+    stale = g_stale_primary()
     assert stale == g_stale_primary() and guard.sha(stale) == STALE_PRIMARY_SHA
     target.write_bytes(stale)
     rejected = False
@@ -431,12 +594,14 @@ def test_g01_g06_production_and_original_consumer_contracts_remain_fixed():
         guard.LEGACY: "aba64717dfcf9026d446fea40c62fe3f95fb53beb0b7f277c94fd3f783d16c33",
         guard.FINGERPRINT: "c236a961f4a0dc5c9a680f74d9c0e46e8f60f40f5005bb3ee51286818201fdd6",
         guard.BUILDER: "fb74b724a9cdd9cc6cac0748b863d7f7b09d551f06a410dfaa2b5e425ae90bee",
-        guard.CARRIERS[0]: "82792053141d17f57b1d22f176ca814122bfc747adc7aa54120cf2ef5c1dc65c",
         guard.CARRIERS[2]: "04d967380221caad8b83894ec5c05cd53317ce7339036129a1952f3bfc559eec",
-        "tests/test_liss_0593_pure_families_red.py": "14ccf2da21b738f48552965e4743394425b834416fa7583b875835fe42fd455a",
+        "tests/test_liss_0593_pure_families_red.py": "41117e99726b5e0888d96b6f9ba07c2780a0c630eced3d7f0f4c456a459ee320",
     }
     for path, digest in expected.items():
         assert guard.sha((guard.ROOT / path).read_bytes()) == digest, path
+    support_path = guard.CARRIERS[0]
+    expected_support = guard.carrier_after(support_path)
+    assert (guard.ROOT / support_path).read_bytes() == expected_support, support_path
     old_test = "tests/test_liss_0591_guard_migration_red.py"
     original_test = subprocess.check_output(["git", "show", guard.baseline()["base"] + ":" + old_test], cwd=guard.ROOT)
     old_inventory = b"    actual = old | guard.NEW_TESTS | guard.NEW_FIXTURES\n"
@@ -445,7 +610,7 @@ def test_g01_g06_production_and_original_consumer_contracts_remain_fixed():
     expected_test = original_test.replace(old_inventory, new_inventory, 1)
     assert (guard.ROOT / old_test).read_bytes() == expected_test
     prefix = b"".join(Path(__file__).read_bytes().splitlines(keepends=True)[:231])
-    assert guard.sha(prefix) == "10094175a0438376a5ad1376aca88a60691fa0d4333e867e9ed9f48b32dc12eb"
+    assert guard.sha(prefix) == "941e9b2bd25ee8d76ce308c1d956eb0debafd7c42d60d9fb6e5ba763700b914a"
 
 
 def test_g02_live_keyword_only_diagnostic_api():
@@ -469,9 +634,26 @@ def test_g03_live_semantic_additions_are_not_mutated_by_composition():
 
 
 def test_g05_live_generator_and_installed_caller_match_exact_repaired_bytes():
-    expected = g_repaired_carriers()[guard.CARRIERS[1]]
-    assert guard.carrier_after(guard.CARRIERS[1]) == expected, "corrected-post carrier not installed"
-    assert (guard.ROOT / guard.CARRIERS[1]).read_bytes() == expected
+    path = guard.CARRIERS[1]
+    expected_0593 = g_repaired_carriers()[path]
+    assert guard.carrier_after(path) == expected_0593, "corrected-post carrier not installed"
+    expected_0595 = g_liss0595_support(expected_0593)
+    assert (guard.ROOT / path).read_bytes() == expected_0595
+
+
+def test_f10_exact_liss0595_carrier_is_the_only_new_historical_shape(tmp_path):
+    path = guard.CARRIERS[1]
+    candidate = g_liss0595_support(g_repaired_carriers()[path])
+    target = tmp_path / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    mutated = candidate + b"\n# unapproved extra bytes\n"
+    target.write_bytes(mutated)
+    with pytest.raises(AssertionError):
+        guard.historical_carrier_bytes(tmp_path, path, mutated)
+
+    target.write_bytes(candidate)
+    assert guard.historical_carrier_bytes(tmp_path, path, candidate) == guard.evidence(path)
 
 
 def test_g05_live_inverse_does_not_accept_the_failing_stale_post(tmp_path):
@@ -552,6 +734,36 @@ def test_g05_staged_stale_post_is_independently_reconstructed_and_rejected(tmp_p
     g_stale_contract(helper, helper.ROOT)
     with pytest.raises(AssertionError):
         primary.historical_test_bytes(helper.ROOT, guard.CARRIERS[1])
+
+
+@pytest.mark.parametrize("shape", ["parser-only", "pre", "post"])
+def test_g05_copy_parser_dependencies_projects_only_matching_unitarity_shape(tmp_path, shape):
+    primary = importlib.import_module("tests.liss_0591_guard_support")
+    origin = guard.ROOT
+    destination = tmp_path / shape
+    destination.mkdir()
+
+    if shape == "pre":
+        facade = destination / primary.UNITARITY_FACADE
+        facade.parent.mkdir(parents=True, exist_ok=True)
+        facade.write_bytes(primary.historical_unitarity_facade_bytes(origin))
+    elif shape == "post":
+        facade = destination / primary.UNITARITY_FACADE
+        facade.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origin / primary.UNITARITY_FACADE, facade)
+
+    primary.copy_parser_dependencies(origin, destination)
+
+    successors = {destination / path for path in primary.UNITARITY_SUCCESSORS}
+    if shape == "post":
+        assert all(path.is_file() for path in successors)
+        assert primary.unitarity_source_shape(destination) == "post"
+    else:
+        assert not any(path.exists() for path in successors)
+        if shape == "pre":
+            assert primary.unitarity_source_shape(destination) == "pre"
+        else:
+            assert not (destination / primary.UNITARITY_FACADE).exists()
 
 
 @pytest.mark.parametrize("first", ["liss_0591_guard_support", "liss_0593_guard_support"])

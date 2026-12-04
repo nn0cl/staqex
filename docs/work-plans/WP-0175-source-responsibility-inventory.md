@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | in_progress — LISS-0593 completed and delivered by PR #624; LISS-0594 delivery candidate `4707820c` passed blocking verification; final record-SHA rerun pending |
-| Phase | LISS-0594 GU supplement verification passed at `4707820c4c55d97b69354b6257797e725061e1bc`; main unitarity decomposition remains Phase 1 Red and unimplemented |
+| Status | in_progress — LISS-0593 delivered; LISS-0594 source split and LISS-0595 accepted guard-compatibility cohort in Phase 2 Green |
+| Phase | LISS-0594/LISS-0595 Phase 2 Green implementation; LISS-0595 S08 correction accepted 2026-12-01 |
 | Initial / current size | L / L; no reclassification |
 | Scope approval | Adjudicator approved whole-source residual-responsibility inventory / Phase 0 on2026-10-15 |
 | Phase 0 acceptance | I01–I08 explicitly accepted by Adjudicator on2026-10-15 |
@@ -11,7 +11,7 @@
 | Base | b5c96f7e4c2a846f41ac8ad5d882f0cb987cd420; PR616 merged/main CI all3 SUCCESS |
 | Related branch | codex/wp-0175-responsibility-inventory-phase0 |
 | Related | WP-0160 / WP-0174; accepted core decomposition specification |
-| Current Next Issue | [LISS-0594](../issues/LISS-0594-unitarity-check-family-separation.md) — rerun blocking checks on the committed delivery-result record, then push/PR/CI/merge as authorized |
+| Current Next Issue | [LISS-0594](../issues/LISS-0594-unitarity-check-family-separation.md) with [LISS-0595](../issues/LISS-0595-unitarity-source-split-guard-compatibility.md) — complete Phase 2 Green and verify inherited consumers |
 
 ## Goal / scope
 
