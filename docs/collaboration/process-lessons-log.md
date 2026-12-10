@@ -7,6 +7,20 @@ Record meta-level patterns only. No session transcripts.
 
 ## Lesson
 
+- Date: 2026-12-10
+- Class: red-test-must-separate-missing-api-from-runtime-contract
+- Pattern: an unregistered-constructor test can fail with an incidental
+  attribute error when the constructor-port API itself is absent, obscuring
+  whether the intended runtime failure contract was exercised.
+- What later design or implementation must do: assert the exact port callable
+  exists before invoking the unregistered path in an isolated module, and keep
+  API absence as a separately named Red condition from the specified runtime
+  error behavior.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in the accepted constructor-port Phase 1 correction.
+
+## Lesson
+
 - Date:2026-12-04
 - Class:split-consumer-inventory-must-validate-exact-successors
 - Pattern:historical file inventories can fail after a reviewed source split
@@ -148,7 +162,9 @@ Record meta-level patterns only. No session transcripts.
 - Source issue or work plan:LISS-0595 / WP-0175.
 - Status:applied in Phase 1 Red through distinct pre/post roots, exact path/hash
   pins, inherited B03/B07/R06/F09/G07 execution, and unchanged predecessor
-  fixtures. Human test acceptance and later implementation remain separate.
+  fixtures; reapplied in LISS-0596 C05 by separating immutable snapshot hashes
+  from live facade projection and running inherited consumers. Human test
+  acceptance and later implementation remain separate.
 
 ## Lesson
 
