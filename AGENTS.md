@@ -10,8 +10,9 @@ run consumer smoke plus adjacent regression. Follow source-code-quality for
 structure-budget dispositions, including implementation bodies behind facades.
 Resolve effective review isolation using `docs/collaboration/runtime-routing.md`,
 including enabled large-change conditions. Unknown measurements and unavailable
-required review are gaps, not permission to downgrade. Human approval remains
-separate from routing and CI success.
+required review are gaps, not permission to downgrade. Required human approvals
+remain separate from routing and CI success; only phase decisions delegated by
+an active refactor-only grant use AI approval.
 
 This repository is prepared for multiple AI coding agents. All agents must use
 the same workflow and architectural boundaries.
@@ -110,6 +111,26 @@ Relevant architecture documents:
 - Stack-specific architecture documents listed in
   `docs/collaboration/project-conventions.md`.
 
+
+## Refactor-only AI approval exception
+
+A human may authorize one bounded, behavior-preserving source-structure
+refactor under `docs/collaboration/refactor-autonomy-policy.md`. Within that
+Issue and scope, the AI reviews and records each existing Phase 0/1/2/3 and
+final-verification decision; it does not skip phases or expand scope. Internal
+file/module ownership, responsibility splits/merges, and private interfaces
+may be refined within the approved path inventory without a separate human
+approval, when behavior, public contracts, and dependency direction stay
+unchanged. Stop and
+return to the human for behavior/API changes, weakened tests, deletion or
+legacy-retirement decisions, new architecture/technology choices, unknown
+consumers, unexplained verification failures, unavailable required review, or
+scope amendments. This grants no push, PR, or merge authority. Aim for about
+300 physical source lines per file. Split below 300 when distinct
+responsibilities can be separated to reduce cognitive load; avoid artificial
+fragmentation. Record responsibility-based exceptions. Canonical rules and
+required artifacts: `docs/collaboration/refactor-autonomy-policy.md`.
+
 ## Clean Architecture Dependency Rule
 
 Allowed dependencies:
@@ -162,9 +183,13 @@ earlier one:
   the applicable phase and reviewed acceptance artifacts are ready.
 
 An approved scope does not authorize technology selection, ADR acceptance, or
-implementation. Review records must state the approved scope, current phase,
-requested approval type, implementation permission, and any post-review
-requirement. A proposed ADR is a design artifact, not implementation approval.
+implementation, except for phase and implementation decisions explicitly delegated by an
+unexpired refactor-only grant under
+`docs/collaboration/refactor-autonomy-policy.md`. Review records must state the
+approved scope, current phase, requested approval type, implementation
+permission, and any post-review requirement. A proposed ADR is a design
+artifact, not implementation approval. The lane cannot accept new architecture
+or technology decisions.
 
 Batch approval does not waive Issue, branch, phase, ADR, or human-review
 rules. A batch execution branch uses `batch/<batch-id>` and the record names

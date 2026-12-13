@@ -48,6 +48,20 @@ or Architecture Path is unnecessary.
 Do not use Fast Path when the task changes behavior, tests, architecture,
 agent instructions, collaboration rules, privacy policy, or accepted specs.
 
+### Refactor-only delegated lane
+
+When a human has explicitly granted a bounded, behavior-preserving source
+structure task, use the phase sequence and AI approval records in
+`docs/collaboration/refactor-autonomy-policy.md`. This is an authorization
+overlay on the appropriate Feature or Architecture Path, not a shortcut: keep
+Issue granularity, branch, design, Red/Green/Refactor, review, and verification
+artifacts. Internal ownership, private-interface, and module-boundary changes
+inside the approved path inventory are delegated design choices; they do not
+by themselves trigger an architecture approval. Stop for human approval when
+an invalidation condition is reached, including public-contract changes,
+dependency-direction changes, system-level boundary changes, or scope
+expansion.
+
 ### Feature Path
 
 Use for Phase 1, 2, or 3 feature work.
@@ -116,18 +130,21 @@ contract fields when it explicitly states that they are not involved.
 
 ## Phase Rule
 
-Only execute the phase explicitly requested by the Adjudicator.
+Only execute phases explicitly approved by the Adjudicator or delegated by
+an active refactor-only task grant.
 
 - Phase 1: failing tests only.
 - Phase 2: minimum implementation only.
 - Phase 3: refactor and reviewer empathy summary.
 
-Phase transitions require Adjudicator approval. Do not start Phase 2 from
-unreviewed Phase 1 tests.
+Phase transitions require Adjudicator approval, except inside an unexpired
+human grant under `docs/collaboration/refactor-autonomy-policy.md`. Do not start
+Phase 2 from unreviewed Phase 1 tests; in that lane the AI must record the review.
 
 Approval is typed and scoped. Scope approval authorizes investigation or
-design only; architecture, technology selection, phase, and implementation
-approval must be explicit. A proposed ADR is not implementation authorization.
+design only, except for phase and implementation decisions explicitly
+delegated by a valid refactor-only task grant. Architecture and technology choices always require
+human approval. A proposed ADR is not implementation authorization.
 
 Return to Architecture Path when a change introduces a subsystem, language,
 framework, datastore, concurrency or transaction boundary, authentication or

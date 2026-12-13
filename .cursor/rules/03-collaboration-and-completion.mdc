@@ -16,8 +16,9 @@ run consumer smoke plus adjacent regression. Follow source-code-quality for
 structure-budget dispositions, including implementation bodies behind facades.
 Resolve effective review isolation using `docs/collaboration/runtime-routing.md`,
 including enabled large-change conditions. Unknown measurements and unavailable
-required review are gaps, not permission to downgrade. Human approval remains
-separate from routing and CI success.
+required review are gaps, not permission to downgrade. Required human approvals
+remain separate from routing and CI success; only phase decisions delegated by
+an active refactor-only grant use AI approval.
 
 ## Adjudicator Interaction
 
@@ -44,6 +45,18 @@ Stop for Adjudicator decision when:
   chosen.
 - a change would alter accepted tests.
 - deterministic verification contradicts AI assumptions.
+
+## Refactor-only AI approval exception
+
+Follow the task-local delegated approval lane in
+`docs/collaboration/refactor-autonomy-policy.md` and root `AGENTS.md`. The
+human grant is bounded to one Issue; AI records each phase gate and stops on
+behavior/API changes, weakened tests, deletion decisions, new architecture,
+unknown consumers, verification gaps, or scope expansion. No push/PR/merge is
+authorized by this lane. Internal module ownership, responsibility splits or
+merges, and private interfaces may be refined within the approved path
+inventory without a separate human approval when behavior, public contracts,
+and dependency direction stay unchanged.
 
 ## Handoff and Completion
 
