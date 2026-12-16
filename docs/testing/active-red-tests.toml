@@ -29,11 +29,3 @@ version = 1
 
 # LISS-0595 S01-S13 Phase 2 implementation makes every accepted Red node pass;
 # all Active-Red exclusions were retired on 2026-12-04.
-
-[[active_red]]
-issue = "LISS-0596"
-test = "tests/test_liss_0596_residual_body_split_red.py"
-phase = "Phase 2 Green approval pending"
-owner = "Codex host / Adjudicator"
-review_by = "2026-12-11"
-review_condition = "Phase 1 Red is accepted; obtain separate Phase 2 implementation approval before changing production source."

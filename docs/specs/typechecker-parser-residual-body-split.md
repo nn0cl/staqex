@@ -1,18 +1,145 @@
 # TypeChecker / Parser 残存本体の責務分割
 
+## 2026-12-14 class-body batch status
+
+The approved class-body batch has passed its same-context Phase 2 and Phase 3
+review. C15 confirms that declared function bodies and class methods (including
+`init`) remain typechecked after unit setup extraction and before main checking.
+Focused verification is 118/118 and spec verification is 161/161. The
+Active-Red exclusion has been retired; final all-blocking verification without
+exclusions passed 3,746/3,746 on dirty HEAD
+`7a8a38c5802e7356f85119e3eca194802e3bfef0`. Commit-SHA verification remains
+pending. See the [Phase 2/3 Review Summary](../collaboration/reviews/2026-12-14-liss-0596-class-body-phase2-result-review-summary.md).
+
+The 53-body owner-split batch has dirty-tree final-verification evidence in
+[`owner-splits final verification`](../collaboration/reviews/2026-12-14-liss-0596-owner-splits-final-verification-summary.md).
+The Adjudicator approved Phase 0 design for a subsequent residual class-body
+batch. Candidate ownership groups cover Parser and TypeChecker method families
+and their large `parse` / `check_unit` coordinators, while preserving facade
+identity, instance state and behavior. See
+[`class-body Phase 0 design`](../collaboration/reviews/2026-12-14-liss-0596-class-body-split-phase0-design.md).
+Phase 0 design was accepted by AI after same-context review; the Adjudicator
+approved the exact 16-path production extension. Phase 1 Red was reviewed and
+accepted by AI; Phase 2 Green is approved by AI under the task-local grant for
+the exact 16 added paths and existing facades. See the
+[Phase 1 execution record](../collaboration/reviews/2026-12-14-liss-0596-class-body-phase1-red-execution.md)
+and [Phase 1 Review Summary](../collaboration/reviews/2026-12-14-liss-0596-class-body-phase1-red-review-summary.md)
+and [Phase 2 implementation decision](../collaboration/reviews/2026-12-14-liss-0596-class-body-phase2-implementation-decision.md).
+
 | Field | Value |
 |---|---|
-| Status | Phase 1 Red constructor-port correction accepted 2026-12-10; Phase 2 implementation approval pending |
+| Status | Operator helper batch verified on working tree |
 | Owner | [WP-0176](../work-plans/WP-0176-responsibility-split-batch-program.md) / [LISS-0596](../issues/LISS-0596-typechecker-parser-residual-body-split.md) |
 | Operating path | Architecture Path for the combined source and guard boundary; subsequent work uses AT-TDD phases |
 | Current execution baseline | `d79fd9cf7eaaf705c5d97d76c2ec1a34657d10d4` (merged PR #629) |
-| TypeChecker facade | `compiler/staqex/typecheck.py`, 4,416 lines, SHA-256 `2f3f76f79bdbdb54d367397e9474677566801adf0ffaec20642df3b134ed9d7a` |
-| Parser facade | `compiler/staqex/parser.py`, 3,584 lines, SHA-256 `1a474155cc0567390123e8cf9bde45a058a2067bdfff22c1b1309e36b2d7ce6f` |
-| Implementation permission | Not granted; separate Phase 2 approval is pending |
+| TypeChecker facade | current dirty worktree `compiler/staqex/typecheck.py`, 298 physical lines |
+| Parser facade | current dirty worktree `compiler/staqex/parser.py`, 246 physical lines |
+| Implementation permission | Completed class-body paths verified on dirty tree; any new production path requires a human-approved scope amendment. No delivery authority. |
 
 Phase 0 acceptance: Adjudicator replied `続けて` on 2026-12-04 to the unique
 request to accept this Phase 0 scope. This records acceptance of the design
 scope only; it is not Phase 1 Red execution approval.
+
+Current execution status (2026-12-14): the user approved the exact eight-path
+LISS-0596 scope-amendment design by replying `リファクタを続けて` to the
+bounded request. The candidate ownership map and compatibility/consumer
+invariants are in
+[`2026-12-14-liss-0596-owner-splits-phase0-design.md`](../collaboration/reviews/2026-12-14-liss-0596-owner-splits-phase0-design.md).
+The AI accepted the design on 2026-12-14 after same-context review. The 54
+owner candidates matched accepted AST hashes under CPython 3.12.6; the exact
+25-path successor inventory and test/support impacts are recorded in the
+[Phase 0 Review Summary](../collaboration/reviews/2026-12-14-liss-0596-owner-splits-phase0-review-summary.md).
+Phase 1 Red, including the previous-owner duplicate control, was accepted on
+2026-12-14: focused 109 pass/four expected Reds, inherited 807/807 and
+adjacent 317/317. See the
+[Phase 1 Review Summary](../collaboration/reviews/2026-12-14-liss-0596-owner-splits-phase1-execution-review-summary.md).
+The eight-owner add-on still has no implementation edits; Phase 2 review is
+the next gate.
+
+### 2026-12-14 scope amendment: additional owner modules
+
+The user approved Phase 0 design for exactly these eight new production paths:
+
+| New path | Responsibility moved from the current owner |
+|---|---|
+| `compiler/staqex/parsing/dirac.py` | Bra/ket, Dirac operands, inner/outer products and their argument grammar from `parsing/expressions.py` |
+| `compiler/staqex/parsing/evolution.py` | Superposition, evolution bodies and Suzuki parsing policy from `parsing/expressions.py` |
+| `compiler/staqex/parsing/operator_domains.py` | Static index, binder-domain and set-comprehension grammar from `parsing/operators.py` |
+| `compiler/staqex/parsing/scientific_workflow.py` | Workflow field normalization, body collection and scientific graph/collision checks from `parsing/scientific.py` |
+| `compiler/staqex/parsing/type_references.py` | Generic bounds, parameters and type references from `parsing/top_level.py` |
+| `compiler/staqex/typechecking/array_bindings.py` | Product/array binding, shape and coefficient-index validation from `typechecking/dimensions.py` |
+| `compiler/staqex/typechecking/operator_domains.py` | Operator index and domain validation from `typechecking/operators.py` |
+| `compiler/staqex/typechecking/units.py` | Unit conversion, mixed-unit checks, result promotion and binary inference from `typechecking/inference.py` |
+
+The detailed method names and the boundary rationale are in the
+[`Phase 0 design`](../collaboration/reviews/2026-12-14-liss-0596-owner-splits-phase0-design.md).
+The previous 17 production paths plus these eight form an exact 25-path
+successor inventory. The 54 moved method AST hashes remain unchanged;
+`_payload_for_dim` and `_promote` remain owned by `typechecking/inference.py`.
+Phase 0 acceptance, Phase 1 Red, and Phase 2 implementation are separate
+delegated decisions. No test or source edit is authorized during this design.
+
+Add these acceptance clauses to the existing C/T/P criteria:
+
+- R01: the 54 methods have exactly one declared new owner, with unchanged
+  accepted AST hashes, signatures, decorators and docstrings.
+- R02: the eight new paths are exact successor-only paths; the 25-path
+  successor is complete and missing, extra or duplicate ownership rejects.
+- R03: public facade identity, private aliases, descriptor behavior, callbacks,
+  overrides and error timing remain stable.
+- R04: real parser/typechecker entrypoints and inherited guard consumers
+  preserve behavior and exact predecessor projections.
+- R05: all implementation bodies are counted; every file above 300 receives a
+  responsibility-based disposition, including the two public facades.
+- R06: focused, inherited, adjacent, spec/lifecycle and all-blocking checks
+  pass without expanding exclusions; final commit-SHA verification is required.
+
+Current execution status (2026-12-13): Phase 2 passed on dirty worktree HEAD
+`7a8a38c5802e7356f85119e3eca194802e3bfef0` in Darwin 27.2.0 arm64 / CPython
+3.12.6 / pytest 9.0.3. Focused LISS-0596 passed 109/109; LISS-0584 boundary
+6/6; carrier consumer nodes 6/6; inherited LISS-0590–0594 807/807; spec
+161/161; and root all-blocking 3,628/3,628. Lifecycle, invisible Unicode,
+compileall, and diff checks passed. Same-context review accepted Phase 2 and
+authorized Phase 3 disposition review on the exact 17 production paths.
+Commit-SHA verification remains necessary after commit. Phase 3 review found
+the exact path inventory has no unused destination modules while several
+separate responsibilities remain above the size goal. Review details and the
+bounded amendment request are in
+[`2026-12-13-liss-0596-phase3-disposition-review.md`](../collaboration/reviews/2026-12-13-liss-0596-phase3-disposition-review.md)
+and
+[`2026-12-13-liss-0596-next-batch-scope-amendment-request.md`](../collaboration/reviews/2026-12-13-liss-0596-next-batch-scope-amendment-request.md).
+
+Historical execution note (2026-12-12): Phase 2 was paused after focused
+verification exposed post-shape C08/C09 harness limitations. The proposed
+test/support scope amendment is recorded in
+[`2026-12-12-liss-0596-post-shape-harness-phase0-amendment.md`](../collaboration/reviews/2026-12-12-liss-0596-post-shape-harness-phase0-amendment.md).
+It requests scope acceptance only; test edits and Phase 1 execution remain
+unauthorized pending their separate gates.
+
+Accepted inherited-consumer Phase 0 amendment (2026-12-13): the Phase 2
+candidate then failed 61 inherited LISS-0590–0593 cases. The Adjudicator
+accepted a bounded test/support-only correction. The AI approved Phase 1 Red
+execution under the refactor-only grant for the exact paths in the
+[execution request](../collaboration/reviews/2026-12-13-liss-0596-inherited-consumer-phase1-execution-request.md).
+The correction must keep accepted assertions and snapshots, distinguish full
+successor roots from known partial copied roots, preserve package context,
+compose the historical reader projections, and keep parser-only dependency
+copies shape-correct. Root verification exposed three LISS-0584 structural
+projection failures. The in-scope Phase 1 correction was reviewed and
+accepted; LISS-0584 6/6, focused 109/109, inherited 807/807, spec, and
+lifecycle checks pass. Phase 2 is renewed for the exact 17 production paths;
+root all-blocking verification remains pending.
+
+### Internal-boundary discretion (2026-12-13)
+
+The task-local grant delegates internal decomposition choices within the
+accepted production inventory. The AI may revise private owner mappings, move
+or reorganize responsibilities, and adjust private interfaces without asking
+the Adjudicator to approve each move. If that changes structural test oracles,
+use a reviewed AI-delegated Phase 0/1 correction and retain behavior,
+public-contract, dependency-direction, and consumer coverage. The exact
+approved production paths remain a hard boundary; new paths and observable
+contract changes require a human scope decision.
 
 On 2026-12-04, the Adjudicator approved a scope amendment after inherited
 consumer execution exposed an omitted exact-inventory test, then accepted the
@@ -22,11 +149,12 @@ before source edits when C03's exact AST oracle conflicted with nine required
 relative-import depth changes. The Adjudicator selected the normalized-oracle
 approach and accepted its Phase 0 amendment on 2026-12-04. The corrected Phase
 1 Red was separately authorized, reviewed, and accepted; Phase 2 was then
-reapproved. Phase 2 verification exposed that all 195 baseline method AST hashes
-disagree with their immutable source snapshots. The implementation attempt was
-reverted. The bounded Phase 1 hash-oracle correction was approved, executed,
-reviewed, and accepted on 2026-12-07. The corrected manifest matches all 195
-immutable-source method ASTs. A Phase 2 attempt then exposed that C05 requires
+reapproved. A later Phase 2 verification initially reported that all 195
+baseline method AST hashes disagreed with their immutable source snapshots.
+Cross-version investigation on 2026-12-11 showed the baseline was generated
+under CPython 3.12.6 and matches all 195 hashes under the CI-pinned runtime;
+CPython 3.14/3.15 `ast.dump` output differs. The proposed fixture rewrite was
+superseded, and accepted baseline bytes remain unchanged. A Phase 2 attempt then exposed that C05 requires
 the live facades to remain byte-identical to their pre-split snapshots, making
 the accepted tests fail on the legitimate post-split shape. Production edits
 were reverted. A bounded Phase 0 amendment now defines the pre/post facade
@@ -40,8 +168,23 @@ It names `register_parser_constructor` and `create_nested_parser`, preserves
 the two moved method ASTs, and keeps the public class as the sole constructor
 owner. The bounded Phase 1 Red correction is described in
 [the constructor-port test request](../collaboration/reviews/2026-12-10-liss-0596-parser-constructor-port-phase1-request.md).
-The Phase 1 constructor-port correction has been accepted; Phase 2
-implementation remains unauthorized until separately approved.
+The Phase 1 constructor-port correction has been accepted. The earlier Phase
+2 attempt passed focused checks but exposed predecessor-reader conflicts; its
+production edits were returned to baseline with the user's approval. The
+inherited-reader Phase 0 design was accepted, its Phase 1 carrier extension
+was executed/reviewed/accepted, and a renewed Phase 2 packet now includes that
+compatibility evidence. Phase 0's `SHARED_SYMBOL_OWNERS` inventory already
+assigns shared classes, helpers, and constants to existing context/family
+modules. A 2026-12-11 Phase 1 correction is aligning the facade projection and
+owner oracle with that accepted design. It preserves facade bindings and class
+metadata, validates exact moved ASTs, and retains historical copied-root
+projections. The correction was reviewed and accepted, then the renewed Phase 2
+decision was reviewed and approved against the corrected artifact hashes. Before
+source edits, Phase 2 was paused when same-context review found that the accepted
+Phase 1 facade projection rejects ADR 0229's required post-class registration
+call. The Adjudicator accepted a bounded Phase 0 amendment on 2026-12-11, and
+AI-delegated Phase 1 Red execution was limited to the test and support paths in
+the [execution record](../collaboration/reviews/2026-12-11-liss-0596-parser-registration-phase1-execution.md). The correction was accepted after 82 pass / 10 expected Red focused results, inherited/root/spec/lifecycle verification, and a same-context review. The renewed Phase 2 decision was approved against those hashes and the original 17 production paths, then paused before source edits when review found that the accepted shared-symbol AST oracle rejects the relative-import depth increase needed to preserve `_call_op_name`'s resolved target. The Adjudicator accepted a Phase 0 amendment for only this helper; the correction is proceeding under a separate Phase 1 Red execution decision.
 
 The constructor-port Phase 1 correction was approved, reviewed, accepted, and
 committed as `88909b2907ba6d4fe9eba3ea44ca88cb26069595` on 2026-12-10. The
@@ -57,8 +200,26 @@ fixtures untracked, so they are not clean-tree commit-SHA evidence. Staging the
 pinned `source-parser.txt` revealed exactly three trailing-whitespace lines
 under generic `git diff --check`; its exact bytes are required by the accepted
 source SHA and remain unchanged.
-Phase 2 requires a separate implementation approval against these accepted
-artifacts.
+The Adjudicator's 2026-12-11 refactor-autonomy grant delegates in-scope phase
+decisions for LISS-0596. Phase 2 still requires the accepted Red correction,
+review, and a recorded AI-delegated decision against the exact authorized
+paths.
+
+Latest phase update: the user accepted the inherited-reader Phase 1 Red
+extension on 2026-12-10 after reviewing the same-context packet. The acceptance
+includes the disclosed limitation that the pre-existing dirty carrier test
+file could not be reconstructed byte-for-byte from its recorded starting SHA.
+Focused Red, inherited consumers, root blocking, spec verification, lifecycle,
+and `git diff --check` evidence is recorded in
+[`2026-12-10-liss-0596-phase1-carrier-test-review-summary.md`](../collaboration/reviews/2026-12-10-liss-0596-phase1-carrier-test-review-summary.md).
+This latest decision supersedes earlier Phase 0-only status text above. The
+C05/C10 alias-oracle and inherited-reader Phase 1 corrections are accepted.
+The shared-symbol ownership Phase 1 correction has been reviewed and accepted;
+see its [Review Summary](../collaboration/reviews/2026-12-11-liss-0596-shared-symbol-phase1-correction-review-summary.md).
+It aligns the facade projection with the accepted `SHARED_SYMBOL_OWNERS` map
+and preserves behavior metadata. The current phase is review of a renewed
+Phase 2 decision against those corrected artifact hashes. The grant preserves
+the exact 17 mutable production paths.
 
 ## Goal
 
@@ -67,8 +228,10 @@ facades into the existing responsibility packages, so a reader can locate a
 family's implementation without reading the complete `typecheck.py` or
 `parser.py`. Preserve all current Staqex behavior and compatibility contracts.
 The public facades may retain public symbols, the single state owner, short
-orchestration, and explicit compatibility hooks. Physical line count reduction
-is not itself an acceptance condition.
+orchestration, and explicit compatibility hooks. Aim for about 300 physical
+lines per source file as a cognitive-load review target; total project line
+count need not decrease. Split smaller files when distinct responsibilities
+can be separated without needless indirection, and record cohesive exceptions.
 
 This is one coordinated work unit under one local Issue, with separate
 TypeChecker, Parser, and inherited-guard clauses. It is not two unrelated
@@ -374,6 +537,9 @@ new scope/Phase 0 acceptance. All existing evidence files under
   unavoidable compatibility integration and Phase 1 accepts it.
 - T06 — WP-0175 BUG-WP-0175-001 callback repair and unrelated behavior changes
   stay out of scope; discovered blocked cases are reported without waiver.
+- T07 — Declared function bodies with return types and class method bodies
+  with return types or `init` are checked after declaration/impl setup and
+  before main-body checking; diagnostics and state effects remain equivalent.
 
 ### Parser (P)
 

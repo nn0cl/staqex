@@ -8,11 +8,11 @@
   [accepted ADR 0229](../../architecture/adr/0229-parser-nested-constructor-port.md),
   and the earlier [paused Phase 2 approval](2026-12-04-liss-0596-phase2-implementation-request.md).
 - Updated: 2026-12-10 after acceptance of the constructor-port Phase 1 correction.
-- Current phase: Phase 1 Red accepted; renewed Phase 2 implementation approval pending.
-- Requested approval: authorize only the minimum production implementation for the accepted ownership map and compatibility contracts.
+- Current phase: Phase 2 attempt stopped; Phase 0 inherited-guard compatibility investigation is authorized.
+- Requested approval: authorize only the minimum production implementation for the accepted ownership map and compatibility contracts. Decision received.
 - Approval type: Phase 2 implementation approval.
 - Approved scope if accepted: exact production paths below, the accepted 195 method-owner map, and all Phase 1 acceptance clauses.
-- Implementation allowed: no, until this renewal is explicitly accepted.
+- Implementation allowed: the user approved the exact production path set on 2026-12-10. That attempt was returned to baseline after verification exposed predecessor guard conflicts; this approval does not authorize edits outside its path set or a renewed attempt.
 - Post-review required: yes; Phase 2 Green review/acceptance, Phase 3 Refactor/review, final verification, commit, and delivery remain separate gates.
 - Execution batch ID: `WP-0176-LISS-0596-core-facades`.
 - Branch: `codex/liss-0596-residual-bodies`.
@@ -65,9 +65,10 @@
 - Stop for a scope amendment if any required behavior, dependency, or file
   falls outside the accepted boundaries. Do not weaken tests to fit an
   implementation choice.
-- Current gate: this packet requests only Phase 2 implementation approval for
-  the closed production path set above. No test, fixture, manifest, guard, or
-  unrelated WP-0175 repair is included.
+- Current gate: the approved Phase 2 attempt was exercised and returned to
+  baseline. A separate Phase 0 compatibility-scope investigation is now
+  authorized. No test, fixture, manifest, guard, or unrelated WP-0175 repair
+  was changed by the attempt.
 - The accepted Red still intentionally fails until the declared successor
   modules and constructor port exist; this request authorizes their Phase 2
   implementation in the closed path set above, not a change to tests, fixtures,
@@ -85,7 +86,10 @@ that exact SHA. Phase 3 review and final verification remain separate gates.
 
 ## Decision
 
-- [ ] Approved
+- [x] Approved
 - [ ] Approved with comments
 - [ ] Rejected
 - [ ] Needs revision
+- Adjudicator decision: `Phase 2実装は承認` (2026-12-10).
+- This approval authorizes only Phase 2 implementation; Phase 2 review,
+  Phase 3, final verification, commit, push, PR, CI, and merge are separate.

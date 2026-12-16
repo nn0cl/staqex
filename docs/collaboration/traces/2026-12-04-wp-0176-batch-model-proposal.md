@@ -1,5 +1,68 @@
 # WP-0176 batch and model proposal trace
 
+## 2026-12-14 — class-body Phase 2/3 review
+
+- Same-context review accepted Phase 2 Green and Phase 3 disposition for the
+  approved 16 added owner paths and existing facades. The C15 regression
+  restored declared function and class-method body checks before main checking.
+- Focused LISS-0596: 118/118; spec: 161/161. Active-Red was retired and its
+  lifecycle exclusion count is zero. Final no-exclusion root verification
+  passed 3,746/3,746 in 1,599.44s on dirty HEAD
+  `7a8a38c5802e7356f85119e3eca194802e3bfef0`; commit-SHA verification remains
+  pending.
+- Review summary:
+  [Phase 2/3 result](../reviews/2026-12-14-liss-0596-class-body-phase2-result-review-summary.md).
+- `parser.py` is now 246 physical lines; `typecheck.py` is 298. The next
+  candidate is `typechecking/operators.py` at 514 lines, but its new owner path
+  needs a human-approved scope amendment before design. No delivery operation
+  is authorized.
+
+## 2026-12-14 — next Parser/TypeChecker class-body batch
+
+- Adjudicator approved Phase 0 design scope, then approved the exact 16
+  production paths in the scope amendment. The AI separately approved Phase 1
+  Red under the task-local grant; no implementation, commit, or delivery
+  permission is inferred.
+- Current branch: `codex/liss-0596-residual-bodies`; design baseline is dirty
+  HEAD `7a8a38c5802e7356f85119e3eca194802e3bfef0`.
+- Inspected: `parser.py`, `typecheck.py`, existing parser/typechecking owner
+  modules, LISS-0546/0547/0590–0594/0596 consumer tests and guard layers,
+  refactor-autonomy policy, source-quality and verification policy, runtime
+  routing, and process lessons.
+- Findings: Parser has 112 forwarding methods (349 lines) and a 246-line
+  `parse` coordinator; TypeChecker has 83 forwarding methods and a 582-line
+  `check_unit` coordinator. Public instance state can remain singular, but
+  method ownership changes require explicit reflection, descriptor, override,
+  module-global and pickle probes.
+- Design artifact:
+  [LISS-0596 class-body Phase 0 design](../reviews/2026-12-14-liss-0596-class-body-split-phase0-design.md).
+- Same-context review accepted Phase 0 design. Test/support/fixture edits for
+  Phase 1 Red are in progress; production code remains prohibited.
+
+## 2026-12-14 — class-body Phase 1 accepted; Phase 2 delegated approval
+
+- Phase 1 Red was reviewed and accepted by AI under the LISS-0596 task-local
+  refactor grant. Review isolation is `same_context`, weaker than
+  `separate_context`; the review packet and limitations are linked in the
+  [Phase 1 Review Summary](../reviews/2026-12-14-liss-0596-class-body-phase1-red-review-summary.md).
+- The test oracle now models two separate layers: the pre-existing global
+  function implementation owner and the new class-mixin descriptor owner.
+  Immutable facade snapshots and AST hashes use CPython 3.12.6. R02/C08
+  synthetic/copy projection is 3/3; focused Phase 1 is 115 pass plus the one
+  expected C09 Red; inherited LISS-0593 guard/consumer tests are 339/339;
+  spec verification is 161/161. Active-Red lifecycle, compilation and diff
+  checks pass. Results are dirty-worktree evidence, not commit-SHA evidence.
+- Process lessons applied: separate the implementation and descriptor owner
+  maps, pin interpreter-versioned AST hashes under the repository runtime,
+  preserve historical copied-root consumers, and synchronize phase records.
+- AI-delegated Phase 2 Green / implementation is approved for the exact 16
+  human-approved production paths and existing Parser/TypeChecker facades.
+  Accepted Phase 1 tests and fixtures are frozen. The full blocking suite,
+  actual consumer tests, adjacent regression and spec/lifecycle checks are
+  declared in the [Phase 2 decision](../reviews/2026-12-14-liss-0596-class-body-phase2-implementation-decision.md).
+- No test or product implementation has yet been changed after Phase 1
+  acceptance. Commit, push, PR, CI dispatch and merge remain unauthorized.
+
 ## Request
 
 - Date: 2026-12-04
@@ -308,3 +371,54 @@ editing or implementation follows without its own gate.
 - Staging the pinned `source-parser.txt` reports exactly three trailing-
   whitespace lines under generic `git diff --check`. Its bytes must remain
   exact under the accepted source SHA; no other whitespace finding appeared.
+
+## Phase 2 implementation resumed (2026-12-10)
+
+- Adjudicator decision: user explicitly approved `Phase 2実装は承認` on
+  2026-12-10. Authorization is limited to the exact production path set and
+  accepted ownership/compatibility constraints in the renewed Phase 2 packet.
+- The user separately approved a one-line Active-Red metadata update. The
+  manifest phase now reads `Phase 2 Green in progress`; test IDs, content,
+  fixtures, and assertions are unchanged.
+- Current phase: Phase 2 Green implementation in progress. Phase 2 review and
+  acceptance, Phase 3 review, final verification, and delivery remain distinct
+  approval gates.
+- Routing: host implementation, same-context review, no enabled large-change
+  override. Applied lessons: preserve exact immutable source bytes; compare
+  each moved body to its pinned source AST; keep facade compatibility/state
+  ownership; exercise actual consumers; separate missing APIs from runtime
+  contract tests.
+- Worktree at resume: only four unrelated modified LISS-0593/0594 test/support
+  paths were already dirty; they are excluded from this task and remain
+  untouched.
+- Next action: implement only within the accepted closed production path set.
+
+## Phase 2 compatibility boundary and Phase 0 investigation (2026-12-10)
+
+- Execution environment: Python 3.12.6, macOS arm64; branch
+  `codex/liss-0596-residual-bodies`, tested checkout HEAD
+  `91f0f7a1268536095ec6f15130004f36201d7709`; dirty worktree included four
+  pre-existing LISS-0593/0594 support/test edits and the Phase 2 attempt.
+- Focused LISS-0596: 60 passed. Inherited LISS-0590–0594 cohort: 375 passed,
+  82 failed. Root blocking suite excluding Active-Red: 3,502 passed, 120 failed,
+  6 errors. Spec verification 161/161; Active-Red lifecycle passed before
+  phase-state synchronization.
+- Failure classes: predecessor source projection rejects added successor
+  ownership/import bytes; public import/export manifests changed; a family
+  dependency assertion flags `typechecking` as a facade dependency; historical
+  readers stop at their prior exact operator/constructor source shapes.
+- Adjudicator decisions: user approved Phase 0 investigation only on
+  2026-12-10, then separately approved returning the uncommitted LISS-0596
+  production attempt to baseline. Four pre-existing unrelated test/support
+  edits were preserved.
+- Current authorization: inventory and design only. No source, test, fixture,
+  guard, or manifest edits until their separate gates are accepted. Evidence
+  and the investigation boundary are in the linked
+  [scope amendment request](../reviews/2026-12-10-liss-0596-inherited-guard-scope-amendment-request.md).
+- Next: finish exact consumer/path/test inventory for the compatibility
+  projection and prepare a Phase 0 amendment acceptance packet; then request
+  separate Phase 1 Red execution approval.
+
+## 2026-12-17 — six-owner working-tree verification
+
+Operator split verified on dirty HEAD 7a8a38c5 (3,750 root tests and 161 spec checks passed). Static AST inventory found six mixed owners totaling 2,139 lines. [Scope amendment](../reviews/2026-12-17-liss-0596-six-owner-scope.md) approved by human. Delegated review and final working-tree checks passed for 34 moves across six siblings (123 focused, 3,751 root, 161 spec). Human approved local commits and verification on the resulting SHA. Delivery remains separate.
