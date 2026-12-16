@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from ..ast_nodes import Attr, BinOp, Call, Expr, LitFloat, LitInt, LitString, UnitConvert, Var
+from ..dimensions import DIMLESS
+from ..static_hilbert import MVP_MAX_LOGICAL_QUBITS
+from .calls import _PAULI_ATOM_NAMES, _call_op_name
+from .context import Ty
+
 from typing import Any
 
 from .context import TypeCheckContext
@@ -19,6 +25,11 @@ from ..ast_nodes import (
 )
 from .operator_context import OperatorCheckContext, OperatorTypeView
 
+
+
+@staticmethod
+def _operator_index_type() -> Ty:
+    return Ty('Meta', 'Index', DIMLESS)
 
 def check_operator_expr(
     context: TypeCheckContext, *args: Any, **kwargs: Any
@@ -308,3 +319,23 @@ def _legacy_check_operator(self: OperatorCheckContext, expr: OpExpr) -> None:
         for arg in expr.args:
             self._check_operator_expr(arg)
         return
+
+
+from .operator_registers import (
+    _register_set_name,
+    _is_qft_call,
+    _check_qft_call,
+    _env_has_register_payload,
+    _check_silent_qubit_operator_coercion,
+)
+from .operator_values import (
+    _looks_like_operator_ast,
+    _ctor_type_name,
+    _is_classical_coefficient_expr,
+    _is_host_coefficient_call,
+    _operator_value_kind,
+    _check_algebra_call,
+    _operator_algebra_error,
+    _check_matrix_element_middle,
+    _check_second_quantized_expr,
+)
