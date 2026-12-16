@@ -62,6 +62,15 @@ def repaired(data):
 
 
 def original_parser_bytes(directory):
+    from tests.liss_0596_guard_support import with_predecessor_projection
+    return with_predecessor_projection(
+        directory,
+        _original_parser_bytes_before_liss0596,
+        source_path=PARSER,
+    )
+
+
+def _original_parser_bytes_before_liss0596(directory):
     """Only the two approved additions normalize; every other byte stays live."""
     from tests.liss_0591_guard_support import parser_bytes
     text = parser_bytes(directory).decode("utf-8")
@@ -104,6 +113,9 @@ def make_shape(destination, repair, origin=ROOT):
 
 
 def carrier_after(path):
+    if path == "tests/liss_0590_guard_support.py":
+        from tests.liss_0591_guard_support import evidence as predecessor_evidence, baseline as predecessor_baseline
+        return predecessor_evidence(predecessor_baseline()["carriers"][path])
     text = evidence(baseline()["carriers"][path]).decode()
     if path.endswith("liss_0590_guard_support.py"):
         anchor = "    data = (directory / path).read_bytes()\n"
@@ -116,7 +128,11 @@ def carrier_after(path):
         anchor = "hashlib.sha256((guard.ROOT / path).read_bytes())"
         assert text.count(anchor) == 1
         text = text.replace(anchor, "hashlib.sha256(guard.readonly_bytes(guard.ROOT, path))", 1)
-    return text.encode()
+    result = text.encode()
+    if path == "tests/liss_0590_guard_support.py":
+        from tests.liss_0596_guard_support import successor_support_carrier
+        result = successor_support_carrier(path, result)
+    return result
 
 
 def assert_carriers():

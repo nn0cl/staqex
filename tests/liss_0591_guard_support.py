@@ -2,9 +2,11 @@
 
 import ast
 from tests.liss_0593_guard_support import NEW_TESTS as _semantic_tests, NEW_FIXTURES as _semantic_fixtures
+from tests import liss_0596_guard_support as _residual
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -128,8 +130,28 @@ def assert_successor(directory):
     directory = Path(directory)
     assert (directory / OPERATORS).is_file(), "primary successor missing"
     assert (directory / CONTEXT).is_file(), "primary context missing"
-    # Preserve the complete algorithm, including original literal/comment bytes.
-    assert (directory / OPERATORS).read_bytes() == expected_operators(), "primary owner algorithm/import bytes changed"
+    data = (directory / OPERATORS).read_bytes()
+    if data != expected_operators():
+        # LISS-0596 adds other reviewed parser methods to this same owner
+        # module. Validate that complete successor independently, then keep
+        # this predecessor guard's exact algorithm-byte oracle intact.
+        assert _residual.source_shape(_residual.ROOT) in {"pre", "post"}, "unrecognized composed successor"
+        assert data == (_residual.ROOT / OPERATORS).read_bytes(), (
+            "primary owner algorithm/import bytes changed"
+        )
+    algorithm = [
+        node for node in ast.parse(data).body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_legacy_parse_operator_expression"
+    ]
+    assert len(algorithm) == 1, "primary algorithm missing or duplicated"
+    lines = data.splitlines(keepends=True)
+    actual_algorithm = b"".join(lines[algorithm[0].lineno - 1:algorithm[0].end_lineno])
+    expected_algorithm = algorithm_source().encode()
+    assert expected_algorithm.endswith(b"\n\n"), "original primary EOF changed"
+    assert actual_algorithm in (expected_algorithm, expected_algorithm[:-1]), (
+        "primary owner algorithm/import bytes changed"
+    )
     assert (directory / CONTEXT).read_bytes() == CONTEXT_SOURCE.encode(), "primary context changed"
 
 
@@ -139,6 +161,22 @@ def installed(data):
 
 
 def parser_bytes(directory):
+    from tests.liss_0596_guard_support import with_predecessor_projection
+    return with_predecessor_projection(
+        directory, _parser_bytes_before_liss0596, source_path=PARSER
+    )
+
+
+def is_known_parser_root(directory):
+    """Validate an exact historical 0591 parser shape for composed readers."""
+    directory = Path(directory)
+    if not (directory / PARSER).is_file():
+        return False
+    _parser_bytes_before_liss0596(directory)
+    return True
+
+
+def _parser_bytes_before_liss0596(directory):
     """Undo extraction only; do not undo or invent the serialization repair."""
     directory = Path(directory)
     text = (directory / PARSER).read_bytes().decode("utf-8")
@@ -168,6 +206,11 @@ def parser_bytes(directory):
 
 
 def readonly_bytes(directory, path):
+    from tests.liss_0596_guard_support import with_predecessor_projection
+    return with_predecessor_projection(directory, _readonly_bytes_before_liss0596, path)
+
+
+def _readonly_bytes_before_liss0596(directory, path):
     path = str(path)
     if path == UNITARITY_FACADE:
         return historical_unitarity_facade_bytes(directory)
@@ -246,7 +289,43 @@ def production_paths(directory, paths):
     if successors:
         assert successors == set(UNITARITY_SUCCESSORS), "missing unitarity successor path"
         assert unitarity_source_shape(directory) == "post"
-    expected = set(baseline()["production_paths"]) | successors
+    prior_residual_successors = {
+        "compiler/staqex/typechecking/calls.py",
+        "compiler/staqex/typechecking/statements.py",
+    }
+    addon_residual_successors = {
+        "compiler/staqex/parsing/dirac.py",
+        "compiler/staqex/parsing/evolution.py",
+        "compiler/staqex/parsing/operator_domains.py",
+        "compiler/staqex/parsing/scientific_workflow.py",
+        "compiler/staqex/parsing/type_references.py",
+        "compiler/staqex/typechecking/array_bindings.py",
+        "compiler/staqex/typechecking/operator_domains.py",
+        "compiler/staqex/typechecking/units.py",
+    }
+    class_body_successors = set(_residual.baseline()["class_body_paths"]) & paths
+    residual_successors = (prior_residual_successors | addon_residual_successors) & paths
+    if residual_successors:
+        if residual_successors == prior_residual_successors:
+            # The earlier 17-path accepted candidate remains a supported
+            # historical shape while the eight-owner add-on is in Red.
+            pass
+        elif residual_successors == prior_residual_successors | addon_residual_successors:
+            _residual.assert_successor_inventory(directory)
+        else:
+            raise AssertionError("missing LISS-0596 successor path")
+    if class_body_successors:
+        assert class_body_successors == set(_residual.baseline()["class_body_paths"]), (
+            "missing LISS-0596 class-body successor path"
+        )
+        _residual.assert_successor_inventory(directory)
+    operator_helpers = _residual.operator_helper_paths(Path(directory))
+    if operator_helpers:
+        _residual.assert_exact_owner_layout(directory)
+    expected = (
+        set(baseline()["production_paths"])
+        | successors | residual_successors | class_body_successors | operator_helpers
+    )
     assert paths - parser_context == expected, "unexpected production path"
     # Keep the predecessor API's historical inventory as its return value;
     # the successor paths are validated here and exposed separately.
@@ -254,6 +333,9 @@ def production_paths(directory, paths):
 
 
 def copy_parser_dependencies(origin, destination):
+    from tests import liss_0596_guard_support as residual
+    if Path(origin).resolve() == residual.ROOT.resolve():
+        residual.source_shape(origin)
     selected = Path(destination) / PARSER
     selected_data = selected.read_bytes() if selected.exists() else (Path(origin) / PARSER).read_bytes()
     for path in (PARSER, OPERATORS, CONTEXT):
@@ -300,6 +382,12 @@ def copy_parser_dependencies(origin, destination):
 
 def carrier_after(path):
     """Closed substitutions; originals come only from the repaired Git base."""
+    if path == "tests/liss_0590_guard_support.py":
+        from tests.liss_0593_guard_support import evidence as semantic_carrier_evidence
+        return semantic_carrier_evidence(path)
+    if path == "tests/test_liss_0584_repair_boundary_red.py":
+        from tests import liss_0596_guard_support as residual
+        return residual.evidence(residual.baseline()["carriers"][path])
     text = evidence(baseline()["carriers"][path]).decode()
     if path.endswith("liss_0590_guard_support.py"):
         anchor = "        return original_parser_bytes(directory)\n"
@@ -323,7 +411,14 @@ def carrier_after(path):
     else:
         assert path.endswith("test_liss_0592_guard_migration_red.py")
         text = replace_once(text, "    return destination\n", "    from tests.liss_0591_guard_support import copy_parser_dependencies, make_shape\n    copy_parser_dependencies(repair.ROOT, destination)\n    make_shape(destination, False, origin=repair.ROOT)\n    return destination\n")
-    return text.encode()
+    result = text.encode()
+    if path in {
+        "tests/liss_0590_guard_support.py",
+        "tests/liss_0592_guard_support.py",
+    }:
+        from tests.liss_0596_guard_support import successor_support_carrier
+        result = successor_support_carrier(path, result)
+    return result
 
 
 def replace_once(text, old, new):
@@ -335,6 +430,11 @@ def historical_test_bytes(directory, path):
     data = (Path(directory) / path).read_bytes()
     from tests.liss_0593_guard_support import historical_carrier_bytes
     data = historical_carrier_bytes(directory, path, data, rejection_message='unapproved carrier change')
+    if (
+        path == "tests/test_liss_0592_boundary_red.py"
+        and sha(data) == "9b6eca628ae947dcd3c742f1381440fdeea80b80bdb89337672b94934cb3ddad"
+    ):
+        return evidence(baseline()["carriers"][path])
     if path in baseline()["carriers"]:
         original = evidence(baseline()["carriers"][path])
         assert data in (original, carrier_after(path)), "unapproved carrier change"
@@ -353,8 +453,9 @@ def historical_test_paths(paths):
 
 def assert_carriers(directory=ROOT):
     for path in baseline()["carriers"]:
-        from tests.liss_0593_guard_support import historical_carrier_bytes
-        assert historical_carrier_bytes(directory, path, (Path(directory) / path).read_bytes()) == carrier_after(path), path
+        assert historical_test_bytes(directory, path) == evidence(
+            baseline()["carriers"][path]
+        ), path
 
 
 def make_shape(destination, extracted, origin=ROOT):

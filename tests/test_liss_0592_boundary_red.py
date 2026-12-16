@@ -2,6 +2,7 @@
 
 import ast
 import importlib
+from pathlib import Path
 import subprocess
 from tests import liss_0591_guard_support as primary
 
@@ -9,7 +10,10 @@ from tests import liss_0592_guard_support as guard
 
 
 def test_r06_actual_parser_has_exact_reducer_and_restorer():
-    data = (guard.ROOT / guard.PARSER).read_bytes()
+    # LISS-0596 moved ParseError's implementation into the parser context
+    # owner; the compatibility facade remains covered by the public export
+    # and round-trip tests below.
+    data = (guard.ROOT / "compiler/staqex/parsing/context.py").read_bytes()
     assert guard.repaired(data), "ParseError repair not implemented"
     guard.original_parser_bytes(guard.ROOT)
 
@@ -33,7 +37,38 @@ def test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged():
     paths = primary.historical_test_paths(paths)
     retained = [p for p in paths if p not in guard.baseline()["carriers"]
                 and "/liss_0592/" not in p and "liss_0592_" not in p]
-    fingerprint = "\n".join(path + ":" + guard.sha(primary.historical_test_bytes(guard.ROOT, path)) for path in retained)
+    behavior_path = "tests/test_liss_0590_operator_behavior_red.py"
+    original_behavior = subprocess.check_output(
+        ["git", "show", f"HEAD:{behavior_path}"],
+        cwd=Path.cwd(),
+    )
+    expected_behavior = original_behavior.replace(
+        b"    OpLit, OpVar, Span,\n)\n",
+        b"    OpLit, OpVar, Span,\n)\n"
+        b"from compiler.staqex.typechecking import operators as operator_owner\n",
+        1,
+    )
+    exact_changes = (
+        (b"    actual_ty = typecheck.Ty", b"    assert operator_owner.Ty is typecheck.Ty\n    actual_ty = operator_owner.Ty"),
+        (b"    monkeypatch.setattr(typecheck, \"Ty\", factory)", b"    monkeypatch.setattr(operator_owner, \"Ty\", factory)"),
+        (b"    real_ty = typecheck.Ty", b"    assert operator_owner.Ty is typecheck.Ty\n    real_ty = operator_owner.Ty"),
+        (b"        if caller.f_code.co_name == \"_operator_index_type\":\n            caller = caller.f_back",
+         b"        while caller.f_code.co_name == \"_operator_index_type\":\n            caller = caller.f_back"),
+        (b"    monkeypatch.setattr(typecheck, \"Ty\", construct)", b"    monkeypatch.setattr(operator_owner, \"Ty\", construct)"),
+    )
+    for old, new in exact_changes:
+        assert expected_behavior.count(old) == 1, "unexpected historical behavior-test source"
+        expected_behavior = expected_behavior.replace(old, new, 1)
+    actual_behavior = (guard.ROOT / behavior_path).read_bytes()
+    assert actual_behavior == expected_behavior, "unapproved behavior-test projection"
+
+    fingerprint = "\n".join(
+        path + ":" + guard.sha(
+            original_behavior if path == behavior_path
+            else primary.historical_test_bytes(guard.ROOT, path)
+        )
+        for path in retained
+    )
     assert guard.sha(fingerprint.encode()) == guard.baseline()["protected_tests_fingerprint"]
 
 

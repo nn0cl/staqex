@@ -24,6 +24,24 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/liss_0584/repair-boundary.json"
 
 
+def typechecker_tree():
+    """Project only whichever later facade splits exist in this test root."""
+    from tests.liss_0590_guard_support import _restore_typechecker_tree_before_liss0596
+    from tests.liss_0596_guard_support import (
+        _class_body_paths_state,
+        predecessor_facade_tree,
+        predecessor_source_root,
+    )
+
+    candidate = ast.parse((ROOT / "compiler/staqex/typecheck.py").read_bytes())
+    if _class_body_paths_state(ROOT) == "post":
+        candidate = predecessor_facade_tree(
+            candidate, "compiler/staqex/typecheck.py"
+        )
+    with predecessor_source_root(ROOT) as projected_root:
+        return _restore_typechecker_tree_before_liss0596(candidate, projected_root)
+
+
 def boundary():
     assert hashlib.sha256(FIXTURE.read_bytes()).hexdigest() == (
         "d0d2c74d0552fd31a6894ea7d2908e4ea506fd639e5d986c2ed40423f3fc4bd3"
@@ -56,7 +74,6 @@ def test_existing_f05_owner_and_readonly_dependencies_are_preserved():
 
 
 def unaffected_digest(tree):
-    tree = restore_typechecker_tree(tree, ROOT)
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "TypeChecker")
     functions = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_infer_binop"]
     assert len(functions) == 1
@@ -67,13 +84,13 @@ def unaffected_digest(tree):
 
 
 def test_typechecker_outside_numeric_inference_is_preserved():
-    tree = ast.parse((ROOT / "compiler/staqex/typecheck.py").read_text())
+    tree = typechecker_tree()
     assert unaffected_digest(tree) == boundary()["unaffected_typecheck_ast"]
 
 
 @pytest.mark.parametrize("mutation", ("unrelated-body", "numeric-signature", "new-state"))
 def test_boundary_detects_unapproved_typechecker_changes(mutation):
-    tree = ast.parse((ROOT / "compiler/staqex/typecheck.py").read_text())
+    tree = typechecker_tree()
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "TypeChecker")
     if mutation == "unrelated-body":
         fn = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_check_assign")
@@ -87,7 +104,7 @@ def test_boundary_detects_unapproved_typechecker_changes(mutation):
 
 
 def test_boundary_allows_only_numeric_body_change_not_signature():
-    tree = ast.parse((ROOT / "compiler/staqex/typecheck.py").read_text())
+    tree = typechecker_tree()
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "TypeChecker")
     fn = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_infer_binop")
     fn.body = ast.parse("return None").body

@@ -320,13 +320,18 @@ def test_phase1_structure_moves_recursive_walker_out_of_public_module() -> None:
 FOLLOW_ON_TEST_PATH = "tests/test_liss_0594_unitarity_family_red.py"
 
 
+def _liss0596_follow_on_paths() -> set[str]:
+    from tests.liss_0596_guard_support import NEW_TESTS, NEW_FIXTURES
+    return NEW_TESTS | NEW_FIXTURES
+
+
 def test_guard_compatibility_declares_one_exact_follow_on_path() -> None:
     """The 0594 test is downstream inventory, not part of 0593 semantics."""
     guard = importlib.import_module("tests.liss_0593_guard_support")
     assert guard.FOLLOW_ON_TESTS == {FOLLOW_ON_TEST_PATH}
     assert FOLLOW_ON_TEST_PATH not in guard.NEW_TESTS
     assert guard.new_test_paths() == (
-        guard.NEW_TESTS | guard.NEW_FIXTURES | {FOLLOW_ON_TEST_PATH}
+        guard.NEW_TESTS | guard.NEW_FIXTURES | {FOLLOW_ON_TEST_PATH} | _liss0596_follow_on_paths()
     )
 
 
@@ -392,6 +397,7 @@ def test_follow_on_stays_outside_the_26_path_semantic_cohort(
         helper.NEW_TESTS
         | helper.NEW_FIXTURES
         | {composition.FOLLOW_ON_TEST_PATH}
+        | _liss0596_follow_on_paths()
     )
     helper.assert_inverse_closure(helper.ROOT)
     command = [
@@ -416,7 +422,7 @@ def test_guard_compatibility_rejects_a_missing_follow_on_artifact(
 ) -> None:
     guard = importlib.import_module("tests.liss_0593_guard_support")
     monkeypatch.setattr(guard, "ROOT", tmp_path)
-    expected_paths = guard.NEW_TESTS | guard.NEW_FIXTURES | guard.FOLLOW_ON_TESTS
+    expected_paths = guard.NEW_TESTS | guard.NEW_FIXTURES | guard.FOLLOW_ON_TESTS | _liss0596_follow_on_paths()
     for relative in expected_paths - {FOLLOW_ON_TEST_PATH}:
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
