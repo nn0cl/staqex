@@ -422,3 +422,26 @@ editing or implementation follows without its own gate.
 ## 2026-12-17 — six-owner working-tree verification
 
 Operator split verified on dirty HEAD 7a8a38c5 (3,750 root tests and 161 spec checks passed). Static AST inventory found six mixed owners totaling 2,139 lines. [Scope amendment](../reviews/2026-12-17-liss-0596-six-owner-scope.md) approved by human. Delegated review and final working-tree checks passed for 34 moves across six siblings (123 focused, 3,751 root, 161 spec). Human approved local commits and verification on the resulting SHA. Delivery remains separate.
+
+## 2026-12-17 LISS-0596 history repair on codex/liss-0596-residual-bodies
+
+Human grant for the test-only repair through working-tree final verification.
+Expires at completion or scope change. No delivery. AI-delegated approvals:
+Phase 0 accepted the R06 history amendment, Phase 1 approved for regression
+coverage. Preserve all old fingerprints, production files and prior fixtures.
+Phase 1 Red accepted after same-context review: new corrupt-history probe
+observed HEAD instead of dca93187. Both exact revision and rejection reason
+are asserted. AI Phase 2 authorized for the three inherited readers only.
+
+AI-delegated approvals: Phase 2 Green accepted. Phase 3 same-context
+review accepted the exact new R06 digest and preserved historical branch.
+Both staged and live readers project the reviewed successor through the
+existing predecessor reader. All original substitutions, fingerprints and
+negative controls remain. No production edits. Working-tree final verification
+accepted on f3cf2832cb9f1cf3cb1e5f32e5f6839bbdebf1c8 plus four test files
+in an isolated clone without the projection marker. Darwin arm64 CPython
+3.12.6, python3.12 -m pytest tests/ -q --tb=short: 3752 passed (1673.79s),
+including 124 focused, 807 adjacent and 42 consumer cases within adjacent.
+All five prior failures resolved plus one new negative test. Spec run_all.py
+161/161. Lifecycle checks passed. Verified byte identity against workspace.
+Human approved the repair commit and verification on its SHA. No delivery.

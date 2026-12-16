@@ -585,3 +585,16 @@ against the exact final SHA.
 No test, source, fixture, guard, or manifest edits are authorized by this
 proposal. Separate Phase 1 Red execution approval and corrected-test review/
 acceptance are required before implementation approval.
+
+## LISS-0596 history repair — accepted 2026-12-17
+
+At f3cf2832 R06 and pre/post F09 and G07 apply an already committed change
+twice (3746 pass, 5 fail). Read the behavior test from the SHA-pinned
+LISS-0591 manifest base and validate its SHA-256 before substitutions.
+Reject missing or modified history. Preserve exact changes and retained-test
+fingerprint. Keep historical and live R06 carrier digests distinct. Only
+tests/test_liss_0592_boundary_red.py (82 lines), liss_0593_guard_support.py
+(314), test_liss_0593_guard_composition_red.py and
+test_liss_0596_residual_body_split_red.py (1264) under tests are in scope.
+The inherited test modules stay intact to preserve their identities.
+Check direct and staged callers, negative controls, full tests, spec and lifecycle.

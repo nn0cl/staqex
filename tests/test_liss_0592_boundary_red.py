@@ -38,9 +38,13 @@ def test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged():
     retained = [p for p in paths if p not in guard.baseline()["carriers"]
                 and "/liss_0592/" not in p and "liss_0592_" not in p]
     behavior_path = "tests/test_liss_0590_operator_behavior_red.py"
+    history = primary.baseline()
     original_behavior = subprocess.check_output(
-        ["git", "show", f"HEAD:{behavior_path}"],
-        cwd=Path.cwd(),
+        ["git", "show", f"{history['base']}:{behavior_path}"],
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert guard.sha(original_behavior) == history["test_sha256"][behavior_path], (
+        "behavior-test baseline digest mismatch"
     )
     expected_behavior = original_behavior.replace(
         b"    OpLit, OpVar, Span,\n)\n",

@@ -34,6 +34,8 @@ LISS_0596_CARRIER_SHA256 = {
         "9b6eca628ae947dcd3c742f1381440fdeea80b80bdb89337672b94934cb3ddad",
 }
 LISS_0596_LIVE_CARRIER_SHA256 = {
+    "tests/test_liss_0592_boundary_red.py":
+        "5013ff88200b192ab117ca608a5505e5abeaaea9def5212811b6e7dd0c4dc1a4",
     "tests/test_liss_0590_operator_ownership_red.py":
         "d431ff7a1a9a56777a16f227403a79edeb9ca51920275a77af817eb505bd4a56",
     CARRIERS[0]: "7e6057524725b2a76844e9225915455e699779de743034808ac0a4bd9a2e4c6c",
@@ -234,7 +236,7 @@ def historical_carrier_bytes(directory, path, data, *, rejection_message="unauth
     assert requested.read_bytes() == data, "requested carrier missing/changed"
     if (
         path == "tests/test_liss_0592_boundary_red.py"
-        and sha(data) in liss0596_carrier_hashes(path)
+        and sha(data) == LISS_0596_CARRIER_SHA256[path]
     ):
         return data
     from tests.liss_0591_guard_support import carrier_after as predecessor_carrier_after

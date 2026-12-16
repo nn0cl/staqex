@@ -1262,3 +1262,24 @@ def test_six_owner_exports_and_projection(tmp_path):
     (package / "parsing/unexpected.py").touch()
     with pytest.raises(AssertionError, match="unexpected"):
         guard.assert_successor_inventory(root)
+
+
+def test_r06_reads_verified_predecessor_even_after_commit(monkeypatch):
+    from tests import test_liss_0592_boundary_red as boundary
+
+    path = "tests/test_liss_0590_operator_behavior_red.py"
+    expected = "dca93187f50594b0417ae88067154baaf3c0ea7c:" + path
+    read = subprocess.check_output
+    requests = []
+
+    def corrupt_history(command, *args, **kwargs):
+        if command[:2] == ["git", "show"] and command[-1].endswith(":" + path):
+            requests.append(command[-1])
+            assert command[-1] == expected
+            return read(command, *args, **kwargs) + b"\n"
+        return read(command, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "check_output", corrupt_history)
+    with pytest.raises(AssertionError, match="behavior-test baseline digest"):
+        boundary.test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged()
+    assert requests == [expected]

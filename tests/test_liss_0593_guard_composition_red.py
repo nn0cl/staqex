@@ -280,10 +280,11 @@ CONTEXT_FUNCTION = b'''def historical_carrier_bytes(directory, path, data, *, re
     if (
         path in LISS_0596_CARRIER_SHA256
         and (sha(data) == LISS_0596_CARRIER_SHA256[path]
-             or (path == "tests/test_liss_0590_operator_ownership_red.py"
+             or (path in {"tests/test_liss_0590_operator_ownership_red.py",
+                          "tests/test_liss_0592_boundary_red.py"}
                  and sha(data) == LISS_0596_LIVE_CARRIER_SHA256[path]))
     ):
-        if path == "tests/test_liss_0592_boundary_red.py":
+        if path == "tests/test_liss_0592_boundary_red.py" and sha(data) == LISS_0596_CARRIER_SHA256[path]:
             return data
         if path in CARRIERS:
             return evidence(path)
