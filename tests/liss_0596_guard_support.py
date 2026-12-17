@@ -13,6 +13,9 @@ from functools import lru_cache
 import shutil
 import tempfile
 
+from tests import liss_0604_ast_support as ast_history
+from tests import liss_0604_history as owners
+
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/liss_0596"
@@ -67,6 +70,9 @@ APPROVED_FACADE_IMPORT_ALIASES = {
     "parse_module_info": "_parse_module_info",
 }
 NEW_TESTS = {
+    "tests/liss_0604_ast_support.py",
+    "tests/liss_0604_history.py",
+    "tests/test_liss_0604_legacy_migration.py",
     "tests/liss_0596_guard_support.py",
     "tests/test_liss_0596_residual_body_split_red.py",
 }
@@ -1106,6 +1112,11 @@ def six_owner_paths(root):
 
 
 def operator_helper_paths(root):
+    """Path inventory for older readers, including later validated splits."""
+    return residual_helper_paths(root) | ast_history.model_paths(root) | owners.owner_paths(root)
+
+
+def residual_helper_paths(root):
     """Include later siblings for inherited readers of the operator inventory."""
     paths = {"compiler/staqex/" + module for module in OPERATOR_HELPERS}
     present = {path for path in paths if (root / path).is_file()}
@@ -1139,7 +1150,7 @@ def assert_exact_owner_layout(
         )
         if _class_body_paths_state(root) == "post":
             expected_modules.update(record["class_body_paths"])
-    helper_paths = operator_helper_paths(root)
+    helper_paths = residual_helper_paths(root)
     expected_modules.update(helper_paths)
     actual_modules = _implementation_modules(root)
     assert actual_modules == expected_modules, {
@@ -1477,6 +1488,8 @@ def assert_successor_inventory(root: Path = ROOT) -> set[str]:
     record = baseline()
     root = Path(root)
     actual = _production_files(root)
+    ast_history.project_files(root, actual)
+    owners.project_files(root, actual)
     before = record["production_sha256_before"]
     prior_added = {
         "compiler/staqex/typechecking/calls.py",
@@ -1493,7 +1506,7 @@ def assert_successor_inventory(root: Path = ROOT) -> set[str]:
         "partial class-body path inventory": sorted(present_class_paths)
     }
     added = set(record["successor_production_paths"]) - set(before)
-    expected_class_paths = present_class_paths | operator_helper_paths(root)
+    expected_class_paths = present_class_paths | residual_helper_paths(root)
     expected_inventory = set(before) | added | expected_class_paths
     assert set(actual) == expected_inventory, {
         "missing": sorted(expected_inventory - set(actual)),
@@ -1508,7 +1521,7 @@ def assert_successor_inventory(root: Path = ROOT) -> set[str]:
     semantic_source_shape(root)
     for path in semantic_sources:
         canonical = ROOT / path
-        canonical_bytes = canonical.read_bytes()
+        canonical_bytes = owners.historical_bytes(ROOT, path)
         assert hashlib.sha256(canonical_bytes).hexdigest() == before[path], (
             f"LISS-0593 baseline drifted before residual comparison: {path}"
         )
@@ -1541,7 +1554,7 @@ def expected_successor_paths(root: Path = ROOT) -> set[str]:
     expected = set(record["successor_production_paths"])
     if _class_body_paths_state(root) == "post":
         expected.update(record["class_body_paths"])
-    return expected | operator_helper_paths(root)
+    return expected | residual_helper_paths(root)
 
 
 def write_successor_shape(root: Path) -> Path:
@@ -1791,7 +1804,7 @@ def predecessor_source_root(root: Path = ROOT):
             set(baseline()["successor_production_paths"])
             - set(baseline()["production_inventory_before"])
         ) | set(baseline()["class_body_paths"])
-        projected_added_paths.update(operator_helper_paths(root))
+        projected_added_paths.update(residual_helper_paths(root))
         for path in projected_added_paths:
             source = root / path
             candidate = ROOT / path
@@ -1823,6 +1836,10 @@ def with_predecessor_projection(
     root = Path(root)
     if args and source_path is None:
         requested_path = args[0]
+        if requested_path in owners.CHANGED - owners.SEMANTIC:
+            return owners.historical_bytes(root, requested_path)
+        if requested_path in (ast_history.LEGACY, ast_history.FACADE):
+            return ast_history.historical_ast(root, requested_path)
         known_successors = set(baseline()["successor_production_paths"]) | set(
             baseline()["class_body_paths"]
         )

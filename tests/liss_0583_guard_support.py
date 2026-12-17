@@ -77,6 +77,10 @@ def evaluator_projection(source: str, *, imports_only: bool = False) -> ast.Modu
 
 
 def compatibility_projection(source: str) -> ast.Module:
+    source = source.replace(
+        "from .when_binding import bind_when",
+        "from .legacy_control_binding import bind_when",
+    )
     tree = restore_tensor_compatibility(restore_host_compatibility(ast.parse(source)))
     _remove_import(tree, "static_foreach", 1, "execute_static_foreach", None)
     installers = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == INSTALLER]

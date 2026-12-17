@@ -1,5 +1,5 @@
 """Immutable target capability facts."""
-from .legacy import EvolutionTargetProfile as _LegacyEvolutionTargetProfile
+from .capabilities import EvolutionTargetProfile as _LegacyEvolutionTargetProfile
 
 
 class EvolutionTargetProfile(_LegacyEvolutionTargetProfile):

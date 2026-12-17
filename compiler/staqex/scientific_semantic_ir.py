@@ -13,7 +13,7 @@ from .scientific_semantic.builder import build_inspection, build_rejection, buil
 from .scientific_semantic.runtime_plan import build_runtime_execution_plan
 from .scientific_semantic.qpu_projection import build_explicit_evolution, build_lowering_policy, build_qpu_projection
 from .scientific_semantic.realization import build_algorithm_plan, build_finite_realization_record
-from .scientific_semantic.legacy import (
+from .scientific_semantic.limits import (
     MIXTURE_PROJECTION_REJECTION_CODE, MIXTURE_PROJECTION_REJECTION_REASON,
     QPU_PROJECTION_MAX_QUBITS,
 )

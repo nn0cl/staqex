@@ -71,7 +71,7 @@ from .continuous import (
     bind_finiteize_continuous,
 )
 from .execution import execute_legacy_ast_body
-from .legacy_control_binding import bind_when
+from .when_binding import bind_when
 from .frames import bind_method, bind_user_function
 from .binding import bind, bind_names
 from .constructors import construct_instance, construct_struct

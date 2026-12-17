@@ -312,7 +312,11 @@ def carrier_after(path):
     """Exact allowed import/read substitutions; original assertions remain intact."""
     if path == "tests/test_liss_0584_repair_boundary_red.py":
         data = (ROOT / path).read_bytes()
-        assert hashlib.sha256(data).hexdigest() == "638462ee7118c5bbbb1ab463282a72e0c4d2ac2bed3abd1ac02311e076e26211"
+        from tests.liss_0604_history import TESTS_SHA
+        assert hashlib.sha256(data).hexdigest() in {
+            "638462ee7118c5bbbb1ab463282a72e0c4d2ac2bed3abd1ac02311e076e26211",
+            TESTS_SHA[path],
+        }
         return data
     text = evidence_bytes(baseline()["carriers"][path]).decode()
     if path.endswith("0584_repair_boundary_red.py"):
@@ -364,5 +368,7 @@ def make_shape(destination, extracted, origin=ROOT):
     assert (destination / CONTEXT).is_file() == extracted
     assert readonly_bytes(destination, TYPECHECK) == original.encode()
     from tests.liss_0591_guard_support import copy_parser_dependencies
+    from tests.liss_0604_ast_support import copy_model_for_typechecker
     copy_parser_dependencies(origin, destination)
+    copy_model_for_typechecker(destination)
     return destination
