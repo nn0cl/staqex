@@ -4,8 +4,8 @@
 
 - Local issue ID: LISS-0605
 - GitHub issue: ローカル管理。外部起票なし。
-- Status: Phase 2 Green in progress
-- Phase: Feature Path / Phase 2 Green
+- Status: Local verification passed, delivery pending
+- Phase: Feature Path / Final verification passed
 - Type / priority: refactor / P1
 - Initial planning size: XL
 - Current planning size: XL
@@ -48,3 +48,13 @@ D11 delegated Red correction accepted after reproduction. O09 sees the verified 
 LISS-0605 Phase 2 verification pending local commit. Host implementation / same_context review. Root 3802 passed, zero exclusions, spec 161/161. Repository sanity 12/13. Template copy smoke refuses uncommitted docs/specs/top-ten-responsibility-split.md. No full Green, Phase 3 or final acceptance yet. Human local commit and SHA verification decision needed. See 2026-12-17-liss-0605-impact.md, D12 and review packet.
 
 2026-12-18 LISS-0605 人間が対象82件のローカルコミットと実SHAでの全blocking再検証を承認。履歴付き複製で配布検査を含め再実行し、合格後に委任範囲内でPhase 3と最終検証を判定する。外部配送は含まない。
+
+### AI-delegated approvals — LISS-0605 / 2026-12-18
+
+2026-12-17のD01–D12委任と12-18のローカルコミット承認に基づく。対象は 50b08382aaaaa17682eb8a9f7fdd0faad1aef992、基準 e775a268。実装 host、レビュー same_context。この検証時点では外部配送は未承認。
+
+1. Phase 2 Green 合格。未コミット仕様書による配布拒否は実SHAで解消。重点17件（新旧・正逆順の起動を含む）、隣接226件、全体3,802件、仕様161件、Repository sanity 13件が成功。各集合に重複あり。Phase 3を承認。
+2. Phase 3 合格。対象63ソースとD12を照合。CLIの差し替え、QASMの入力順、評価器の登録順、履歴検査の正負対照を維持。型と可変状態・登録を持つevaluator.py 537行、統合入口modules.py 306行、コマンド登録cli.py 303行を例外として記録。最長174行の逐次出力は状態を共有する。target_routing_routing.py の命名重複は可読性の改善余地。追加変更なし、重点17件再合格。最終検証を承認。
+3. 最終検証合格。変更のない同一SHAのコミット後検証を採用。履歴付きクリーン複製 /private/tmp/verify0605.tyooouvm/repo にて macOS 27.2.1 arm64、Python 3.12.6、pytest 9.0.3。01:19:46–01:50:52 JST、python3.12 -m pytest tests/ -q --tb=short --junitxml=../root.xml、失敗・エラー・スキップ・除外0。python3.12 tests/spec_verification/run_all.py、CIのPR専用を除く基本検査（配布、回帰21件、挙動基準3件を含む）、git diff --check HEAD^ HEAD も終了0。ログは複製の親に一時保存。検証の対象はローカルSHA。外部利用者、PRとマージ結果は未検証。記録の追加コミット時は全blocking再実行。
+
+2026-12-18 人間がLISS-0605の検証記録コミット、実SHAでの全blocking再検証、push、PR作成、CI成功後のmainへのマージを承認。
