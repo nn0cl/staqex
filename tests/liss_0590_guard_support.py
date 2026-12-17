@@ -333,7 +333,8 @@ def carrier_after(path):
 
 def assert_carriers(directory=ROOT):
     for path in baseline()["carriers"]:
-        assert (directory / path).read_bytes() == carrier_after(path), path
+        from tests.liss_0605_history import historical_bytes
+        assert historical_bytes(directory, path) == carrier_after(path), path
 
 
 def make_shape(destination, extracted, origin=ROOT):

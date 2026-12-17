@@ -106,10 +106,10 @@ pub fn main() -> Unit { Measure |0> }
     fun = next(d for d in compiled.unit.decls if getattr(d, 'name', None) == 'make')
     result = resolve_operator_factory_call(owner, Call(Var('make', S), args, S), fun)
     assert result is not None
-    assert any(path.endswith('/evaluation/operators.py') and line == 454 for path, line, _ in calls)
+    assert any(path.endswith('/evaluation/operators_factories.py') and line == 140 for path, line, _ in calls)
     assert 'x' not in owner.scalars
     if local_object:
         # Predicate itself rejects the parameter name; the consumer's explicit
         # local-object fallback must remain effective without changing closure.
-        attr = next(expr for path, line, expr in calls if path.endswith('/evaluation/operators.py') and line == 454)
+        attr = next(expr for path, line, expr in calls if path.endswith('/evaluation/operators_factories.py') and line == 140)
         assert Evaluator._is_closed(owner, attr) is False

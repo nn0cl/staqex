@@ -352,7 +352,8 @@ def test_f06_other_production_and_original_non_target_bodies_are_frozen():
     assert (set(guard.baseline()["production_sha256"])
             | expected_successors | residual_successors
             | residual.ast_history.model_paths(guard.ROOT)
-            | residual.owners.owner_paths(guard.ROOT)) == actual_paths
+            | residual.owners.owner_paths(guard.ROOT)
+            | residual.batch.owner_paths(guard.ROOT)) == actual_paths
     for path, digest in guard.baseline()["production_sha256"].items():
         data = (
             primary.historical_unitarity_facade_bytes(guard.ROOT)

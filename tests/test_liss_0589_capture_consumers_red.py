@@ -97,7 +97,7 @@ def test_s06_real_observation_method_duration_hook_and_value(kind):
     # The scalar stores the unit-local value; unit metadata is separate.
     assert owner.scalars['duration'] == 0.7
     assert owner.scalar_units['duration'] == 'fs'
-    assert any(path.endswith('/evaluation/observation.py') and name == 'duration'
+    assert any(path.endswith('/evaluation/observation_deferred.py') and name == 'duration'
                for path, name in owner.capture_calls)
 
 
@@ -144,8 +144,9 @@ pub fn main() -> Unit {
             owner, Joint.unit(), compiled.unit.main.body.stmts,
             logs=[], inspect_out=None, stdout=io.StringIO(),
         )
+    caller = "observation_deferred" if route == "observation" else "execution"
     calls = [name for path, name in owner.capture_calls
-             if path.endswith('/evaluation/' + route + '.py')]
+             if path.endswith('/evaluation/' + caller + '.py')]
     assert calls == ([] if known and route == 'execution' else ['x'])
     assert owner.scalars['x'] == (99 if known else 2.0)
     assert 'q' not in owner.scalars

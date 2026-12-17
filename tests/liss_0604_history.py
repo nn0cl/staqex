@@ -198,7 +198,8 @@ TESTS_SHA = {
     "tests/test_liss_0584_repair_boundary_red.py":
         "6ba4c3ef1f7b3a65ff0bbd33504d011f4d74aa2489efe7b27cc93d8bc80529e7",
 }
-TESTS = set(TESTS_SHA)
+from tests.liss_0605_history import CALLER_SHA
+TESTS = set(TESTS_SHA) | set(CALLER_SHA)
 
 SEMANTIC = {
     "compiler/staqex/scientific_semantic/legacy.py",
@@ -212,7 +213,8 @@ def original(path):
 
 
 def historical_bytes(root, path):
-    data = (Path(root) / path).read_bytes()
+    from tests import liss_0605_history as batch
+    data = batch.historical_bytes(root, path)
     expected = CHANGED_SHA.get(path) or TESTS_SHA.get(path)
     if expected and sha256(data).hexdigest() == expected:
         return original(path)

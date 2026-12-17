@@ -15,6 +15,7 @@ import tempfile
 
 from tests import liss_0604_ast_support as ast_history
 from tests import liss_0604_history as owners
+from tests import liss_0605_history as batch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,8 @@ APPROVED_FACADE_IMPORT_ALIASES = {
     "parse_module_info": "_parse_module_info",
 }
 NEW_TESTS = {
+    "tests/liss_0605_history.py",
+    "tests/test_liss_0605_responsibilities.py",
     "tests/liss_0604_ast_support.py",
     "tests/liss_0604_history.py",
     "tests/test_liss_0604_legacy_migration.py",
@@ -1113,7 +1116,7 @@ def six_owner_paths(root):
 
 def operator_helper_paths(root):
     """Path inventory for older readers, including later validated splits."""
-    return residual_helper_paths(root) | ast_history.model_paths(root) | owners.owner_paths(root)
+    return residual_helper_paths(root) | ast_history.model_paths(root) | owners.owner_paths(root) | batch.owner_paths(root)
 
 
 def residual_helper_paths(root):
@@ -1490,6 +1493,7 @@ def assert_successor_inventory(root: Path = ROOT) -> set[str]:
     actual = _production_files(root)
     ast_history.project_files(root, actual)
     owners.project_files(root, actual)
+    batch.project_files(root, actual)
     before = record["production_sha256_before"]
     prior_added = {
         "compiler/staqex/typechecking/calls.py",
@@ -1836,6 +1840,8 @@ def with_predecessor_projection(
     root = Path(root)
     if args and source_path is None:
         requested_path = args[0]
+        if requested_path in batch.CHANGED_SHA or requested_path in batch.CALLER_SHA:
+            return batch.historical_bytes(root, requested_path)
         if requested_path in owners.CHANGED - owners.SEMANTIC:
             return owners.historical_bytes(root, requested_path)
         if requested_path in (ast_history.LEGACY, ast_history.FACADE):

@@ -140,6 +140,8 @@ def copy_model_for_typechecker(destination):
     """The inherited readonly manifests copy both AST entrypoints separately."""
     from tests.liss_0604_history import copy_owners
     copy_owners(destination)
+    from tests import liss_0605_history as batch
+    batch.copy_owners(destination)
     if (destination / PREFIX).exists():
         assert model_paths(destination) == ADDED
         return

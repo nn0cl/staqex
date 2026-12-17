@@ -9,6 +9,34 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass
 from typing import Any, Mapping
+from .target_routing_diagnostics import (
+    _diagnostic,
+    _empty_layout,
+    _empty_routing,
+    _empty_native,
+    _empty_schedule,
+    _infeasible,
+)
+from .target_routing_layout import (
+    _snapshot_is_valid,
+    _adjacency,
+    _shortest_path,
+    _apply_physical_swap,
+    _build_layout,
+)
+from .target_routing_routing import (
+    _native_supported,
+    _native_target,
+    _route_two_qubit,
+    _route_operations,
+)
+from .target_routing_scheduling import (
+    _translate_native,
+    _build_schedule,
+    _cost,
+    _measurement_mapping,
+    _with_artifact_evidence,
+)
 
 
 Diagnostic = dict[str, Any]
@@ -103,324 +131,6 @@ class TargetPipelineResult:
     qasm: None = None
     partial_artifact: None = None
     physical_execution_claimed: bool = False
-
-
-def _diagnostic(code: str, message: str) -> Diagnostic:
-    return {"code": code, "message": message}
-
-
-def _empty_layout(profile_id: str = "") -> LayoutResult:
-    return LayoutResult(
-        stage="layout",
-        mapping={},
-        profile_id=profile_id,
-        provenance=("layout",),
-    )
-
-
-def _empty_routing(
-    *, logical_resources: tuple[LogicalResourceId, ...] = ()
-) -> RoutingResult:
-    return RoutingResult(
-        stage="routing",
-        insertions=(),
-        logical_resources=logical_resources,
-        provenance=("routing",),
-    )
-
-
-def _empty_native(*, reject_reasons: tuple[str, ...] = ()) -> NativeTranslation:
-    return NativeTranslation(
-        stage="native",
-        translations=(),
-        reject_reasons=reject_reasons,
-        provenance=("native",),
-    )
-
-
-def _empty_schedule(timing_resolution: str = "") -> ScheduleResult:
-    return ScheduleResult(
-        stage="schedule",
-        timing_resolution=timing_resolution,
-        barriers=(),
-        concurrency_assumptions=(),
-        provenance=("schedule",),
-    )
-
-
-def _infeasible(
-    *,
-    pipeline_id: str,
-    code: str,
-    message: str,
-    layout: LayoutResult | None = None,
-    routing: RoutingResult | None = None,
-    native: NativeTranslation | None = None,
-    schedule: ScheduleResult | None = None,
-) -> TargetPipelineResult:
-    return TargetPipelineResult(
-        pipeline_id=pipeline_id,
-        status="infeasible",
-        layout=layout or _empty_layout(),
-        routing=routing or _empty_routing(),
-        native=native or _empty_native(),
-        schedule=schedule or _empty_schedule(),
-        diagnostics=(_diagnostic(code, message),),
-        provenance=STAGE_PROVENANCE,
-        selected_alternative=None,
-    )
-
-
-def _snapshot_is_valid(snapshot: TargetSnapshot) -> bool:
-    return bool(
-        snapshot.snapshot_id
-        and snapshot.profile_id
-        and snapshot.schema_version
-        and snapshot.physical_qubits
-        and snapshot.timing_resolution
-        and snapshot.max_logical_qubits > 0
-        and snapshot.max_concurrent_measurements > 0
-    )
-
-
-def _adjacency(snapshot: TargetSnapshot) -> dict[int, set[int]]:
-    graph: dict[int, set[int]] = {qubit: set() for qubit in snapshot.physical_qubits}
-    for left, right in snapshot.connectivity:
-        if left in graph and right in graph:
-            graph[left].add(right)
-            graph[right].add(left)
-    return graph
-
-
-def _shortest_path(
-    graph: Mapping[int, set[int]], start: int, goal: int
-) -> tuple[int, ...] | None:
-    if start == goal:
-        return (start,)
-    queue: deque[tuple[int, ...]] = deque(((start,),))
-    seen = {start}
-    while queue:
-        path = queue.popleft()
-        node = path[-1]
-        for neighbor in sorted(graph.get(node, ())):
-            if neighbor in seen:
-                continue
-            nxt = path + (neighbor,)
-            if neighbor == goal:
-                return nxt
-            seen.add(neighbor)
-            queue.append(nxt)
-    return None
-
-
-def _apply_physical_swap(mapping: dict[str, int], left: int, right: int) -> None:
-    logical_left = next(
-        (logical for logical, physical in mapping.items() if physical == left),
-        None,
-    )
-    logical_right = next(
-        (logical for logical, physical in mapping.items() if physical == right),
-        None,
-    )
-    if logical_left is not None:
-        mapping[logical_left] = right
-    if logical_right is not None:
-        mapping[logical_right] = left
-
-
-def _build_layout(
-    resources: tuple[LogicalResourceId, ...],
-    snapshot: TargetSnapshot,
-    preferred: Mapping[str, int],
-) -> LayoutResult:
-    mapping: dict[str, int] = {}
-    used: set[int] = set()
-    for resource in resources:
-        if resource.logical_id in preferred:
-            physical = preferred[resource.logical_id]
-            mapping[resource.logical_id] = physical
-            used.add(physical)
-    for resource in resources:
-        if resource.logical_id in mapping:
-            continue
-        for physical in snapshot.physical_qubits:
-            if physical not in used:
-                mapping[resource.logical_id] = physical
-                used.add(physical)
-                break
-    return LayoutResult(
-        stage="layout",
-        mapping=mapping,
-        profile_id=snapshot.profile_id,
-        provenance=("layout", "snapshot:" + snapshot.snapshot_id),
-    )
-
-
-def _native_supported(kind: str, native_operations: tuple[str, ...]) -> bool:
-    if kind in native_operations:
-        return True
-    if kind == "h":
-        return "rz" in native_operations and "sx" in native_operations
-    return False
-
-
-def _native_target(kind: str, native_operations: tuple[str, ...]) -> str:
-    if kind in native_operations:
-        return kind
-    return "sx+rz"
-
-
-def _route_two_qubit(
-    *,
-    operation: LogicalOperation,
-    mapping: dict[str, int],
-    graph: Mapping[int, set[int]],
-    swap_counter: list[int],
-) -> tuple[InsertedOperation, ...] | None:
-    left_id = operation.resources[0].logical_id
-    right_id = operation.resources[1].logical_id
-    path = _shortest_path(graph, mapping[left_id], mapping[right_id])
-    if path is None:
-        return None
-    if len(path) <= 2:
-        return ()
-
-    insertions: list[InsertedOperation] = []
-    for index in range(len(path) - 1, 1, -1):
-        left, right = path[index - 1], path[index]
-        pair = (min(left, right), max(left, right))
-        swap_counter[0] += 1
-        insertions.append(
-            InsertedOperation(
-                operation_id=f"swap.{swap_counter[0]}",
-                kind="swap",
-                physical_pair=pair,
-                justification_ids=(operation.operation_id,),
-            )
-        )
-        _apply_physical_swap(mapping, left, right)
-    return tuple(insertions)
-
-
-def _route_operations(
-    *,
-    operations: tuple[LogicalOperation, ...],
-    resources: tuple[LogicalResourceId, ...],
-    layout: LayoutResult,
-    snapshot: TargetSnapshot,
-    pipeline_id: str,
-) -> RoutingResult | TargetPipelineResult:
-    working_map = dict(layout.mapping)
-    graph = _adjacency(snapshot)
-    insertions: list[InsertedOperation] = []
-    swap_counter = [0]
-    for operation in operations:
-        if len(operation.resources) < 2:
-            continue
-        routed = _route_two_qubit(
-            operation=operation,
-            mapping=working_map,
-            graph=graph,
-            swap_counter=swap_counter,
-        )
-        if routed is None:
-            return _infeasible(
-                pipeline_id=pipeline_id,
-                code="TARGET_TOPOLOGY_INFEASIBLE",
-                message="no connectivity path for two-qubit operation",
-                layout=layout,
-                routing=RoutingResult(
-                    stage="routing",
-                    insertions=tuple(insertions),
-                    logical_resources=resources,
-                    provenance=("routing", "topology-reject"),
-                ),
-                schedule=_empty_schedule(snapshot.timing_resolution),
-            )
-        insertions.extend(routed)
-    return RoutingResult(
-        stage="routing",
-        insertions=tuple(insertions),
-        logical_resources=resources,
-        provenance=("routing", "deterministic-v1"),
-    )
-
-
-def _translate_native(
-    operations: tuple[LogicalOperation, ...],
-    snapshot: TargetSnapshot,
-) -> NativeTranslation:
-    translations: list[tuple[str, str]] = []
-    rejects: list[str] = []
-    for operation in operations:
-        if _native_supported(operation.kind, snapshot.native_operations):
-            translations.append(
-                (
-                    operation.kind,
-                    _native_target(operation.kind, snapshot.native_operations),
-                )
-            )
-        else:
-            rejects.append(operation.kind)
-    return NativeTranslation(
-        stage="native",
-        translations=tuple(translations),
-        reject_reasons=tuple(rejects),
-        provenance=("native",),
-    )
-
-
-def _build_schedule(snapshot: TargetSnapshot, *, depth: int = 0) -> ScheduleResult:
-    return ScheduleResult(
-        stage="schedule",
-        timing_resolution=snapshot.timing_resolution,
-        barriers=("barrier.end",),
-        concurrency_assumptions=(
-            f"max_concurrent_measurements={snapshot.max_concurrent_measurements}",
-        ),
-        provenance=("schedule",),
-        depth=depth,
-        duration="finite",
-    )
-
-
-def _cost(
-    operations: tuple[LogicalOperation, ...], routing: RoutingResult
-) -> dict[str, int]:
-    return {
-        "swap_count": len(routing.insertions),
-        "total_operations": len(operations) + len(routing.insertions),
-    }
-
-
-def _measurement_mapping(plan: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
-    return tuple(
-        (str(logical), str(classical))
-        for logical, classical in tuple(plan.get("measurements", ()))
-    )
-
-
-def _with_artifact_evidence(
-    result: TargetPipelineResult,
-    plan: Mapping[str, Any],
-    *,
-    provenance_suffix: str,
-) -> TargetPipelineResult:
-    """Attach target-neutral artifact evidence to measurement-aware results."""
-    return TargetPipelineResult(
-        pipeline_id=result.pipeline_id,
-        status=result.status,
-        layout=result.layout,
-        routing=result.routing,
-        native=result.native,
-        schedule=result.schedule,
-        diagnostics=result.diagnostics,
-        provenance=(*result.provenance, provenance_suffix),
-        selected_alternative=result.selected_alternative,
-        cost=result.cost,
-        measurement_mapping=_measurement_mapping(plan),
-        physical_execution_claimed=False,
-    )
 
 
 def run_target_pipeline(

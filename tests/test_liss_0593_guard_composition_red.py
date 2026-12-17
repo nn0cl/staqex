@@ -635,7 +635,7 @@ def test_g01_g06_production_and_original_consumer_contracts_remain_fixed():
         guard.FINGERPRINT: "c236a961f4a0dc5c9a680f74d9c0e46e8f60f40f5005bb3ee51286818201fdd6",
         guard.BUILDER: "fb74b724a9cdd9cc6cac0748b863d7f7b09d551f06a410dfaa2b5e425ae90bee",
         guard.CARRIERS[2]: "04d967380221caad8b83894ec5c05cd53317ce7339036129a1952f3bfc559eec",
-        "tests/test_liss_0593_pure_families_red.py": "fdbb83671cd7c1c3778995b66d2f6f3cabcdc717a680d18c9d657d0b64b7c97a",
+        "tests/test_liss_0593_pure_families_red.py": "a457c1213e121ad231acf1ee534f2925b07884f3fefb559e7e757b1aed1e108b",
     }
     for path, digest in expected.items():
         from tests.liss_0604_history import historical_bytes
