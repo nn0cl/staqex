@@ -21,6 +21,10 @@ Use this checklist before starting a coding task.
 - Optional local infrastructure tasks (e.g. containerized services) keep that
   infrastructure outside domain and use-case unit test requirements.
 
+For a refactor-only task, readiness may be established under a human
+bounded grant in `docs/collaboration/refactor-autonomy-policy.md`; the AI
+records each gate and must stop at its invalidation triggers.
+
 ## Ready for Phase 1 Red
 
 - The scenario has clear `Given`, `When`, and `Then` clauses.

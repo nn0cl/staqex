@@ -36,6 +36,21 @@ Avoid:
 - speculative generic abstractions.
 - comments that explain confusing code instead of simplifying the code.
 
+## Source File Size Goal
+
+For source responsibility-splitting and refactor tasks, aim for about 300
+physical lines or fewer per source file. This is a cognitive-load goal, not a
+hard limit, and applies whether or not the task uses delegated AI approvals.
+Count the implementation behind facades and include private, legacy, helper,
+and generated implementation bodies unless a documented exclusion applies.
+The runtime-routing 300-line threshold triggers a disposition review; it does
+not force a mechanical split. Responsibility is an independent criterion: split
+even below 300 lines when a file has distinct responsibilities and separation
+reduces cognitive load without adding needless indirection. Keep a cohesive
+file together when splitting would make it harder to understand. Record the
+measured size and rationale for any file retained above the goal. See
+`refactor-autonomy-policy.md`.
+
 ## Splitting Rules
 
 Split code when it reduces the reader's working memory.
@@ -57,6 +72,8 @@ Poor reasons to split:
 
 Structure budgets live in target-owned `[source_structure]` in runtime-routing
 TOML. The form suggests 300 source/implementation lines and 500 changed lines.
+The same threshold is the approximate file-size goal for refactor tasks, but
+it remains a disposition signal rather than an automatic split command.
 Missing settings retain qualitative rules. Exceedance prompts responsibility
 splitting, a rationale for retaining the structure, an owner/deadline follow-up,
 or explicit human exception; it is not an automatic ban. Follow-up planning

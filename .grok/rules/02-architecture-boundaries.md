@@ -2,7 +2,8 @@
 
 ## Phase Gate
 
-Only execute the phase explicitly requested by the human Adjudicator.
+Only execute phases explicitly approved by the human Adjudicator or delegated
+by an active refactor-only task grant.
 
 Do not implement ahead of the current phase. Do not "helpfully" generate
 production code during Phase 1.

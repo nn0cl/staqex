@@ -18,9 +18,10 @@ Final implementation review remains required; automated checks are not approval.
    JSON evidence and selected routing. It never launches a model or claims to
    prove semantic responsibility separation. Python 3.11+ supplies tomllib.
 4. Conditional isolation applies to reviews already required by the process,
-   preserving ADR 0015's gate scope. Human approval remains independent.
-   Unknown evidence requests adjudication; insufficient budget or unavailable
-   separate context must not silently reduce isolation.
+   preserving ADR 0015's gate scope. Required approval decisions remain separate
+   from CI; ADR 0020 delegates only the named refactor task's phase and
+   implementation decisions. Unknown evidence requests adjudication; insufficient
+   budget or unavailable separate context must not silently reduce isolation.
 5. Copy/update reject dirty distributed source rather than recording an
    inaccurate SHA. Copy preserves an existing marker; first copy records the
    source baseline, with skipped files remaining local divergence.

@@ -19,6 +19,21 @@ it here, and mark the status `resolved`.
 
 ## Gaps Covered By This Template
 
+### 12. Bounded AI approvals for behavior-preserving refactors
+
+Status: resolved.
+
+Why it matters:
+
+- Repeated phase approvals add latency to responsibility-only file moves, while
+  unrestricted self-approval could hide behavior changes or unsafe deletion.
+
+Resolution:
+
+- Use `docs/collaboration/refactor-autonomy-policy.md` and accepted ADR 0020.
+- The human grants one bounded task; AI records each existing phase decision
+  and stops on behavior, architecture, deletion, evidence, or scope triggers.
+
 ### 1. Definition of Done
 
 Status: resolved.

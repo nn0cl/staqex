@@ -91,6 +91,7 @@ See `docs/collaboration/project-conventions.md`.
 - `adr/0017-project-conventions-file.md`
 - `adr/0018-agent-skills-for-on-demand-procedures.md`
 - `adr/0019-verification-structure-and-review.md`
+- [`adr/0020-bounded-ai-refactor-approvals.md`](adr/0020-bounded-ai-refactor-approvals.md)
 
 ## Accepted Staqex Runtime Decisions
 

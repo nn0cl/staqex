@@ -1,3 +1,10 @@
+# Preserve qpex-specific CI jobs and accepted architecture navigation.
+.github/workflows/ci.yml
+docs/architecture/README.md
+
 # Repository metadata files are not collaboration-template content.
 docs/architecture/.DS_Store
 docs/collaboration/.DS_Store
+
+# ADR 0003 was intentionally removed during decision-theme canonicalization.
+docs/architecture/adr/0003-ai-human-collaboration-governance.md

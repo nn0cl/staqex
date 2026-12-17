@@ -98,7 +98,8 @@ compatibility is safe to act on automatically.
 | Design intake | Lightweight reasoning model | before next phase |
 | Phase 1 Red tests | Code assistant or strong reasoning agent | before Phase 2 |
 | Phase 2 Green implementation | Code assistant with deterministic tests | after verification |
-| Phase 3 refactor | Strong reasoning agent plus deterministic tests | before merge |
+| Refactor-only delegated lane | AI reviewer route + deterministic consumer and regression checks | human grant once per bounded task; AI records phase gates |
+| Phase 3 refactor | Strong reasoning agent plus deterministic tests | before merge, or AI-recorded review under an active refactor-only grant |
 | Instruction changes | Strong reasoning agent | required |
 | Prompt/template changes | Strong reasoning agent | required |
 | YAML validation | Deterministic tool | not normally |

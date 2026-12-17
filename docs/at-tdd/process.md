@@ -9,7 +9,9 @@ template, it means:
 - acceptance specifications drive the first tests.
 - reviewed failing tests drive the minimum implementation.
 - refactoring happens only after verified Green.
-- phase transitions require human Adjudicator approval.
+- phase transitions require human Adjudicator approval except within the
+  bounded, task-local AI approval lane in
+  `docs/collaboration/refactor-autonomy-policy.md`.
 
 The workflow combines:
 
@@ -66,6 +68,10 @@ Fast Path output may be a compact design note that states:
 
 Rules:
 
+- For a behavior-preserving source-structure refactor with an explicit human
+  task grant, use `docs/collaboration/refactor-autonomy-policy.md`. The AI
+  still records and reviews every existing phase gate; all other work keeps
+  human phase approval.
 - Do not include the whole repository, full source documents, full private
   data exports, or secrets when a smaller payload is enough.
 - Lightweight value objects may be named during design, but implementation
@@ -74,7 +80,10 @@ Rules:
   and reasoning evidence contracts.
 - Deterministic tools should be used instead of AI for formatting, linting,
   dependency checks, migration ordering checks, and test execution.
-- Phase transitions require Adjudicator approval.
+- Phase transitions require Adjudicator approval, except when the specific
+  Issue has an unexpired human grant under
+  `docs/collaboration/refactor-autonomy-policy.md`; in that lane, the AI
+  records each phase decision and stops on any invalidating condition.
 
 ## Mandatory `[DESIGN CHECK]`
 
@@ -86,7 +95,8 @@ that skill instead of the full scaffold.
 The design check is concise, auditable decision metadata. It must not expose
 hidden chain-of-thought. Scope approval, architecture approval, technology
 selection approval, phase approval, and implementation approval remain
-separate decisions. A proposed ADR does not authorize implementation.
+separate decisions except for phase and implementation decisions explicitly
+delegated by an active refactor-only task grant. A proposed ADR does not authorize implementation.
 
 ## Phase 1: Red
 
@@ -114,7 +124,13 @@ Red may mean:
 
 Phase 1 exit gate:
 
-- The Adjudicator reviews and accepts the failing tests before Phase 2 starts.
+- The Adjudicator reviews and accepts the failing tests before Phase 2 starts,
+  except that an explicitly authorized refactor-only lane delegates this
+  review/acceptance to the AI under the canonical policy.
+
+In the refactor-only lane, the AI must review and accept the Phase 1
+result before proceeding; any changed behavior or weakened assertion ends
+the delegation.
 
 ## Phase 2: Green
 
@@ -140,6 +156,10 @@ Phase 2 exit gate:
 - Apply `docs/collaboration/verification-policy.md`: focused success is distinct
   from all-blocking Green; completion evidence must identify the tested SHA.
 
+In the refactor-only lane, the AI records implementation approval only
+after the accepted Phase 1 artifact and required readiness checks are
+satisfied.
+
 ## Phase 3: Refactor
 
 Purpose: improve design while preserving test behavior.
@@ -156,6 +176,11 @@ Allowed:
 - Move logic out of adapters.
 - Reduce duplication.
 - Improve test readability without changing assertions.
+
+For an authorized refactor-only task, the AI performs the Phase 3 review
+and final verification approval using the effective review route and
+deterministic evidence in the canonical policy. This does not authorize
+push, PR, merge, or deletion decisions.
 
 Required final output:
 

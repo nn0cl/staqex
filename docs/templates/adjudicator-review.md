@@ -13,14 +13,15 @@ set, or architecture decision.
 - Implementation allowed: yes | no
 - Post-review required: yes | no
 - Execution batch ID (if applicable):
+- Refactor autonomy grant (if applicable): issue, allowed paths, expiry, phase-decision delegation
 
 ## What Changed
 
-- 
+-
 
 ## Why It Matters
 
-- 
+-
 
 ## Adjudicator Checklist
 

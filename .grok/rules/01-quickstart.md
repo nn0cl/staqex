@@ -47,7 +47,8 @@ earlier one:
   the applicable phase and reviewed acceptance artifacts are ready.
 
 An approved scope does not authorize technology selection, ADR acceptance, or
-implementation. Review records must state the approved scope, current phase,
+implementation, except for phase and implementation decisions explicitly delegated by an
+unexpired refactor-only grant under `docs/collaboration/refactor-autonomy-policy.md`. Review records must state the approved scope, current phase,
 requested approval type, implementation permission, and any post-review
 requirement. A proposed ADR is a design artifact, not implementation approval.
 

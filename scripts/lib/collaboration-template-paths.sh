@@ -12,6 +12,7 @@ collaboration_template_paths=(
   ".grok/rules"
   ".cursor/rules"
   ".agents/skills"
+  ".claude/skills"
   ".github/dependabot.yml"
   ".github/pull_request_template.md"
   ".github/ISSUE_TEMPLATE"
@@ -30,12 +31,14 @@ collaboration_template_paths=(
   "scripts/init-llm-context.sh"
   "scripts/check-execution-batch-reviews.py"
   "scripts/check-document-lifecycle.py"
+  "scripts/check-invisible-unicode.py"
   "scripts/lib/collaboration-template-paths.sh"
   "scripts/lib/source-clean.sh"
   "scripts/lib/review_policy.py"
   "scripts/lib/change_metrics.py"
   "scripts/review-change.py"
   "scripts/run-regression-tests.py"
+  "scripts/tests"
 )
 
 # Files that are useful inside this template repository but should not be

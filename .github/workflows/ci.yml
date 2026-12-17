@@ -53,8 +53,18 @@ jobs:
             ".agents/skills/adjudicator-review/SKILL.md"
             ".agents/skills/ai-work-trace/SKILL.md"
             ".agents/skills/execution-batch/SKILL.md"
+            ".claude/skills/design-intake/SKILL.md"
+            ".claude/skills/process-review/SKILL.md"
+            ".claude/skills/same-context-review/SKILL.md"
+            ".claude/skills/agent-handoff/SKILL.md"
+            ".claude/skills/process-lessons/SKILL.md"
+            ".claude/skills/adjudicator-review/SKILL.md"
+            ".claude/skills/ai-work-trace/SKILL.md"
+            ".claude/skills/execution-batch/SKILL.md"
             "docs/at-tdd/process.md"
             "docs/collaboration/ai-human-scheme.md"
+            "docs/collaboration/refactor-autonomy-policy.md"
+            "docs/collaboration/verification-policy.md"
             "docs/collaboration/source-code-quality.md"
             "docs/collaboration/definition-of-done.md"
             "docs/collaboration/document-lifecycle.md"
@@ -87,6 +97,7 @@ jobs:
             "docs/architecture/io-reasoning-contracts.md"
             "docs/architecture/agent-quickstart.md"
             "docs/architecture/implementation-readiness.md"
+            "docs/architecture/adr/0020-bounded-ai-refactor-approvals.md"
             "docs/templates/design-intake.md"
             "docs/templates/agent-handoff.md"
             "docs/templates/ai-work-trace.md"
@@ -118,6 +129,10 @@ jobs:
             "scripts/check-document-lifecycle.py"
             "scripts/check-test-lifecycle.py"
             "scripts/capture-refactor-baseline.py"
+            "scripts/check-invisible-unicode.py"
+            "scripts/tests/support.py"
+            "scripts/tests/test_distribution.py"
+            "scripts/tests/test_invisible_unicode.py"
             "scripts/lib/collaboration-template-paths.sh"
           )
 
@@ -139,7 +154,8 @@ jobs:
             docs/architecture/decision-themes/dec-0007-documentation-and-decision-records.md \
             docs/architecture/adr/0187-documentation-source-record-compaction.md \
             docs/architecture/adr/0188-decision-theme-canonical-surface.md \
-            docs/architecture/adr/0228-evaluator-coordinate-liveness-boundary.md; do
+            docs/architecture/adr/0228-evaluator-coordinate-liveness-boundary.md \
+            docs/architecture/adr/0020-bounded-ai-refactor-approvals.md; do
             test -f "$file"
           done
 
@@ -152,7 +168,8 @@ jobs:
             scripts/update-ai-collaboration-files.sh \
             scripts/configure-ai-collaboration.sh \
             scripts/init-llm-context.sh \
-            scripts/lib/collaboration-template-paths.sh
+            scripts/lib/collaboration-template-paths.sh \
+            scripts/lib/source-clean.sh
 
       - name: Check bounded execution-batch review records
         shell: bash
@@ -166,6 +183,24 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/check-document-lifecycle.py
+
+      - name: Check Claude Code skill mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          diff -r .agents/skills .claude/skills
+
+      - name: Check invisible Unicode characters
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-invisible-unicode.py
+
+      - name: Run template regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 scripts/run-regression-tests.py
 
       - name: Check coverage ledger / Open Topics consistency
         shell: bash
@@ -222,6 +257,8 @@ jobs:
           test -f "$tmp/target/.agents/skills/adjudicator-review/SKILL.md"
           test -f "$tmp/target/.agents/skills/ai-work-trace/SKILL.md"
           test -f "$tmp/target/.agents/skills/execution-batch/SKILL.md"
+          diff -r "$tmp/target/.agents/skills" "$tmp/target/.claude/skills"
+          test ! -e "$tmp/target/.claude/settings.local.json"
           test -f "$tmp/target/scripts/check-document-lifecycle.py"
           test ! -f "$tmp/target/docs/collaboration/runtime-routing.toml"
           ! ls "$tmp/target/docs/issues/"LISS-*.md >/dev/null 2>&1
@@ -289,7 +326,7 @@ jobs:
               docs/collaboration/traces/*.md)
                 trace_added=true
                 ;;
-              AGENTS.md|CLAUDE.md|.github/copilot-instructions.md|.grok/rules/*.md|.cursor/rules/*.mdc|.agents/skills/*/SKILL.md|docs/at-tdd/process.md|docs/collaboration/*.md|docs/templates/*.md)
+              AGENTS.md|CLAUDE.md|.github/copilot-instructions.md|.grok/rules/*.md|.cursor/rules/*.mdc|.agents/skills/*/SKILL.md|.claude/skills/*/SKILL.md|docs/at-tdd/process.md|docs/collaboration/*.md|docs/architecture/adr/*.md|docs/templates/*.md)
                 contract_changed=true
                 ;;
             esac
