@@ -27,7 +27,7 @@ def test_s07_successor_owns_exact_algorithm_protocol_and_dependencies():
 
 
 def test_s07_old_body_absent_and_exact_class_assignment():
-    tree = ast.parse((capture.ROOT / capture.EVALUATOR).read_text())
+    tree = evaluator_before_split()
     assert not any(isinstance(n, ast.FunctionDef) and n.name == '_maybe_capture_classical_scalar'
                    for n in capture.owner(tree).body), 'old scalar capture body remains'
     capture.restore_capture_evaluator(tree)
@@ -72,12 +72,18 @@ def evidence():
     return json.loads(fixture.read_text())
 
 
+def evaluator_before_split():
+    from tests import liss_0605_history as history
+    history.owner_paths(capture.ROOT)
+    return ast.parse(history.historical_bytes(capture.ROOT, capture.EVALUATOR))
+
+
 def test_s08_original_whole_method_and_unaffected_evaluator_ast():
     recorded = evidence()
     assert recorded['base'] == 'f14a332c8f8e6aa9e6bc7b01403f5f89da6b6044'
     original = capture.original_method()
     assert hashlib.sha256(capture.dump(original).encode()).hexdigest() == recorded['original_ast_sha256']
-    tree = capture.restore_capture_evaluator(ast.parse((capture.ROOT / capture.EVALUATOR).read_text()))
+    tree = capture.restore_capture_evaluator(evaluator_before_split())
     assert hashlib.sha256(capture.dump(tree).encode()).hexdigest() == recorded['evaluator_ast_sha256']
 
 
@@ -90,7 +96,7 @@ def test_s08_all_39_readonly_sources_tests_and_fixtures():
 
 @pytest.mark.parametrize('mutation', ['other-method', 'new-import', 'extra-state'])
 def test_s08_whole_evaluator_guard_rejects_unrelated_changes(mutation):
-    tree = ast.parse((capture.ROOT / capture.EVALUATOR).read_text())
+    tree = evaluator_before_split()
     if mutation == 'other-method':
         fn = next(n for n in capture.owner(tree).body if isinstance(n, ast.FunctionDef) and n.name == '_lit')
         fn.body = [ast.Pass()]

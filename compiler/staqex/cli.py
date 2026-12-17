@@ -28,6 +28,21 @@ from .qpu_submit import ProviderJobId
 from .runtime.evaluator import Evaluator
 from .stdlib.io_ops import format_marginal_table
 from .stdlib.prelude import PRELUDE_NAMES
+from .cli_arguments import _run_args, _parse_target
+from .cli_jobs import _cmd_qpu_job
+from .cli_rewrite import (
+    _migrate_read_source,
+    _migrate_write_source,
+    _emit_rewritten_source,
+    _check_rewritten_source,
+)
+from .cli_io import _load_source, _print_diags
+from . import (
+    cli_interactive as _interactive,
+    cli_jobs as _jobs,
+    cli_local as _local,
+    cli_rewrite as _rewrite,
+)
 
 
 def _compile_args(args: argparse.Namespace):
@@ -39,215 +54,24 @@ def _compile_args(args: argparse.Namespace):
     raise SystemExit("provide a file or -e source")
 
 
-def _run_args(args: argparse.Namespace, *, stdout: TextIO | None = None):
-    seed = getattr(args, "seed", None)
-    out = stdout if stdout is not None else sys.stdout
-    workers = getattr(args, "data_parallel_workers", None)
-    if workers is None:
-        import os
-
-        raw = os.environ.get("STAQEX_DATA_PARALLEL_WORKERS")
-        workers = int(raw) if raw else 1
-    settings = {
-        "target": getattr(args, "target", "cpu"),
-        "seed": seed,
-        "data_parallel_workers": int(workers),
-    }
-    if getattr(args, "expr", None):
-        return host_run_source(args.expr, settings=settings, stdout=out)
-    if getattr(args, "file", None):
-        return host_run_path(args.file, settings=settings, stdout=out)
-    raise SystemExit("provide a file or -e source")
-
-
-def _parse_target(raw: str | None) -> tuple[str, str | None]:
-    """Return (family, profile) e.g. ('cpu', None), ('qpu', 'openqasm3')."""
-    if raw is None or raw == "":
-        return "cpu", None
-    t = raw.strip().lower()
-    if t in {"cpu", "local", "sim", "simulator"}:
-        return "cpu", None
-    if t in {"gpu", "cuda"}:
-        return "gpu", None
-    if t.startswith("qpu:"):
-        return "qpu", t.split(":", 1)[1] or "openqasm3"
-    if t == "qpu":
-        return "qpu", "openqasm3"
-    raise SystemExit(f"unknown --target {raw!r} (use cpu|gpu|qpu:openqasm3|qpu:<profile>)")
-
-
 def cmd_run(args: argparse.Namespace) -> int:
-    family, profile = _parse_target(getattr(args, "target", None))
-
-    if getattr(args, "emit_qasm", False) or family == "qpu":
-        compiled = _compile_args(args)
-        if compiled.unit is None or any(d.get("code") in HARD_CODES for d in compiled.diagnostics):
-            _print_diags(compiled.diagnostics)
-            return 1
-        topo = "linear"
-        if profile and profile.startswith("grid"):
-            topo = profile
-        elif profile in {"linear", "grid", "grid-2x2", "grid-3x3"}:
-            topo = profile
-        emitted = emit_openqasm3(
-            compiled.unit,
-            semantic_ir=compiled.scientific_semantic_ir,
-            topology=topo,
-            route=True,
-        )
-        for n in emitted.notes:
-            print(f"// note: {n}", file=sys.stderr)
-        if not emitted.ok:
-            return 1
-        text = emitted.qasm if emitted.qasm.endswith("\n") else emitted.qasm + "\n"
-        out_path = getattr(args, "output", None)
-        if out_path:
-            Path(out_path).write_text(text, encoding="utf-8")
-            print(f"// wrote {out_path}", file=sys.stderr)
-        else:
-            print(text, end="")
-        if family == "qpu" and profile not in {None, "openqasm3", "linear", "grid", "grid-2x2", "grid-3x3"}:
-            print(
-                f"// qpu cloud submit reserved (profile={profile}); OpenQASM emitted locally",
-                file=sys.stderr,
-            )
-        if family == "qpu" and not getattr(args, "also_run", False):
-            return 0
-
-    if family == "gpu":
-        print(
-            "gpu target reserved (Phase 4.2); falling back to cpu Joint",
-            file=sys.stderr,
-        )
-
-    result = _run_args(args, stdout=sys.stdout)
-    if result.status != "succeeded":
-        _print_diags(list(result.diagnostics))
-        return 1
-    return 0
+    return _local.cmd_run(args, _compile_args=_compile_args, emit_openqasm3=emit_openqasm3)
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    family, profile = _parse_target(getattr(args, "target", None))
-    compiled = _compile_args(args)
-    diags = compiled.diagnostics
-    # LISS-0199: gate on the same hard-code set as CompileResult.ok.
-    hard_diags = [d for d in diags if d.get("code") in HARD_CODES]
-    if family == "qpu" and compiled.unit is not None:
-        dag = lower_source_ast(compiled.unit)
-        coins = sum(1 for k in dag.summary()["kinds"] if k == "coin")
-        if coins > 127 and profile and "eagle" in profile:
-            print(
-                f"TARGET_WARN: estimated logical coins={coins} may exceed profile {profile}",
-                file=sys.stderr,
-            )
-            hard_diags.append(
-                {
-                    "code": "TARGET_WARN",
-                    "message": f"coin-count {coins} vs profile {profile}",
-                    "line": "?",
-                }
-            )
-
-    if not hard_diags and compiled.unit is not None:
-        print("ok — no hard compile diagnostics")
-        if family != "cpu":
-            print(f"target: {family}" + (f":{profile}" if profile else ""))
-        if args.dag and compiled.unit is not None:
-            dag = lower_source_ast(compiled.unit)
-            print(f"dag nodes: {dag.summary()['node_count']}")
-        return 0
-    for d in hard_diags:
-        code = d.get("code")
-        msg = d.get("message", "")
-        line = d.get("line", "?")
-        fix = ""
-        if code == "RETIRED_KEYWORD" and d.get("replacement"):
-            fix = f"  (fix-it: use `{d['replacement']}`)"
-        print(f"{code}:{line}: {msg}{fix}", file=sys.stderr)
-    if compiled.unit is None:
-        return 1
-    return 1 if any(d.get("code") in HARD_CODES for d in hard_diags) else 0
+    return _local.cmd_check(args, _compile_args=_compile_args)
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
-    compiled = _compile_args(args)
-    if compiled.unit is None or any(d.get("code") in HARD_CODES for d in compiled.diagnostics):
-        _print_diags(compiled.diagnostics)
-        return 1
-    unit = compiled.unit
-    from .ast_nodes import Measure
-
-    if unit.main is not None:
-        unit.main.body.stmts = [s for s in unit.main.body.stmts if not isinstance(s, Measure)]
-    buf: TextIO = sys.stdout
-    ev = Evaluator(seed=args.seed, inspect_sink=buf)
-    result = ev.run_canonical_unit(
-        unit,
-        semantic_ir=compiled.scientific_semantic_ir,
-        stdout=buf,
-    )
-    print("--- joint marginals ---")
-    for var in result.joint.variables():
-        print(format_marginal_table(result.joint.marginal(var), label=var), end="")
-    if result.joint.is_vacuum():
-        print("(vacuum)")
-    if args.dag:
-        full = _compile_args(args)
-        if full.unit:
-            print(lower_source_ast(full.unit).to_dot())
-    return 0
+    return _local.cmd_inspect(args, _compile_args=_compile_args)
 
 
 def cmd_repl(args: argparse.Namespace) -> int:
-    print("Staqex REPL — enter statements; blank line runs; :quit to exit")
-    print(f"Prelude: {', '.join(sorted(PRELUDE_NAMES))}")
-    buf: list[str] = []
-    seed = args.seed
-    while True:
-        try:
-            line = input("staqex> " if not buf else "...   ")
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
-        if line.strip() in {":quit", ":exit", ":q"}:
-            return 0
-        if line.strip() == ":clear":
-            buf.clear()
-            continue
-        if line.strip() == "" and buf:
-            source = "\n".join(buf) + "\n"
-            buf.clear()
-            if "Measure" not in source:
-                last = None
-                for ln in source.splitlines():
-                    s = ln.strip()
-                    if s.startswith("State "):
-                        last = s.split("=")[0].replace("State", "").strip()
-                if last:
-                    source = source + f"Measure {last}\n"
-            result = host_run_source(
-                source,
-                settings={"target": "local", "seed": seed},
-                stdout=sys.stdout,
-            )
-            if result.status != "succeeded":
-                _print_diags(list(result.diagnostics))
-            continue
-        buf.append(line)
+    return _interactive.cmd_repl(args)
 
 
 def cmd_dag(args: argparse.Namespace) -> int:
-    compiled = _compile_args(args)
-    if compiled.unit is None:
-        _print_diags(compiled.diagnostics)
-        return 1
-    dag = lower_source_ast(compiled.unit)
-    if args.dot:
-        print(dag.to_dot(), end="")
-    else:
-        print(dag.summary())
-    return 0
+    return _interactive.cmd_dag(args, _compile_args=_compile_args)
 
 
 def cmd_emit_qasm(args: argparse.Namespace) -> int:
@@ -292,207 +116,17 @@ def cmd_submit_live_qpu(args: argparse.Namespace) -> int:
     5) -- it is the human Adjudicator's own terminal, own AWS credentials,
     own explicit invocation.
     """
-    if args.provider != "aws-braket":
-        print(
-            f"submit-live-qpu: unsupported --provider {args.provider!r} "
-            "(only aws-braket is available)",
-            file=sys.stderr,
-        )
-        return 1
-    try:
-        config = load_aws_braket_config(getattr(args, "config", None))
-    except LiveQpuConfigError as exc:
-        print(f"submit-live-qpu: {exc}", file=sys.stderr)
-        return 1
-    device_arn = getattr(args, "device_arn", None) or config.device_arn
-    shots = getattr(args, "shots", None) if getattr(args, "shots", None) is not None else config.shots
-    cost_ceiling = (
-        getattr(args, "cost_ceiling_usd", None)
-        if getattr(args, "cost_ceiling_usd", None) is not None
-        else config.cost_ceiling_usd
-    )
-    if not device_arn:
-        print("submit-live-qpu: device_arn is required in config or CLI", file=sys.stderr)
-        return 1
-    if shots is not None and shots <= 0:
-        print("submit-live-qpu: shots must be positive", file=sys.stderr)
-        return 1
-    if cost_ceiling is None or cost_ceiling <= 0:
-        print("submit-live-qpu: positive cost_ceiling_usd is required in config or CLI", file=sys.stderr)
-        return 1
-    source = _load_source(args)
-    execution_settings: dict[str, object] = {}
-    if shots is not None:
-        execution_settings["shots"] = shots
-    print(
-        f"submit-live-qpu: AWS Braket device={device_arn} shots={shots or 100} "
-        f"cost_ceiling_usd={cost_ceiling} -- this may incur real cost",
-        file=sys.stderr,
-    )
-    try:
-        answer = input("submit-live-qpu: approve this submission? [y/N] ").strip().lower()
-    except EOFError:
-        answer = ""
-    if answer not in {"y", "yes"}:
-        print("submit-live-qpu: submission cancelled; no provider call made", file=sys.stderr)
-        return 1
-    try:
-        adapter = _build_live_qpu_adapter(device_arn)
-        job_id, diagnostics = submit_live_qpu(
-            source, adapter=adapter, execution_settings=execution_settings
-        )
-    except (BraketDependencyError, BraketCredentialError) as exc:
-        print(f"submit-live-qpu: {exc}", file=sys.stderr)
-        return 1
-    if job_id is None:
-        _print_diags(list(diagnostics))
-        return 1
-    print(f"provider={job_id.provider} id={job_id.opaque_id}")
-    return 0
-
-
-def _cmd_qpu_job(args: argparse.Namespace, *, action: str) -> int:
-    """LISS-0397 (ADR 0203/0202 follow-up): shared dispatcher for the four
-    `qpu-job-*` commands, wiring the already-shipped `QpuJobPort.status`/
-    `wait`/`result`/`cancel` (all implemented, unchanged, by
-    `AwsBraketAdapter`). `--device-arn` is still required to construct the
-    adapter even though none of these four operations read it (disclosed
-    LISS-0397 Plan wrinkle, not fixed here).
-    """
-    if args.provider != "aws-braket":
-        print(
-            f"qpu-job-{action}: unsupported --provider {args.provider!r} "
-            "(only aws-braket is available)",
-            file=sys.stderr,
-        )
-        return 1
-    job_id = ProviderJobId(provider=args.provider, opaque_id=args.id)
-    try:
-        adapter = _build_live_qpu_adapter(args.device_arn)
-        outcome = getattr(adapter, action)(job_id)
-    except (BraketDependencyError, BraketCredentialError) as exc:
-        print(f"qpu-job-{action}: {exc}", file=sys.stderr)
-        return 1
-    if action == "result":
-        try:
-            print(json.dumps(outcome, indent=2))
-        except TypeError:
-            print(outcome)
-    else:
-        print(outcome.value)
-    return 0
-
-
-def _migrate_read_source(path: Path) -> str | None:
-    """Read UTF-8 source for migrate; print stderr and return None on failure."""
-    try:
-        return path.read_text(encoding="utf-8")
-    except OSError as exc:
-        print(f"migrate: cannot read {path}: {exc}", file=sys.stderr)
-        return None
-    except UnicodeDecodeError as exc:
-        print(f"migrate: invalid UTF-8 in {path}: {exc}", file=sys.stderr)
-        return None
-
-
-def _migrate_write_source(path: Path, text: str) -> bool:
-    """Write UTF-8 text for migrate; print stderr and return False on failure."""
-    try:
-        path.write_text(text, encoding="utf-8")
-    except OSError as exc:
-        print(f"migrate: cannot write {path}: {exc}", file=sys.stderr)
-        return False
-    return True
-
-
-def _emit_rewritten_source(
-    *,
-    command: str,
-    path: Path,
-    rewritten: str,
-    write_in_place: bool,
-    out_path: str | None,
-) -> int:
-    """Emit rewritten text to in-place file, -o path, or stdout."""
-    if write_in_place and out_path:
-        print(f"{command}: --write and -o are mutually exclusive", file=sys.stderr)
-        return 1
-    if write_in_place:
-        return 0 if _migrate_write_source(path, rewritten) else 1
-    if out_path:
-        return 0 if _migrate_write_source(Path(out_path), rewritten) else 1
-    print(rewritten, end="")
-    return 0
-
-
-def _check_rewritten_source(*, command: str, path: Path, original: str, rewritten: str) -> int:
-    if rewritten == original:
-        return 0
-    print(f"{command}: {path} would change under canonical formatting", file=sys.stderr)
-    return 1
+    return _jobs.cmd_submit_live_qpu(args)
 
 
 def cmd_migrate(args: argparse.Namespace) -> int:
     """Rewrite Unicode math dual-accept spellings (M-P02–M-P04) via Slice B library."""
-    path = Path(args.path)
-    source = _migrate_read_source(path)
-    if source is None:
-        return 1
-
-    migrated = migrate_unicode_math_source(source)
-
-    if getattr(args, "check", False):
-        if migrated == source:
-            return 0
-        print(f"migrate: {path} would change under Unicode math migration", file=sys.stderr)
-        return 1
-
-    return _emit_rewritten_source(
-        command="migrate",
-        path=path,
-        rewritten=migrated,
-        write_in_place=bool(getattr(args, "write", False)),
-        out_path=getattr(args, "output", None),
-    )
+    return _rewrite.cmd_migrate(args)
 
 
 def cmd_format(args: argparse.Namespace) -> int:
     """Emit the current canonical source spelling for formatter-owned slices."""
-    path = Path(args.path)
-    source = _migrate_read_source(path)
-    if source is None:
-        return 1
-
-    formatted = format_source(source)
-
-    if getattr(args, "check", False):
-        return _check_rewritten_source(
-            command="format",
-            path=path,
-            original=source,
-            rewritten=formatted,
-        )
-
-    return _emit_rewritten_source(
-        command="format",
-        path=path,
-        rewritten=formatted,
-        write_in_place=bool(getattr(args, "write", False)),
-        out_path=getattr(args, "output", None),
-    )
-
-
-def _load_source(args: argparse.Namespace) -> str:
-    if getattr(args, "expr", None):
-        return args.expr
-    if getattr(args, "file", None):
-        return Path(args.file).read_text(encoding="utf-8")
-    raise SystemExit("provide a file or -e source")
-
-
-def _print_diags(diags: list) -> None:
-    for d in diags:
-        print(f"{d.get('code')}: {d.get('message')}", file=sys.stderr)
+    return _rewrite.cmd_format(args)
 
 
 def _add_target(sp: argparse.ArgumentParser) -> None:

@@ -41,6 +41,9 @@ LISS_0596_LIVE_CARRIER_SHA256 = {
     CARRIERS[0]: "7e6057524725b2a76844e9225915455e699779de743034808ac0a4bd9a2e4c6c",
     CARRIERS[1]: "9137f807c6148153cdfdae7988fbadcb323c0c59f98fd4f716741b105acd96f1",
 }
+LISS_0605_CARRIER_SHA256 = {
+    CARRIERS[0]: "225fdaec23c4dfdeedb9eed0ce4bdb38676ba19877b7ecc35dca3b9b2ab1adc3",
+}
 LISS_0604_CARRIER_SHA256 = {
     CARRIERS[0]: "d435dcdeae203cce4b5559b53eafd40fc81416e130f84708f24d268fed9c2650",
 }
@@ -57,6 +60,7 @@ def liss0596_carrier_hashes(path):
             LISS_0596_CARRIER_SHA256.get(path),
             LISS_0596_LIVE_CARRIER_SHA256.get(path),
             LISS_0604_CARRIER_SHA256.get(path),
+            LISS_0605_CARRIER_SHA256.get(path),
         ) if digest is not None
     }
 NEW_TESTS = {

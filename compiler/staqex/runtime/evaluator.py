@@ -149,6 +149,22 @@ from .evaluation.values import evaluate_value
 from ..static_hilbert import MVP_MAX_LOGICAL_QUBITS
 from ..kernel_literals import SECOND_QUANTIZED_FAMILIES as _SECOND_QUANTIZED_FAMILIES
 from ..scientific_vocabulary import resolve_scientific_binding
+from .evaluator_canonical import _validate_canonical_semantic_ir
+from .evaluator_arithmetic import _is_numeric, _apply_op
+from .evaluator_formatting import (
+    _format_value,
+    _call_name,
+    _float_scalars,
+    _density_matrix_n_qubits,
+)
+from . import (
+    evaluator_classical as _classical,
+    evaluator_context as _context,
+    evaluator_environment as _environment,
+    evaluator_frames as _frames,
+    evaluator_liveness as _liveness,
+    evaluator_plans as _plans,
+)
 
 
 @dataclass(frozen=True)
@@ -238,35 +254,6 @@ class CanonicalExecutionEvidence:
     execution_authority: str
     source_id: str
     source_fingerprint: str
-
-
-def _validate_canonical_semantic_ir(semantic_ir: ScientificSemanticIR | None) -> None:
-    """Reject execution authority that is absent, synthetic, or mismatched."""
-
-    from ..scientific_semantic_ir import ScientificSemanticIR
-
-    if semantic_ir is None:
-        raise KernelDiagnosticError(
-            "E_EVALUATOR_CANONICAL_AUTHORITY",
-            "canonical ScientificSemanticIR is required before execution",
-        )
-    if not isinstance(semantic_ir, ScientificSemanticIR):
-        raise KernelDiagnosticError(
-            "E_EVALUATOR_CANONICAL_AUTHORITY",
-            "evaluator requires ScientificSemanticIR input",
-        )
-    if semantic_ir.authority != "scientific_semantic_ir":
-        raise KernelDiagnosticError(
-            "E_EVALUATOR_CANONICAL_AUTHORITY",
-            "semantic input is not source-derived canonical authority",
-        )
-    source_id = semantic_ir.source_id
-    is_local_path = source_id.startswith("/") and source_id.endswith(".sqx")
-    if source_id not in {"sqx", "<memory>"} and not is_local_path:
-        raise KernelDiagnosticError(
-            "E_EVALUATOR_CANONICAL_AUTHORITY",
-            "semantic source identity does not match the local compiler",
-        )
 
 
 class Evaluator:
@@ -392,50 +379,8 @@ class Evaluator:
         )
         return result
 
-    @staticmethod
-    def _require_runtime_plan_family(
-        plan: Any, family: str, payload_name: str
-    ) -> None:
-        """Validate one plan family before entering shared runtime mechanics."""
-        from ..scientific_semantic_ir import RuntimeExecutionPlan
-
-        if not isinstance(plan, RuntimeExecutionPlan):
-            raise KernelError(f"{family} execution requires a runtime plan")
-        if getattr(plan, "family", None) != family:
-            raise KernelError(f"runtime plan family must be {family}")
-        if not getattr(plan, payload_name, ()):
-            raise KernelError(f"{family} plan has no {payload_name} nodes")
-
-    def _execute_first_runtime_family(
-        self, unit: CompilationUnit, *, stdout: TextIO | None = None
-    ) -> EvalResult:
-        """Execute the first State/Measure family through shared mechanics."""
-        return self._execute_deferred_state_measure_plan(unit, stdout=stdout)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    _require_runtime_plan_family = staticmethod(_plans._require_runtime_plan_family)
+    _execute_first_runtime_family = _plans._execute_first_runtime_family
     def _require_uncompute_zero(self, joint: Joint, name: str) -> None:
         """LISS-0114 F: simulator-equivalence check for ≈ computational |0⟩."""
         from .uncompute import require_computational_basis_zero
@@ -444,15 +389,7 @@ class Evaluator:
             require_computational_basis_zero(joint, name)
         except ValueError as exc:
             raise KernelError(str(exc)) from exc
-
-    def _verify_static_uncompute_bind(
-        self, joint: Joint, name: str, expr: Expr
-    ) -> None:
-        if isinstance(expr, Vacuum) or (
-            isinstance(expr, KetLit) and expr.label == "0"
-        ):
-            self._require_uncompute_zero(joint, name)
-
+    _verify_static_uncompute_bind = _plans._verify_static_uncompute_bind
     def _eval_times(self, times: Expr | int) -> int:
         """ADR 0060: resolve evolve `times` to a non-negative int (Float truncates)."""
         if isinstance(times, int):
@@ -468,309 +405,64 @@ class Evaluator:
         if n < 0:
             raise KernelError(f"evolve times must be non-negative, got {n}")
         return n
-
-    def _unitary_operator_definition(self, name: str) -> Any | None:
-        """Return one operator definition for extracted gate services."""
-        return self.operators.get(name)
-
-    def _unitary_operator_environment(self) -> Mapping[str, Any]:
-        """Expose the live operator environment without transferring ownership."""
-        return self.operators
-
-    def _scalar_environment(self) -> Mapping[str, Any]:
-        """Expose scalar lookup values to extracted gate services."""
-        return self.scalars
-
-    def _unit_for(self, name: str) -> str | None:
-        """Resolve a live scalar/frame/call-local unit without copying state."""
-        unit = self.scalar_units.get(name)
-        if unit is None:
-            unit = self._frame_units.get(name)
-        if unit is None and hasattr(self, "_call_local_units"):
-            unit = self._call_local_units.get(name)
-        return unit
-
-    def _scalar_unit(self, name: str) -> str | None:
-        return self.scalar_units.get(name)
-
-    def _make_enum_value(self, enum_name: str, variant: str) -> EnumValue:
-        return EnumValue(enum_name=enum_name, variant=variant)
-
-    def _evaluate_classical_call(self, expr: Any, assign: dict[str, Any]) -> Any:
-        return self._eval_classical_call(expr, assign)
-
-    def _evaluate_classical_op_binder(self, expr: Any, assign: dict[str, Any]) -> Any:
-        return self._eval_classical_op_binder(expr, assign)
-
+    _unitary_operator_definition = _environment._unitary_operator_definition
+    _unitary_operator_environment = _environment._unitary_operator_environment
+    _scalar_environment = _environment._scalar_environment
+    _unit_for = _environment._unit_for
+    _scalar_unit = _environment._scalar_unit
+    _make_enum_value = _environment._make_enum_value
+    _evaluate_classical_call = _environment._evaluate_classical_call
+    _evaluate_classical_op_binder = _environment._evaluate_classical_op_binder
     def _static_register_size(self, name: str) -> int | None:
         """Return a declared register size for QFT-family validation."""
         return self.static_register_sizes.get(name)
-
-    def _operator_environment(self) -> Mapping[str, Any]:
-        return self.operators
-
-    def _grid_hamiltonian_environment(self) -> Mapping[str, Any]:
-        return self.grid_hamiltonians
-
-    def _function_environment(self) -> Mapping[str, Any]:
-        return self.funs
-
-    def _object_environment(self) -> Mapping[str, Any]:
-        return self.objects
-
-    def _class_environment(self) -> Mapping[str, Any]:
-        return self.classes
-
-    def _struct_environment(self) -> Mapping[str, Any]:
-        return self.structs
-
-    def _enum_environment(self) -> Mapping[str, Any]:
-        return self.enums
-
-    def _second_quantized_environment(self) -> Mapping[str, Any]:
-        return self.second_quantized_operators
-
-    def _evaluate_value_with_unit(self, expr: Any, assign: dict[str, Any]) -> Any:
-        return self._eval_value_with_unit(expr, assign)
-
-    def _evaluate_unit_convert(self, expr: Any, assign: dict[str, Any]) -> Any:
-        return self._eval_unit_convert(expr, assign)
-
-    @staticmethod
-    def _put_unit(store: dict[str, str], name: str, unit: str | None) -> None:
-        if unit is not None:
-            store[name] = unit
-        else:
-            store.pop(name, None)
-
-    def _evaluate_set_comprehension(self, expr: Any, assign: dict[str, Any]) -> Any:
-        return self._eval_set_comprehension(expr, assign)
-
-    def _current_receiver(self) -> Any:
-        return self._this
-
-    def _set_current_receiver(self, value: Any) -> None:
-        self._this = value
-
-    def _make_partial_value(
-        self, fun_name: str, slots: list[Expr | None]
-    ) -> PartialValue:
-        return PartialValue(fun_name=fun_name, slots=slots)
-
-    def _compilation_unit(self) -> Any:
-        return getattr(self, "_unit", None)
-
-    def _expr_qualname(self, expr: Expr) -> str | None:
-        """`Topology.ChainLattice` path from Var/Attr chain."""
-        if isinstance(expr, Var):
-            return expr.name
-        if isinstance(expr, Attr):
-            base = self._expr_qualname(expr.obj)
-            if base is None:
-                return None
-            return f"{base}.{expr.name}"
-        return None
-
-    def _frame_environment(self) -> Mapping[str, Any]:
-        """Expose frame state through a narrow callback, without copying it."""
-        return {"receiver": self._this, "units": self._frame_units}
-
-    def _make_class_instance(
-        self, class_name: str, fields: dict[str, Any], mutable: set[str]
-    ) -> ClassInstance:
-        return ClassInstance(class_name=class_name, fields=fields, mutable=mutable)
-
-    def _make_struct_value(
-        self, struct_name: str, fields: dict[str, Any], field_units: dict[str, str]
-    ) -> StructValue:
-        return StructValue(
-            struct_name=struct_name, fields=fields, field_units=field_units
-        )
-
-    @staticmethod
-    def _copy_runtime_value(value: Any) -> Any:
-        return value.copy() if isinstance(value, StructValue) else value
-
-    def _set_initializing(self, value: bool) -> None:
-        self._in_init = value
-
-    def _is_initializing(self) -> bool:
-        return self._in_init
-
-    def _set_frame_units(self, value: dict[str, str]) -> None:
-        self._frame_units = value
-
-    def _call_local_units_environment(self) -> MutableMapping[str, str] | None:
-        """Expose the active call-local unit frame without copying it."""
-        return getattr(self, "_call_local_units", None)
-
-    def _set_call_local_units_environment(
-        self, value: MutableMapping[str, str] | None
-    ) -> None:
-        """Replace or clear the active call-local unit frame."""
-        if value is None:
-            if hasattr(self, "_call_local_units"):
-                del self._call_local_units
-            return
-        self._call_local_units = value
-
-    def _scalar_units_environment(self) -> MutableMapping[str, str]:
-        return self.scalar_units
-
-    def _restore_frame(
-        self, receiver: Any, frame_units: dict[str, str]
-    ) -> None:
-        """Restore frame state for extracted invocation services."""
-        self._this = receiver
-        self._frame_units = frame_units
-
-    def _evaluate_nested_value(self, expr: Any, assign: dict[str, Any]) -> Any:
-        """Evaluate a nested value through the existing value entrypoint."""
-        return evaluate_value(self, expr, assign)
-
-    def _value_environment(self) -> Mapping[str, Any]:
-        """Expose evaluator-owned object bindings to value services."""
-        return self.objects
-
-    def _continuous_field_port(self) -> ContinuousFieldPort | None:
-        """Expose the injected continuous-field port without copying it."""
-        return self.continuous_field
-
-    def _runtime_seed(self) -> int | None:
-        """Expose the evaluator seed to deterministic continuous services."""
-        return self.seed
-
-    def _store_runtime_object(self, name: str, value: Any) -> None:
-        """Store an opaque runtime value in the evaluator-owned object map."""
-        self.objects[name] = value
-
-    @staticmethod
-    def _joint_coord_names(joint: Joint) -> set[str]:
-        return _liveness_evaluation.joint_coord_names(joint)
-
-    def _trace_out_dead_fn_locals(
-        self, joint: Joint, pre_live: set[str], result_names: list[str]
-    ) -> Joint:
-        """ADR 0138: drop fn-local axes not live before the Call and not results."""
-        return _liveness_evaluation.trace_out_dead_fn_locals(
-            joint, pre_live, result_names
-        )
-
-    def _set_fusion_evidence(
-        self,
-        algebraic: tuple[float, float] | None,
-        polynomial: tuple[float, ...] | None,
-    ) -> None:
-        self.last_algebraic_fusion = algebraic
-        self.last_poly_fusion = polynomial
-
-    def _is_library_user_call(self, expr: Expr) -> bool:
-        """True when `expr` is a Call to a known measure-free library `fn`.
-
-        LISS-0201: Partial formation (`f(…, _)`) is not an executed Call — it
-        only captures arguments. Interprocedural Trace-Out must not drop those
-        closed-over caller coordinates.
-        """
-        if not isinstance(expr, Call):
-            return False
-        if not isinstance(expr.callee, Var):
-            return False
-        if any(isinstance(a, Hole) for a in expr.args):
-            return False
-        return expr.callee.name in self.funs
-
-    @classmethod
-    def _main_interproc_trace_eligible(cls, stmts: list[Any]) -> bool:
-        """ADR 0158: skip mains with inspect / snapshot (same family as ADR 0140)."""
-        return _liveness_evaluation.main_interproc_trace_eligible(stmts)
-
-    @classmethod
-    def _stmts_live_vars(cls, stmts: list[Any]) -> set[str]:
-        """Free-var union of subsequent main stmts (thin live-out, ADR 0158)."""
-        return _liveness_evaluation.stmts_live_vars(stmts)
-
-    def _trace_out_dead_caller_coords(
-        self,
-        joint: Joint,
-        live_out: set[str],
-        result_names: list[str],
-    ) -> Joint:
-        """ADR 0158: drop caller axes absent from post-Call free-var live-out."""
-        return _liveness_evaluation.trace_out_dead_caller_coords(
-            joint, live_out, result_names
-        )
-
+    _operator_environment = _environment._operator_environment
+    _grid_hamiltonian_environment = _environment._grid_hamiltonian_environment
+    _function_environment = _environment._function_environment
+    _object_environment = _environment._object_environment
+    _class_environment = _environment._class_environment
+    _struct_environment = _environment._struct_environment
+    _enum_environment = _environment._enum_environment
+    _second_quantized_environment = _environment._second_quantized_environment
+    _evaluate_value_with_unit = _environment._evaluate_value_with_unit
+    _evaluate_unit_convert = _environment._evaluate_unit_convert
+    _put_unit = staticmethod(_environment._put_unit)
+    _evaluate_set_comprehension = _frames._evaluate_set_comprehension
+    _current_receiver = _frames._current_receiver
+    _set_current_receiver = _frames._set_current_receiver
+    _make_partial_value = _frames._make_partial_value
+    _compilation_unit = _frames._compilation_unit
+    _expr_qualname = _frames._expr_qualname
+    _frame_environment = _frames._frame_environment
+    _make_class_instance = _frames._make_class_instance
+    _make_struct_value = _frames._make_struct_value
+    _copy_runtime_value = staticmethod(_frames._copy_runtime_value)
+    _set_initializing = _frames._set_initializing
+    _is_initializing = _frames._is_initializing
+    _set_frame_units = _frames._set_frame_units
+    _call_local_units_environment = _frames._call_local_units_environment
+    _set_call_local_units_environment = _frames._set_call_local_units_environment
+    _scalar_units_environment = _frames._scalar_units_environment
+    _restore_frame = _frames._restore_frame
+    _evaluate_nested_value = _context._evaluate_nested_value
+    _value_environment = _context._value_environment
+    _continuous_field_port = _context._continuous_field_port
+    _runtime_seed = _context._runtime_seed
+    _store_runtime_object = _context._store_runtime_object
+    _joint_coord_names = staticmethod(_context._joint_coord_names)
+    _trace_out_dead_fn_locals = _context._trace_out_dead_fn_locals
+    _set_fusion_evidence = _context._set_fusion_evidence
+    _is_library_user_call = _liveness._is_library_user_call
+    _main_interproc_trace_eligible = classmethod(_liveness._main_interproc_trace_eligible)
+    _stmts_live_vars = classmethod(_liveness._stmts_live_vars)
+    _trace_out_dead_caller_coords = _liveness._trace_out_dead_caller_coords
     _fill_partial = staticmethod(_fill_partial_successor)
-
-    def _eval_set_comprehension(
-        self, expr: "SetComprehension", assign: dict[str, Any]
-    ) -> tuple[Any, ...]:
-        """`{ x In D : cond1, cond2, ... }` (LISS-0429) -- enumerates `D`
-        (currently only `{0,1}^n`, matching the confirmed target design;
-        a bare-range `D` is deliberately out of scope for this Issue),
-        keeping only elements where every comma-separated condition
-        (implicit conjunction) holds. Reuses `_eval_op_expr_classical`
-        for conditions, the same leaf evaluator LISS-0424's classical
-        Sigma/Pi/ForAll/Min already use."""
-        from ..ast_nodes import SetPowerDomain
-
-        domain = expr.domain
-        if not isinstance(domain, SetPowerDomain):
-            raise KernelError(
-                "Set comprehension domain must be `{0,1}^n` (or a similar "
-                "set-power literal) -- a bare-range domain is not yet "
-                "supported"
-            )
-        width_raw = evaluate_value(self, domain.width, assign)
-        n = int(width_raw)
-        labels = tuple(domain.labels)
-
-        import itertools
-
-        matches: list[Any] = []
-        for element in itertools.product(labels, repeat=n):
-            local = dict(assign)
-            local[expr.variable] = element
-            if all(
-                bool(self._eval_op_expr_classical(cond, local))
-                for cond in expr.conditions
-            ):
-                matches.append(element)
-        return tuple(matches)
-
-    def _as_unary_fn(self, fn: Expr) -> Callable[[Any], Any]:
-        if isinstance(fn, Lambda):
-            param = fn.param
-
-            def f(v: Any) -> Any:
-                return evaluate_value(self, fn.body, {param: v})
-
-            return f
-        raise KernelError("map/project fn must be a lambda (x -> expr)")
-
-    def _as_pred_fn(self, fn: Expr) -> Callable[[Any], bool]:
-        f = self._as_unary_fn(fn)
-
-        def p(v: Any) -> bool:
-            r = f(v)
-            return bool(r)
-
-        return p
-
+    _eval_set_comprehension = _classical._eval_set_comprehension
+    _as_unary_fn = _classical._as_unary_fn
+    _as_pred_fn = _classical._as_pred_fn
     _maybe_capture_classical_scalar = _capture_classical_scalar_successor
-
     _is_closed = _is_closed_successor
-
-    def _lit(self, expr: Expr) -> Any:
-        if isinstance(expr, LitInt):
-            return expr.value
-        if isinstance(expr, LitFloat):
-            return expr.value
-        if isinstance(expr, LitBool):
-            return expr.value
-        if isinstance(expr, LitString):
-            return expr.value
-        raise KernelError("not a literal")
+    _lit = _classical._lit
 
 # Compatibility aliases preserve existing consumers while each domain-family
 # body is migrated in its own bounded slice. Assignment avoids duplicate
@@ -796,90 +488,6 @@ _install_plan_eligibility_compatibility(Evaluator)
 _install_static_foreach_compatibility(Evaluator)
 _install_tensor_binding_compatibility(Evaluator)
 _install_host_coefficient_compatibility(Evaluator)
-
-
-def _is_numeric(value: Any) -> bool:
-    try:
-        float(value)
-        return True
-    except (TypeError, ValueError):
-        return False
-
-
-def _apply_op(op: str, l: Any, r: Any) -> Any:
-    if op == "+":
-        return l + r
-    if op == "-":
-        return l - r
-    if op == "*":
-        return l * r
-    if op == "/":
-        if r == 0 or r == 0.0:
-            # failure as value tag (ADR 0025) — classical context in joint atom
-            return ("Err", "DivByZero")
-        # ADR 0160: exact rational on int/Fraction operands; float otherwise.
-        if isinstance(l, bool) or isinstance(r, bool):
-            return l / r
-        if isinstance(l, Fraction) or isinstance(r, Fraction):
-            return Fraction(l) / Fraction(r)
-        if isinstance(l, int) and isinstance(r, int):
-            return Fraction(l, r)
-        return l / r
-    if op == "^":
-        return l**r
-    if op == "==":
-        return l == r
-    if op == "!=":
-        return l != r
-    if op == "<":
-        return l < r
-    if op == "<=":
-        return l <= r
-    if op == ">":
-        return l > r
-    if op == ">=":
-        return l >= r
-    if op == "&&":
-        # ADR 0196: total pushforward -- l/r are already fully evaluated by
-        # the caller before this function runs (no lazy sub-expressions
-        # reach here), so this is a plain truth-table combination of two
-        # known values, not classical short-circuit control flow.
-        return bool(l) and bool(r)
-    if op == "||":
-        return bool(l) or bool(r)
-    if op == "Implies":
-        # LISS-0425: A => B, i.e. !A || B.
-        return (not bool(l)) or bool(r)
-    raise KernelError(f"unknown op {op}")
-
-
-def _format_value(value: Any) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    return str(value)
-
-
-def _call_name(expr: Call) -> str | None:
-    return expr.callee.name if isinstance(expr.callee, Var) else None
-
-
-def _float_scalars(scalars: dict[str, float | Fraction]) -> dict[str, float]:
-    """Project evaluator scalars to float for mixed-state constructors."""
-    out: dict[str, float] = {}
-    for name, value in scalars.items():
-        try:
-            out[name] = float(value)
-        except (TypeError, ValueError):
-            continue
-    return out
-
-
-def _density_matrix_n_qubits(matrix: Matrix) -> int:
-    """Qubit count implied by a density matrix's own dimension (LISS-0011):
-    the DensityState type parameter, e.g. `Qubit`, is a domain label only
-    and never encodes a qubit count -- the constructed matrix is the only
-    source of truth."""
-    return max(len(matrix), 2).bit_length() - 1
 
 
 # LISS-0561 compatibility wiring: extracted lanes operate on the existing
