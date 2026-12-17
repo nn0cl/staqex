@@ -1,0 +1,1012 @@
+"""Staqex recursive-descent Parser (Phase 2.1 subset)."""
+
+from __future__ import annotations
+
+from .ast_nodes import (
+    AssignStmt,
+    Attr,
+    BinOp,
+    BinderOrigin,
+    Block,
+    BlockExpr,
+    Call,
+    ClassDecl,
+    Coin,
+    CompilationUnit,
+    Dirac,
+    DiscretizationBridgeDecl,
+    DiscretizationDecl,
+    DynamicQpuStmt,
+    EnumDecl,
+    MatchArm,
+    MatchStmt,
+    ResetStmt,
+    ExperimentDecl,
+    EvolveBody,
+    EvolveExpr,
+    Expr,
+    ExprStmt,
+    FieldDecl,
+    ForEachStmt,
+    FunDecl,
+    ImportDecl,
+    ImplDecl,
+    Inspect,
+    Hole,
+    H1BasisDecl,
+    H1CoordinateDecl,
+    H1Evolve,
+    H1CoherentControl,
+    H1DynamicControl,
+    H1Measure,
+    H1Mixture,
+    H1Observable,
+    H1OperatorDecl,
+    H1ParameterDecl,
+    H1Prepare,
+    H1RealizeDecl,
+    H1Superposition,
+    H1TraceOut,
+    H1Uncompute,
+    InterfaceDecl,
+    IndexDomain,
+    BraLit,
+    KetLit,
+    Lambda,
+    ListExpr,
+    LetBind,
+    LitBool,
+    LitFloat,
+    LitInt,
+    LitString,
+    MeasureExpr,
+    MainDecl,
+    Measure,
+    ModuleInfoDecl,
+    NamespaceDecl,
+    OpBin,
+    OpBinder,
+    OpCall,
+    OpIndexed,
+    OpLit,
+    OpNumber,
+    OpQuadrature,
+    OpGridQuad,
+    OpHop,
+    OpPauli,
+    OpPow,
+    OpVar,
+    OpAttr,
+    PackageDecl,
+    Param,
+    Pipe,
+    ReturnStmt,
+    RevDomain,
+    Snapshot,
+    ScientificScopeDecl,
+    Span,
+    KetSumBinder,
+    NormExpr,
+    SetComprehension,
+    SetPowerDomain,
+    StateBind,
+    StructDecl,
+    SuzukiPolicy,
+    TensorExpr,
+    TupleExpr,
+    TypeRef,
+    TheoryDecl,
+    UnitConvert,
+    Vacuum,
+    Var,
+    WhenArm,
+    WhenExpr,
+    SuperposeArm,
+    SuperposeExpr,
+)
+from .tokens import Token, TokenKind
+from .scientific_vocabulary import (
+    SCIENTIFIC_NAME_ALIASES,
+    normalize_algebra_name,
+    normalize_scientific_name,
+)
+
+
+from .parsing.operators import _legacy_parse_operator_expression as _operator_parse_successor
+
+
+
+
+
+def _flatten_namespaces(decls: list) -> list:
+    """Expand `namespace A.B { class C … }` → ClassDecl(namespace=[A,B], name=C)."""
+    out: list = []
+    for d in decls:
+        if isinstance(d, NamespaceDecl):
+            for inner in _flatten_namespaces(d.decls):
+                if isinstance(inner, (ClassDecl, FunDecl, EnumDecl, StructDecl)):
+                    inner.namespace = list(d.path) + list(inner.namespace)
+                    out.append(inner)
+                else:
+                    out.append(inner)
+        else:
+            out.append(d)
+    return out
+
+
+# Names the Operator-DSL parser (_op_expression / _op_primary) reserves for
+# itself: `sum`/`product` binders and the Pauli/hop atoms. An `Operator`
+# bind's factory-call heuristic must never treat these as an ordinary
+# function call, even when immediately followed by `(` (LISS-0051).
+# Algebra Calls that must parse as expression `Call` under `Operator … =`
+# (LISS-0207): reserved OpDSL atoms would otherwise become `OpCall` and lose
+# qubit domain when rebound through bare `Operator`.
+
+
+
+from .parsing.context import ParseError, _restore_parse_error, register_parser_constructor as _register_parser_constructor
+from .parsing.scientific import _SUPPORTED_SOURCE_VERSIONS
+from .parsing.statements import _OPERATOR_DSL_RESERVED_ATOMS, _ALGEBRA_EXPR_CALLEES
+
+class Parser:
+    def __init__(
+        self,
+        tokens: list[Token],
+        *,
+        experiment_profile: bool = False,
+    ) -> None:
+        self.tokens = tokens
+        self.i = 0
+        self.diagnostics: list[dict] = []
+        self._prev: Token | None = None
+        # ADR 0176: short experiment surface (optional package + bare main body).
+        self.experiment_profile = experiment_profile
+        # Resolve reserved operator-looking calls against the complete source
+        # declaration set.  A user callable named `Z` must remain a callable;
+        # only an unresolved `Z(0)` is retired operator-index syntax.
+        self._function_names = {
+            tokens[index + 1].lexeme
+            for index, token in enumerate(tokens[:-1])
+            if token.kind == TokenKind.FUN
+            and tokens[index + 1].kind == TokenKind.IDENT
+        }
+        # LISS-0073 Slice F: Operator-context `[A, B]` → commutator (not ListExpr).
+        self._commutator_bracket_context = False
+        # LISS-0426: depth counter so `_logical_or` doesn't greedily
+        # consume `||...||`'s own closing delimiter as a binary `||` --
+        # a State-typed norm argument never legitimately needs boolean
+        # `||` inside it, so this suppresses binary-`||` matching only
+        # while parsing between an unclosed pair.
+        self._norm_bars_depth = 0
+        # ADR 0189: aliases become canonical only after a quantum-state bind;
+        # ordinary/type-first names and Dirac paper labels keep source spelling.
+        self._scientific_bindings: dict[str, str] = {}
+
+    def parse(self) -> CompilationUnit:
+        start = self._span()
+        package = None
+        source_version = None
+        imports: list[ImportDecl] = []
+        decls: list = []
+        main: MainDecl | None = None
+        profile_main_stmts: list = []
+
+        if self._check(TokenKind.PACKAGE):
+            package = self._package()
+        elif self.experiment_profile:
+            from .experiment_profile import DEFAULT_EXPERIMENT_PACKAGE
+
+            package = PackageDecl(
+                path=list(DEFAULT_EXPERIMENT_PACKAGE),
+                span=start,
+            )
+
+        if self._at_package_source_version():
+            source_version = self._package_source_version()
+
+        while self._check(TokenKind.IMPORT):
+            imports.append(self._import())
+
+        while not self._check(TokenKind.EOF):
+            if self._check(TokenKind.IDENT) and self._peek().lexeme in {
+                "theory",
+                "experiment",
+                "workflow",
+                "execution",
+                "report",
+                "system",
+            }:
+                if (
+                    self._peek().lexeme in {"theory", "experiment"}
+                    and self._looks_like_h1_scope()
+                ):
+                    decls.append(self._h1_scope_decl())
+                else:
+                    decls.append(self._scientific_scope_decl())
+            elif self._check(TokenKind.IDENT) and self._peek().lexeme == "realize":
+                decls.append(self._h1_realize_decl())
+            elif self._check(TokenKind.IDENT) and self._peek().lexeme == "discretization":
+                decls.append(self._discretization_decl())
+            elif self._check(TokenKind.IDENT) and self._peek().lexeme == "use":
+                decls.append(self._use_decl())
+            elif self._check(TokenKind.NAMESPACE):
+                decls.append(self._namespace_decl())
+            elif self._check(TokenKind.ENUM) or (
+                self._is_visibility_start() and self._peek_after_visibility() == TokenKind.ENUM
+            ):
+                vis = self._parse_visibility()
+                ed = self._enum_decl()
+                ed.visibility = vis  # type: ignore[assignment]
+                decls.append(ed)
+            elif self._check(TokenKind.STRUCT) or (
+                self._is_visibility_start()
+                and self._peek_after_visibility() == TokenKind.STRUCT
+            ):
+                vis = self._parse_visibility()
+                sd = self._struct_decl()
+                sd.visibility = vis  # type: ignore[assignment]
+                decls.append(sd)
+            elif (
+                self._check(TokenKind.PUBLIC)
+
+                or self._check(TokenKind.PRIVATE)
+                or self._check(TokenKind.FUN)
+            ):
+                nxt = self._peek_after_visibility()
+                if nxt == TokenKind.CLASS:
+                    vis = self._parse_visibility()
+                    cd = self._class_decl()
+                    cd.visibility = vis  # type: ignore[assignment]
+                    decls.append(cd)
+                elif nxt == TokenKind.ENUM:
+                    vis = self._parse_visibility()
+                    ed = self._enum_decl()
+                    ed.visibility = vis  # type: ignore[assignment]
+                    decls.append(ed)
+                elif nxt == TokenKind.STRUCT:
+                    vis = self._parse_visibility()
+                    sd = self._struct_decl()
+                    sd.visibility = vis  # type: ignore[assignment]
+                    decls.append(sd)
+                else:
+                    fun = self._fun_decl()
+                    if fun.name == "main":
+                        if fun.return_type is None:
+                            self.diagnostics.append(
+                                {
+                                    "code": "MISSING_RETURN_TYPE",
+                                    "line": fun.span.line,
+                                    "col": fun.span.col,
+                                    "message": "`main` must declare `-> Unit`",
+                                }
+                            )
+                        elif fun.return_type.name != "Unit":
+                            self.diagnostics.append(
+                                {
+                                    "code": "MAIN_RETURN_TYPE_ERROR",
+                                    "line": fun.span.line,
+                                    "col": fun.span.col,
+                                    "message": "`main` must return `Unit`",
+                                }
+                            )
+                        if any(isinstance(stmt, ReturnStmt) for stmt in fun.body.stmts):
+                            self.diagnostics.append(
+                                {
+                                    "code": "MAIN_RETURN_ERROR",
+                                    "line": fun.span.line,
+                                    "col": fun.span.col,
+                                    "message": (
+                                        "`main` must terminate with terminal `measure`; "
+                                        "it cannot return a value"
+                                    ),
+                                }
+                            )
+                        elif fun.body.result is not None:
+                            self.diagnostics.append(
+                                {
+                                    "code": "MAIN_RESULT_ERROR",
+                                    "line": fun.span.line,
+                                    "col": fun.span.col,
+                                    "message": (
+                                        "`main` must terminate with terminal `measure`; "
+                                        "it cannot return a final expression"
+                                    ),
+                                }
+                            )
+                        if main is not None:
+                            self.diagnostics.append(
+                                {
+                                    "code": "PARSE_ERROR",
+                                    "line": fun.span.line,
+                                    "col": fun.span.col,
+                                    "message": "duplicate `main` entry point",
+                                }
+                            )
+                        main = MainDecl(
+                            params=fun.params,
+                            body=fun.body,
+                            span=fun.span,
+                            return_type=fun.return_type,
+                        )
+                    else:
+                        decls.append(fun)
+            elif self._check(TokenKind.CLASS) or (
+                self._is_visibility_start()
+                and self._peek_after_visibility() == TokenKind.CLASS
+            ):
+                vis = self._parse_visibility()
+                cd = self._class_decl()
+                cd.visibility = vis  # type: ignore[assignment]
+                decls.append(cd)
+            elif self._check(TokenKind.INTERFACE):
+                decls.append(self._interface_decl())
+            elif self._check(TokenKind.IMPL):
+                decls.append(self._impl_decl())
+            elif self._is_toplevel_executable_start():
+                if self.experiment_profile:
+                    # ADR 0176: bare top-level statements desugar into synthetic main.
+                    try:
+                        profile_main_stmts.append(self._stmt())
+                    except ParseError as e:
+                        self.diagnostics.append(
+                            {
+                                "code": "PARSE_ERROR",
+                                "line": e.line,
+                                "col": e.col,
+                                "message": e.message,
+                            }
+                        )
+                        self._skip_until_toplevel_resync()
+                else:
+                    tok = self._peek()
+                    self.diagnostics.append(
+                        {
+                            "code": "TOPLEVEL_EXECUTION_ERROR",
+                            "line": tok.line,
+                            "col": tok.col,
+                            "message": (
+                                "executable statements are forbidden at top level; "
+                                "place them inside `pub fn main() -> Unit { … }` "
+                                "or declare `// staqex-profile: experiment`"
+                            ),
+                        }
+                    )
+                    self._skip_until_toplevel_resync()
+            elif self._check(TokenKind.FORBIDDEN) or self._check(TokenKind.RETIRED):
+                self._advance()
+            elif self._check(TokenKind.ERROR):
+                self._advance()
+            else:
+                tok = self._peek()
+                if tok.kind == TokenKind.EOF:
+                    break
+                self.diagnostics.append(
+                    {
+                        "code": "PARSE_ERROR",
+                        "line": tok.line,
+                        "col": tok.col,
+                        "message": f"unexpected token `{tok.lexeme}` at top level",
+                    }
+                )
+                self._advance()
+
+        if profile_main_stmts:
+            if main is not None:
+                self.diagnostics.append(
+                    {
+                        "code": "PARSE_ERROR",
+                        "line": profile_main_stmts[0].span.line,
+                        "col": profile_main_stmts[0].span.col,
+                        "message": (
+                            "experiment profile: cannot mix bare top-level "
+                            "statements with an explicit `main`"
+                        ),
+                    }
+                )
+            else:
+                body_span = profile_main_stmts[0].span
+                main = MainDecl(
+                    params=[],
+                    body=Block(
+                        stmts=profile_main_stmts,
+                        span=body_span,
+                        result=None,
+                    ),
+                    span=body_span,
+                    return_type=TypeRef(name="Unit", args=[]),
+                )
+
+        self._check_scientific_scope_graph(decls)
+        if main is not None:
+            self._check_scientific_bind_collisions(main.body.stmts)
+        decls = _flatten_namespaces(decls)
+        return CompilationUnit(
+            package=package,
+            imports=imports,
+            decls=decls,
+            main=main,
+            span=start,
+            source_version=source_version,
+        )
+
+    def _package_source_version(self) -> str | None:
+        return _package_source_version(self)
+
+    def _at_package_source_version(self) -> bool:
+        return _at_package_source_version(self)
+
+    @staticmethod
+    def _unsupported_source_version_diag(line: int, col: int, version: str) -> dict[str, object]:
+        return _unsupported_source_version_diag(line, col, version)
+
+    def _looks_like_h1_scope(self) -> bool:
+        """Detect reviewed H1 markers without changing legacy scope parsing."""
+        return _looks_like_h1_scope(self)
+
+    def _h1_realize_decl(self) -> H1RealizeDecl:
+        """Parse the top-level `realize qpu:<target>` H1 target selection."""
+        return _h1_realize_decl(self)
+
+    def _legacy_parse_scientific_scope(self) -> TheoryDecl | ExperimentDecl:
+        """Parse the source-preserving H1 declaration skeleton."""
+        return _legacy_parse_scientific_scope(self)
+
+    _H1_THEORY_MEMBER_KEYWORDS = frozenset({"parameter", "operator", "basis", "coordinate"})
+
+    def _parse_h1_theory_members(self, body: list[Token]) -> tuple[list[H1ParameterDecl], list[H1OperatorDecl], H1BasisDecl | None, H1CoordinateDecl | None]:
+        return _parse_h1_theory_members(self, body)
+
+    def _parse_h1_operator_expression(self, tokens: list[Token]) -> object | None:
+        return _parse_h1_operator_expression(self, tokens)
+
+    def _parse_h1_experiment_body(self, body: list[Token]) -> list[object]:
+        """Preserve one reviewed H1 operation per source line."""
+        return _parse_h1_experiment_body(self, body)
+
+    def _scientific_scope_decl(self) -> ScientificScopeDecl:
+        return _scientific_scope_decl(self)
+
+    @staticmethod
+    def _parse_system_registers(body: list[Token]) -> list[tuple[str, int]]:
+        """Read the small, declarative `system` register-shape surface."""
+        return _parse_system_registers(body)
+
+    def _discretization_decl(self) -> DiscretizationDecl:
+        return _discretization_decl(self)
+
+    def _use_decl(self) -> Any:
+        """`use Enum.*` (ADR 0177) or discretization `use Contract for … as …`."""
+        return _use_decl(self)
+
+    def _discretization_bridge_decl(self) -> DiscretizationBridgeDecl:
+        """Legacy entry; prefer `_use_decl`."""
+        return _discretization_bridge_decl(self)
+  # type: ignore[return-value]
+
+    @staticmethod
+    def _normalize_contract_value(values: list[str]) -> str:
+        return _normalize_contract_value(values)
+
+    def _parse_workflow_fields(self, body: list[Token]) -> tuple[list[tuple[str, str]], list[str]]:
+        return _parse_workflow_fields(self, body)
+
+    def _parse_scientific_body_declarations(self, body: list[Token]) -> list[Any]:
+        """Preserve supported declaration forms inside a scientific scope."""
+        return _parse_scientific_body_declarations(self, body)
+
+    def _check_scientific_scope_graph(self, decls: list) -> None:
+        return _check_scientific_scope_graph(self, decls)
+
+    def _is_toplevel_executable_start(self) -> bool:
+        return _is_toplevel_executable_start(self)
+
+    def _legacy_recover_top_level(self) -> None:
+        """Recover after TOPLEVEL_EXECUTION_ERROR: skip one statement-ish chunk."""
+        return _legacy_recover_top_level(self)
+
+    def _package(self) -> PackageDecl:
+        return _package(self)
+
+    def _import(self) -> ImportDecl:
+        """`import a.b.mod` / selective `{A,B}` (0177) / relative `.path` (0183)."""
+        return _import(self)
+
+    def _dotted_path(self) -> list[str]:
+        return _dotted_path(self)
+
+    def _dotted_path_import(self) -> list[str]:
+        """`staqex.math` or `staqex.math.*` (legacy helper; prefer `_import`)."""
+        return _dotted_path_import(self)
+
+    def _is_visibility_start(self) -> bool:
+        return _is_visibility_start(self)
+
+    def _peek_after_visibility(self) -> TokenKind | None:
+        """Look at token after an optional visibility keyword (`pub`/`private`)."""
+        return _peek_after_visibility(self)
+
+    def _parse_visibility(self) -> str:
+        """ADR 0058: `pub` | `private` | (default → module-private)."""
+        return _parse_visibility(self)
+
+    @staticmethod
+    def _apply_underscore_privacy(name: str, vis: str) -> str:
+        """Leading `_` ⇒ class/file private (noise-free encapsulation)."""
+        return _apply_underscore_privacy(name, vis)
+
+    def parse_module_info(self) -> ModuleInfoDecl:
+        """Parse a `module-info.sqx` compilation unit (ADR 0058)."""
+        return _parse_module_info(self)
+
+    def _fun_decl(self) -> FunDecl:
+        return _fun_decl(self)
+
+    # LISS-0419: effect labels are a closed vocabulary that includes
+    # several now-capitalized keyword spellings (Measure/Inspect/Snapshot/
+    # Evolve/...) -- `_expect_ident_like` alone rejects any keyword token,
+    # so `effects { Inspect }` needs this dedicated accessor.
+    _EFFECT_KEYWORD_LEXEMES = frozenset(
+        {"Evolve", "Measure", "Mix", "Coin", "Dirac", "Vacuum", "Snapshot", "Inspect", "Superpose", "ForEach"}
+    )
+
+    def _expect_effect_name(self) -> str:
+        return _expect_effect_name(self)
+
+    def _effects_clause(self) -> list[str]:
+        """Parse the optional fixed effect annotation after a return type."""
+        return _effects_clause(self)
+
+    def _generic_bounds(self) -> list[tuple[str, str]]:
+        """Parse the accepted inline `<T: Interface>` bound form."""
+        return _generic_bounds(self)
+
+    def _param(self) -> Param:
+        return _param(self)
+
+    def _type_ref(self) -> TypeRef:
+        """Type reference with symbolic/numeric args, e.g. `QubitRegister<3>`."""
+        return _type_ref(self)
+
+    def _namespace_decl(self) -> NamespaceDecl:
+        """`namespace Topology` / `namespace Physics.Parameters { … }` (ADR 0055)."""
+        return _namespace_decl(self)
+
+    def _enum_decl(self) -> EnumDecl:
+        return _enum_decl(self)
+
+    def _struct_decl(self) -> StructDecl:
+        return _struct_decl(self)
+
+    def _field_decl(self, *, default_mutable: bool) -> FieldDecl:
+        """`[vis] val|var name: Type [= e]`."""
+        return _field_decl(self, default_mutable=default_mutable)
+
+    def _class_decl(self) -> ClassDecl:
+        return _class_decl(self)
+
+    def _interface_decl(self) -> InterfaceDecl:
+        return _interface_decl(self)
+
+    def _impl_decl(self) -> ImplDecl:
+        return _impl_decl(self)
+
+    def _block(self, *, operator_return: bool=False) -> Block:
+        return _block(self, operator_return=operator_return)
+
+    def _return_stmt(self, *, operator_return: bool=False) -> ReturnStmt:
+        return _return_stmt(self, operator_return=operator_return)
+
+    def _legacy_parse_statement(self):
+        return _legacy_parse_statement(self)
+
+    def _inferred_bind(self) -> StateBind:
+        """ADR 0180: `J = 1.0` / `H = Z + X` without a leading type."""
+        return _inferred_bind(self)
+
+    def _multi_inferred_bind(self) -> StateBind:
+        """ADR 0184: `J, h = 1.0, 0.5` / `s0, s1 = |+>, |+>` (no parens)."""
+        return _multi_inferred_bind(self)
+
+    def _foreach_stmt(self) -> ForEachStmt:
+        """Parse static circuit elaboration: `forEach q in register(3) { … }`."""
+        return _foreach_stmt(self)
+
+    def _dynamic_qpu_stmt(self) -> DynamicQpuStmt:
+        """Parse an explicit dynamic lane for capability diagnostics.
+
+            ADR 0193 / LISS-0381: optional contextual soft keyword
+            `within <name>` after `dynamic qpu`. `within` is not a global hard
+            keyword (vision §2.2 — ordinary identifier `within` must remain
+            usable outside this clause).
+            """
+        return _dynamic_qpu_stmt(self)
+
+    def _match_stmt(self) -> MatchStmt:
+        """Parse soft `match <scrutinee> { <pat> => {…} … }` (ADR 0197)."""
+        return _match_stmt(self)
+
+    def _reset_stmt(self) -> ResetStmt:
+        """Parse soft `reset <wire>` (ADR 0199 Amendment, LISS-0390)."""
+        return _reset_stmt(self)
+
+    def _optional_dynamic_timing_intent(self) -> str | None:
+        """Parse optional `within <name>`; fail closed on malformed forms."""
+        return _optional_dynamic_timing_intent(self)
+
+    def _is_type_first_start(self) -> bool:
+        """Type-First: physical quantity / State / Delta heads the declaration."""
+        return _is_type_first_start(self)
+
+    def _second_quantized_rhs_is_op_dsl(self) -> bool:
+        """`FermionOperator`/`BosonOperator`/`SpinOperator`/`QubitOperator`
+            RHS: detect a second-quantized OpDSL expression (`create[i]`/
+            `annihilate[i]` atoms) even behind a chain of leading scalar
+            coefficients -- a bare literal or name (`1.0 * create[0]...`,
+            `e0 * create[0]...`), or a parenthesized compound expression
+            (`(e0 + e1) * create[0]...`) -- not just when the atom is the very
+            first token (LISS-0331)."""
+        return _second_quantized_rhs_is_op_dsl(self)
+
+    def _type_first_bind(self) -> StateBind:
+        """`Mass m = e` / `State<(A,B)> (c, x) = e` / `Operator H = …`."""
+        return _type_first_bind(self)
+  # type: ignore[arg-type]
+
+    def _tuple_bind(self) -> StateBind:
+        """`(x, p) = expr` — Type-First-friendly tuple bind without `state`."""
+        return _tuple_bind(self)
+
+    def _state_bind(self) -> StateBind:
+        """`state x = e` / ADR 0115 `state x: State<T> = e` / tuple forms."""
+        return _state_bind(self)
+
+    def _register_scientific_state_names(self, names: list[str]) -> None:
+        """Register aliases without rewriting the source spelling of a bind."""
+        return _register_scientific_state_names(self, names)
+
+    def _check_scientific_bind_collisions(self, statements: list[Any]) -> None:
+        """Apply canonical-name collision rules at the parsed block scope."""
+        return _check_scientific_bind_collisions(self, statements)
+
+    def _measure(self) -> Measure:
+        return _measure(self)
+
+    def _snapshot(self) -> Snapshot:
+        return _snapshot(self)
+
+    # --- expressions (precedence climbing) ---
+
+    def _expression(self):
+        return _expression(self)
+
+    def _pipe(self):
+        return _pipe(self)
+
+    def _implies(self):
+        """LISS-0425: `A Implies B` for $\\Rightarrow$ -- lower precedence
+            than `&&`/`||` (matching logical implication's usual binding
+            looser than conjunction/disjunction). `->`/`=>` were both already
+            taken (function return types/lambdas; match arms, ADR 0197/
+            LISS-0382) so `Implies` follows this project's own convention of
+            a capitalized English name for a blackboard symbol (`Sigma`,
+            `Pi`, `In`), a contextual keyword like `Sigma`/`Pi` rather than a
+            new reserved token."""
+        return _implies(self)
+
+    def _logical_or(self):
+        """ADR 0196: general-expression `||` -- total pushforward, distinct
+            from the Operator-DSL's own `_op_guard` binder-guard `||`. LISS-0426:
+            suppressed while inside an unclosed `||...||` norm expression, so
+            its own closing delimiter isn't consumed as a binary operator."""
+        return _logical_or(self)
+
+    def _logical_and(self):
+        """ADR 0196: general-expression `&&` -- total pushforward, distinct
+            from the Operator-DSL's own `_op_guard_and` binder-guard `&&`."""
+        return _logical_and(self)
+
+    def _comparison(self):
+        return _comparison(self)
+
+    def _term(self):
+        return _term(self)
+
+    def _factor(self):
+        return _factor(self)
+
+    def _tensor(self):
+        return _tensor(self)
+
+    def _unary(self):
+        return _unary(self)
+
+    def _power(self):
+        """Classical `^` (LISS-0415), right-associative:
+            `2.0 ^ 3.0 ^ 2.0` == `2.0 ^ (3.0 ^ 2.0)`. Distinct from the
+            Operator-DSL's own `^`/`OpPow` (`_op_power`, integer-only matrix
+            power) -- this is plain numeric exponentiation, reusing the
+            existing `BinOp` AST node rather than a new one."""
+        return _power(self)
+
+    def _call(self):
+        return _call(self)
+
+    def _legacy_parse_expression(self):
+        return _legacy_parse_expression(self)
+
+    def _call_arg(self):
+        """Call argument: expression or partial hole `_` (ADR 0123)."""
+        return _call_arg(self)
+
+    def _when_expr(self, sp: Span) -> WhenExpr:
+        return _when_expr(self, sp)
+
+    def _superpose_expr(self, sp: Span) -> SuperposeExpr:
+        """LISS-0320: `superpose (control) { pat -> expr, … }`.
+
+            Structurally mirrors `_when_expr`; produces a distinct
+            `SuperposeExpr`/`SuperposeArm` so this is never confused with
+            `mix`/`WhenExpr` downstream. Coherent amplitude/phase execution is a
+            separate, later slice — this method only builds the AST node.
+            """
+        return _superpose_expr(self, sp)
+
+    def _evolve_expr(self, sp: Span) -> EvolveExpr:
+        return _evolve_expr(self, sp)
+
+    def _evolve_explicit_block(self, sp: Span) -> EvolveExpr:
+        """Parse explicit transform, optionally with bounded `until`."""
+        return _evolve_explicit_block(self, sp)
+
+    def _evolve_bounded_body(self) -> tuple[EvolveBody, Expr | None, Expr | None]:
+        return _evolve_bounded_body(self)
+
+    def _evolve_hamiltonian_block(self, sp: Span) -> EvolveExpr:
+        """`evolve { psi under H for t [using Suzuki(...)] [until pred
+            [max N]] }.run()` (LISS-0414). Produces the identical `EvolveExpr`
+            shape the old bare `evolve psi under H for t` form did -- this is
+            a surface-syntax-only change, no new AST/semantics."""
+        return _evolve_hamiltonian_block(self, sp)
+
+    def _render_seeds_hint(self, seeds: list) -> str:
+        """Best-effort source-like rendering of already-parsed seed
+            expressions, for the LISS-0414 migration error message only --
+            not a general pretty-printer."""
+        return _render_seeds_hint(self, seeds)
+
+    def _suzuki_policy(self) -> SuzukiPolicy | None:
+        return _suzuki_policy(self)
+
+    def _evolve_body(self) -> EvolveBody:
+        return _evolve_body(self)
+
+    # --- helpers ---
+
+    def _ket_or_outer(self, ket_tok: Token, span: Span):
+        """Alone ket or Slice D `|ψ⟩⟨φ|` → `outer` / matching-label `projector`.
+
+            ADR 0169: identifier-shaped labels in outer/projector Calls desugar to
+            ``Var``; numeric/`+`/`-` labels stay ``KetLit``/``BraLit``.
+            """
+        return _ket_or_outer(self, ket_tok, span)
+
+    def _bra_or_inner(self, bra_tok: Token, span: Span):
+        """Alone bra, `⟨φ|ψ⟩` inner, or `⟨φ|A|ψ⟩` → `inner(φ, A(ψ))` (Slices A–C).
+
+            ADR 0169: identifier-shaped labels in ``inner`` Calls desugar to ``Var``.
+            """
+        return _bra_or_inner(self, bra_tok, span)
+
+    def _take_ket_lit(self) -> KetLit:
+        return _take_ket_lit(self)
+
+    @staticmethod
+    def _is_paper_var_label(label: str) -> bool:
+        """True when a Dirac interior should be a ``Var`` in paper sugar Calls."""
+        return _is_paper_var_label(label)
+
+    def _dirac_operand(self, label: str, span: Span, *, kind: str):
+        """Bra/ket operand: paper-var ``Var`` or literal ``BraLit``/``KetLit``."""
+        return _dirac_operand(self, label, span, kind=kind)
+
+    def _inner_call(self, left: Expr, right: Expr, span: Span) -> Call:
+        return _inner_call(self, left, right, span)
+
+    def _algebra_call(self, name: str, args: list[Expr], span: Span) -> Call:
+        return _algebra_call(self, name, args, span)
+
+    def _comma_expr_items(self, closer: TokenKind) -> list[Expr]:
+        return _comma_expr_items(self, closer)
+
+    def _comma_op_expr_items(self, closer: TokenKind) -> list:
+        return _comma_op_expr_items(self, closer)
+
+    def _peek(self) -> Token:
+        return self.tokens[self.i]
+
+    def _peek_at(self, offset: int) -> Token | None:
+        index = self.i + offset
+        if index >= len(self.tokens):
+            return None
+        return self.tokens[index]
+
+    def _peek_at_kind(self, offset: int) -> TokenKind | None:
+        tok = self._peek_at(offset)
+        return None if tok is None else tok.kind
+
+    def _dotted_index_lookahead(self) -> bool:
+        """LISS-0369: does the current position start `a[...]` or
+        `a.b[...]` etc. -- any depth (including zero) of `.<ident>`
+        hops before an index bracket, with the current token already
+        confirmed IDENT by the caller."""
+        offset = 1
+        while self._peek_at_kind(offset) == TokenKind.DOT:
+            if self._peek_at_kind(offset + 1) != TokenKind.IDENT:
+                return False
+            offset += 2
+        return self._peek_at_kind(offset) == TokenKind.LBRACKET
+
+    def _dotted_call_lookahead(self) -> bool:
+        """LISS-0358: does the current position start `a.b(...)` or
+        `a.b.c(...)` etc. -- one or more `.<ident>` hops before a call,
+        with the current token already confirmed IDENT by the caller."""
+        offset = 1
+        if self._peek_at_kind(offset) != TokenKind.DOT:
+            return False
+        while self._peek_at_kind(offset) == TokenKind.DOT:
+            if self._peek_at_kind(offset + 1) != TokenKind.IDENT:
+                return False
+            offset += 2
+        return self._peek_at_kind(offset) == TokenKind.LPAREN
+
+    def _check(self, kind: TokenKind) -> bool:
+        return self._peek().kind == kind
+
+    def _advance(self) -> Token:
+        tok = self._peek()
+        if tok.kind != TokenKind.EOF:
+            self.i += 1
+            self._prev = tok
+        return tok
+
+    def _match(self, kind: TokenKind) -> bool:
+        if self._check(kind):
+            self._advance()
+            return True
+        return False
+
+    def _expect(self, kind: TokenKind) -> Token:
+        if self._check(kind):
+            return self._advance()
+        tok = self._peek()
+        raise ParseError(f"expected {kind.name}, got `{tok.lexeme}`", tok.line, tok.col)
+
+    def _expect_ident_like(self) -> str:
+        tok = self._peek()
+        if tok.kind == TokenKind.IDENT:
+            self._advance()
+            return tok.lexeme
+        raise ParseError(f"expected identifier, got `{tok.lexeme}`", tok.line, tok.col)
+
+    def _span(self) -> Span:
+        tok = self._peek()
+        return Span(line=tok.line, col=tok.col)
+
+    # --- Operator expressions (Type-First `Operator H = …`) ---
+
+    def _op_expression(self):
+        return _op_expression(self)
+
+    def _op_guard_list(self):
+        """LISS-0428: comma-separated `where` conditions (implicit AND),
+            matching the equation's own set-builder/subscript convention --
+            e.g. $\\min_{i<j:\\,x_ix_j=1}$ separates "$i<j$" and "$x_ix_j=1$"
+            with nothing but a comma-shaped juxtaposition, never `&&`. Folds
+            into the same `OpBin(op="&&", ...)` shape writing `&&` explicitly
+            already produces, so no evaluator change was needed -- only the
+            parser gained an alternate spelling for conjunction here."""
+        return _op_guard_list(self)
+
+    def _op_implies(self):
+        """LISS-0425: `A Implies B` for $\\Rightarrow$, lowest precedence --
+            available in both binder bodies (classical `ForAll`/`Min`/`Sigma`
+            bodies need it, e.g. `(x[i]*x[j]==1) Implies (C[i][j]==1)`) and
+            `where` guards, since both route through this same entry point
+            now (`_op_expression`/`_op_guard` are unified)."""
+        return _op_implies(self)
+
+    def _op_guard(self):
+        """Binder `where`: comparisons with `&&` (higher) and `||` (LISS-0145)."""
+        return _op_guard(self)
+
+    def _op_guard_and(self):
+        return _op_guard_and(self)
+
+    def _op_comparison(self):
+        return _op_comparison(self)
+
+    def _op_sum(self):
+        return _op_sum(self)
+
+    def _op_product(self):
+        return _op_product(self)
+
+    def _op_power(self):
+        return _op_power(self)
+
+    def _op_unary(self):
+        return _op_unary(self)
+
+    def _op_postfix(self):
+        """Apply zero or more postfix operator-DSL suffixes.
+
+            LISS-0069: postfix `†` is dual-accept sugar for `adjoint(…)`.
+            """
+        return _op_postfix(self)
+
+    _legacy_parse_operator_expression = _operator_parse_successor
+
+    @staticmethod
+    def _operator_parse_error(message: str, line: int, col: int) -> ParseError:
+        return _operator_parse_error(message, line, col)
+
+    def _static_index_endpoint(self):
+        """ADR 0117: literal / name / ± additive endpoint inside Index<a..b>."""
+        return _static_index_endpoint(self)
+
+    def _static_index_sum(self):
+        return _static_index_sum(self)
+
+    def _static_index_primary(self):
+        return _static_index_primary(self)
+
+    def _binder_domain(self):
+        """Parse a binder domain: `rev(…)`, a bare range `a..b` (LISS-0423:
+            `Index<…>` is retired as a binder-domain spelling -- hard cutover,
+            no back-compat alias, matching how `{0,1}^n` is already written
+            with no wrapper type), `{0,1}^n`, or a named domain."""
+        return _binder_domain(self)
+
+    def _set_power_domain(self) -> SetPowerDomain:
+        """`{0,1}^n` as a binder domain (LISS-0420) -- mirrors the
+            expression-position parsing added by LISS-0417 (`parser.py`'s
+            anticommutator-disambiguation branch), but binder-domain position
+            has no anticommutator ambiguity to resolve, so this is a direct,
+            self-contained parse."""
+        return _set_power_domain(self)
+
+    def _set_comprehension(self, sp: Span) -> SetComprehension:
+        """`Set F = { x In D : cond1, cond2, ... }` (LISS-0429). Reuses
+            `_binder_domain()` for `D` (so `{0,1}^n` or a bare range both
+            work) and `_op_implies()` for each comma-separated condition --
+            the Operator-DSL expression grammar, which already supports
+            `x[i]` indexing (the general expression grammar does not,
+            confirmed during LISS-0424)."""
+        return _set_comprehension(self, sp)
+
+    def _op_binder(self, kind: str, sp: Span):
+        return _op_binder(self, kind, sp)
+
+_register_parser_constructor(Parser)
+
+
+# Compatibility aliases preserve existing Parser consumers while grammar
+# families migrate one bounded unit at a time. Assignment avoids duplicate
+# method definitions in the public facade.
+Parser._primary = Parser._legacy_parse_expression
+Parser._stmt = Parser._legacy_parse_statement
+Parser._op_primary = Parser._legacy_parse_operator_expression
+Parser._h1_scope_decl = Parser._legacy_parse_scientific_scope
+Parser._skip_until_toplevel_resync = Parser._legacy_recover_top_level
+
+from .parsing.expressions import _call, _call_arg, _comparison, _expression, _factor, _implies, _legacy_parse_expression, _logical_and, _logical_or, _pipe, _power, _tensor, _term, _unary, _when_expr
+from .parsing.dirac import _ket_or_outer, _bra_or_inner, _take_ket_lit, _is_paper_var_label, _dirac_operand, _inner_call, _algebra_call, _comma_expr_items, _comma_op_expr_items
+from .parsing.evolution import _superpose_expr, _evolve_expr, _evolve_bounded_body, _evolve_explicit_block, _evolve_hamiltonian_block, _render_seeds_hint, _suzuki_policy, _evolve_body
+from .parsing.operators import _op_comparison, _op_expression, _op_guard, _op_guard_and, _op_guard_list, _op_implies, _op_postfix, _op_power, _op_product, _op_sum, _op_unary, _operator_parse_error
+from .parsing.operator_domains import _static_index_endpoint, _static_index_sum, _static_index_primary, _binder_domain, _set_power_domain, _set_comprehension, _op_binder
+from .parsing.recovery import _legacy_recover_top_level
+from .parsing.scientific import _at_package_source_version, _discretization_bridge_decl, _discretization_decl, _h1_realize_decl, _legacy_parse_scientific_scope, _looks_like_h1_scope, _package_source_version, _parse_h1_experiment_body, _parse_h1_operator_expression, _parse_h1_theory_members, _parse_system_registers, _scientific_scope_decl, _unsupported_source_version_diag, _use_decl
+from .parsing.scientific_workflow import _parse_workflow_fields, _parse_scientific_body_declarations, _check_scientific_scope_graph, _register_scientific_state_names, _check_scientific_bind_collisions, _normalize_contract_value
+from .parsing.statements import _block, _dynamic_qpu_stmt, _foreach_stmt, _inferred_bind, _is_type_first_start, _legacy_parse_statement, _match_stmt, _measure, _multi_inferred_bind, _optional_dynamic_timing_intent, _reset_stmt, _return_stmt, _second_quantized_rhs_is_op_dsl, _snapshot, _state_bind, _tuple_bind, _type_first_bind
+from .parsing.top_level import _apply_underscore_privacy, _class_decl, _dotted_path, _dotted_path_import, _effects_clause, _enum_decl, _expect_effect_name, _field_decl, _fun_decl, _impl_decl, _import, _interface_decl, _is_toplevel_executable_start, _is_visibility_start, _namespace_decl, _package, _parse_visibility, _peek_after_visibility, _struct_decl, parse_module_info as _parse_module_info
+from .parsing.type_references import _generic_bounds, _param, _type_ref

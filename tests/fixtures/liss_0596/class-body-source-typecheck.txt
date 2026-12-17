@@ -1,0 +1,1135 @@
+"""Type checker — Lit-Lift, Type-First decls, dimensional analysis."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .ast_nodes import (
+    AssignStmt,
+    Attr,
+    BinOp,
+    BlockExpr,
+    Call,
+    ClassDecl,
+    Coin,
+    DiscretizationBridgeDecl,
+    CompilationUnit,
+    Dirac,
+    DynamicQpuStmt,
+    EnumDecl,
+    EvolveExpr,
+    Expr,
+    ExprStmt,
+    ForEachStmt,
+    FunDecl,
+    Hole,
+    ImplDecl,
+    InterfaceDecl,
+    IndexDomain,
+    Inspect,
+    BraLit,
+    KetLit,
+    KetSumBinder,
+    Lambda,
+    ListExpr,
+    LitBool,
+    LitFloat,
+    LitInt,
+    LitString,
+    MeasureExpr,
+    Measure,
+    NormExpr,
+    SetComprehension,
+    OpBinder,
+    OpCall,
+    OpAttr,
+    OpIndexed,
+    OpLit,
+    OpNumber,
+    OpExpr,
+    OpBin,
+    OpVar,
+    Pipe,
+    ReturnStmt,
+    RevDomain,
+    SetPowerDomain,
+    Snapshot,
+    StateBind,
+    StructDecl,
+    ScientificScopeDecl,
+    TensorExpr,
+    TupleExpr,
+    TypeRef,
+    UnaryNot,
+    UnitConvert,
+    Vacuum,
+    Var,
+    WhenExpr,
+    SuperposeExpr,
+)
+from .dimensions import (
+    DIMLESS,
+    ELABORATION_COEFFICIENT_HEADS,
+    QUANTITY_CANONICAL_UNIT,
+    TYPE_DIMS,
+    UNIT_SCALE_TO_CANONICAL,
+    UNIT_AFFINE_TO_CANONICAL,
+    UNIT_TABLE,
+    Dim,
+    dim_of_type_name,
+    format_dim_mismatch,
+    product_payload,
+    split_product_payload,
+)
+from .static_hilbert import MVP_MAX_LOGICAL_QUBITS
+from .kernel_literals import (
+    RELATIONAL,
+    SECOND_QUANTIZED_FAMILIES,
+)
+
+
+from .typechecking.operators import _legacy_check_operator as _operator_check_successor
+
+
+
+ARITH = {"+", "-", "*", "/"}
+# ADR 0204 / LISS-0399: the only Call forms a Continuous value may ever
+# flow into (Decision 1 hard gate) -- field_from_host never takes a
+# Continuous arg itself but is listed for clarity; weight/mask/finiteize
+# are LISS-0400/0401 surfaces, named here ahead of their own Issues so
+# this gate does not need to be revisited when they ship.
+
+
+
+from .typechecking.context import Ty
+from .typechecking.calls import _call_op_name, TRIG_AND_TRANS, _CONTINUOUS_COMPATIBLE_OPS, _PAULI_ATOM_NAMES
+from .typechecking.inference import _payload_for_dim, _promote
+@dataclass
+class TypedExpr:
+    expr: Expr
+    ty: Ty
+
+
+
+
+class TypeChecker:
+    _EFFECTS = frozenset({"Measure", "Snapshot", "Inspect", "Host", "Uncompute"})
+
+    def __init__(self) -> None:
+        self.env: dict[str, Ty] = {}
+        self.diagnostics: list[dict] = []
+        self.typed: dict[int, Ty] = {}  # id(expr) → ty
+        self.class_meta: dict[str, ClassDecl] = {}
+        self.struct_meta: dict[str, StructDecl] = {}
+        # short + qualified enum name → variant list (LISS-0304 exhaustive when)
+        self.enum_variants: dict[str, list[str]] = {}
+        self.fun_returns: dict[str, tuple[FunDecl, Ty]] = {}
+        self._in_class: str | None = None  # qualified/simple name while checking methods
+        self.semantic_values: dict[str, int] = {}
+        self.fun_effects: dict[str, frozenset[str]] = {}
+        self._current_effects: frozenset[str] = frozenset()
+        self.interface_names: set[str] = set()
+        self.system_registers: dict[str, tuple[tuple[str, int], ...]] = {}
+        self._active_register_set: str | None = None
+        self.has_entry_main: bool = False
+        self.float_arrays: dict[str, tuple[int, ...]] = {}  # name → shape (LISS-0143/0144)
+        self.bool_arrays: dict[str, tuple[int, ...]] = {}  # name → shape (LISS-0432)
+        self._binder_depth: int = 0
+        # name → value for classical scalar binds resolvable at typecheck time
+        # (LISS-0371); mirrors the runtime `scalars` dict trotter.py builds,
+        # but populated statically so checks like `_check_suzuki_policy` can
+        # accept a named constant, not just a bare literal.
+        self.static_scalars: dict[str, float] = {}
+
+    def _check_duplicate_declarations(self, names: list[str], span: Any, scope_declarations: dict[str, Any], expr: Any=None) -> None:
+        """Apply the declaration policy for one lexical scope."""
+        return _check_duplicate_declarations(self, names, span, scope_declarations, expr)
+
+    @staticmethod
+    def _is_duplicate_declaration(name: str, previous_expr: Any, expr: Any) -> bool:
+        """Return whether a declaration is an ordinary same-scope duplicate.
+
+            State-transform rebinding and the historical bra/ket parser probes are
+            compatibility surfaces, not new declarations in the lexical policy.
+            """
+        return _is_duplicate_declaration(name, previous_expr, expr)
+
+    _SEMANTIC_CARRIERS = {
+        "Dimension",
+        "Index",
+        "Basis",
+        "Bit",
+        "EnergyLevel",
+        "SpinProjection",
+        "ShotCount",
+        "IterationCount",
+        "Count",
+        "Nat",
+    }
+    _SECOND_QUANTIZED_FAMILIES = SECOND_QUANTIZED_FAMILIES
+
+    def check_unit(self, unit: CompilationUnit) -> list[dict]:
+        if unit.main is None:
+            return self.diagnostics
+
+        self.has_entry_main = True
+
+        # ADR 0062: prelude classical constants (pi, …)
+        from .stdlib.prelude import PRELUDE_CONSTANTS
+
+        for name in PRELUDE_CONSTANTS:
+            self.env[name] = Ty("Classical", "Float", DIMLESS)
+            self.static_scalars[name] = float(PRELUDE_CONSTANTS[name])
+
+        for declaration in unit.decls:
+            if isinstance(declaration, DiscretizationBridgeDecl):
+                self.env[declaration.alias] = Ty("Operator", "Grid", DIMLESS)
+
+        enum_names: set[str] = set()
+        struct_names: set[str] = set()
+        self.interface_names = set()
+        self.system_registers = {
+            declaration.name: declaration.registers
+            for declaration in unit.decls
+            if isinstance(declaration, ScientificScopeDecl)
+            and declaration.kind == "system"
+        }
+        class_meta: dict[str, ClassDecl] = {}
+        struct_meta: dict[str, StructDecl] = {}
+        for d in unit.decls:
+            if isinstance(d, EnumDecl):
+                enum_names.add(d.qualified_name)
+                enum_names.add(d.name)
+                self.enum_variants[d.qualified_name] = list(d.variants)
+                self.enum_variants[d.name] = list(d.variants)
+            elif isinstance(d, StructDecl):
+                struct_names.add(d.qualified_name)
+                struct_names.add(d.name)
+                struct_meta[d.qualified_name] = d
+                struct_meta[d.name] = d
+            elif isinstance(d, ClassDecl):
+                class_meta[d.qualified_name] = d
+                class_meta[d.name] = d
+                self._in_class = d.qualified_name
+                for m in d.methods:
+                    self._check_method_assigns(m, d)
+                self._in_class = None
+            elif isinstance(d, InterfaceDecl):
+                self.interface_names.add(d.name)
+        self.class_meta = class_meta
+        self.struct_meta = struct_meta
+
+        # Register explicit function/method results before checking main so
+        # calls can acquire their declared State/domain type.
+        self.fun_returns = {}
+        self.fun_effects = {}
+        impl_pairs: set[tuple[str, str]] = set()
+        for d in unit.decls:
+            if isinstance(d, FunDecl) and d.return_type is not None:
+                ty = self._ty_from_ref(d.return_type)
+                self.fun_returns[d.name] = (d, ty)
+                self.fun_returns[d.qualified_name] = (d, ty)
+                effects = frozenset(d.effects)
+                unknown = effects - self._EFFECTS
+                if unknown:
+                    self.diagnostics.append(
+                        {
+                            "code": "EFFECT_DECLARATION_ERROR",
+                            "line": d.span.line,
+                            "col": d.span.col,
+                            "message": f"unknown function effect(s): {', '.join(sorted(unknown))}",
+                        }
+                    )
+                self.fun_effects[d.name] = effects
+                self.fun_effects[d.qualified_name] = effects
+                if "Measure" in effects and ty.kind == "State":
+                    self.diagnostics.append(
+                        {
+                            "code": "EFFECT_MEASURE_RETURN_ERROR",
+                            "line": d.span.line,
+                            "col": d.span.col,
+                            "message": "a `Measure` function cannot return State<T>",
+                        }
+                    )
+            if isinstance(d, ClassDecl):
+                for method in d.methods:
+                    if method.return_type is not None:
+                        ty = self._ty_from_ref(method.return_type)
+                        self.fun_returns[f"{d.name}.{method.name}"] = (method, ty)
+                        self.fun_returns[
+                            f"{d.qualified_name}.{method.name}"
+                        ] = (method, ty)
+            if isinstance(d, ImplDecl):
+                self._check_impl_contract(d, impl_pairs)
+
+        # Explicitly typed declarations are checked in their own parameter /
+        # receiver environment. Legacy untyped functions keep their existing
+        # compatibility behavior until the migration policy is accepted.
+        base_env = dict(self.env)
+        for d in unit.decls:
+            if isinstance(d, FunDecl) and d.return_type is not None:
+                self._check_function_body(d, base_env)
+            elif isinstance(d, ClassDecl):
+                for method in d.methods:
+                    if method.return_type is not None or method.name == "init":
+                        self._check_function_body(method, base_env, d)
+
+        self._current_effects = frozenset(self._EFFECTS)
+        for p in unit.main.params:
+            if p.ty is not None:
+                self.env[p.name] = self._ty_from_ref(p.ty)
+            else:
+                self.env[p.name] = Ty("State", "Any", DIMLESS)
+
+        scope_declarations: dict[str, Any] = {}
+        for stmt in unit.main.body.stmts:
+            if isinstance(stmt, DynamicQpuStmt):
+                self.diagnostics.extend(
+                    [
+                        {
+                            "code": "DYNAMIC_CAPABILITY_REQUIRED_ERROR",
+                            "line": stmt.span.line,
+                            "col": stmt.span.col,
+                            "message": "dynamic QPU execution requires an explicit target capability profile",
+                        },
+                        {
+                            "code": "DYNAMIC_UNSUPPORTED_FEATURE_ERROR",
+                            "line": stmt.span.line,
+                            "col": stmt.span.col,
+                            "message": "dynamic QPU lane is not implemented by the current Kernel",
+                        },
+                    ]
+                )
+                continue
+            if isinstance(stmt, ForEachStmt):
+                self._check_foreach_stmt(stmt)
+                continue
+            if isinstance(stmt, ExprStmt):
+                self._infer(stmt.expr)
+                continue
+            if isinstance(stmt, AssignStmt):
+                self._check_assign_stmt(stmt, class_meta)
+                continue
+            if isinstance(stmt, StateBind):
+                self._check_duplicate_declarations(
+                    stmt.names, stmt.span, scope_declarations, stmt.expr
+                )
+                # LISS-0074 Slice A: validate qutrit/qudit type-level shapes early.
+                if stmt.ty is not None:
+                    self._validate_local_dimension_surface(
+                        stmt.ty, stmt.span.line, stmt.span.col
+                    )
+                # ADR 0180 / LISS-0290: omitted-type desugar (Decision §3 fill).
+                if self._try_desugar_omitted_bind(stmt):
+                    continue
+                # Operator H = … — not a State coordinate (ADR 0041)
+                if stmt.ty is not None and stmt.ty.name == "Operator":
+                    declared_operator = self._ty_from_ref(stmt.ty)
+                    self._check_silent_qubit_operator_coercion(
+                        stmt.ty, stmt.span.line, stmt.span.col
+                    )
+                    if isinstance(stmt.expr, Call):
+                        if self._is_qft_call(stmt.expr):
+                            self._check_qft_call(
+                                stmt.expr, stmt.span.line, stmt.span.col
+                            )
+                        inferred_operator = self._check_algebra_call(stmt.expr)
+                        if inferred_operator.kind != "Operator":
+                            inferred_operator = self._infer(stmt.expr)
+                        if not stmt.ty.args and inferred_operator.kind == "Operator":
+                            declared_operator = inferred_operator
+                        if (
+                            stmt.ty.args
+                            and inferred_operator.kind == "Operator"
+                            and declared_operator.payload != inferred_operator.payload
+                        ):
+                            self.diagnostics.append(
+                                {
+                                    "code": (
+                                        "ACTING_SPACE_MISMATCH"
+                                        if declared_operator.payload.startswith("RegisterSet<")
+                                        or inferred_operator.payload.startswith("RegisterSet<")
+                                        else "OPERATOR_DOMAIN_ERROR"
+                                    ),
+                                    "line": stmt.span.line,
+                                    "col": stmt.span.col,
+                                    "message": (
+                                        f"operator domain `{inferred_operator.payload}` "
+                                        f"does not match `{declared_operator.payload}`"
+                                    ),
+                                }
+                            )
+                    else:
+                        previous_register_set = self._active_register_set
+                        self._active_register_set = self._register_set_name(
+                            declared_operator.payload
+                        )
+                        try:
+                            self._check_operator_expr(stmt.expr)
+                        finally:
+                            self._active_register_set = previous_register_set
+                    # Preserve the physical dimension carried by an explicit
+                    # Operator expression (for example `scale * X`).  The
+                    # operator's identifier is not a type annotation: a name
+                    # such as `H` must not be treated as a Hamiltonian by
+                    # convention.
+                    inferred_value = (
+                        self._infer_operator_value(stmt.expr)
+                        if isinstance(stmt.expr, OpExpr)
+                        else self._infer(stmt.expr)
+                        if not isinstance(stmt.expr, Call)
+                        else declared_operator
+                    )
+                    if (
+                        inferred_value.kind == "Operator"
+                        and not stmt.ty.args
+                    ):
+                        declared_operator = Ty(
+                            "Operator",
+                            declared_operator.payload,
+                            inferred_value.dim,
+                            unit=inferred_value.unit,
+                        )
+                    for n in stmt.names:
+                        self.env[n] = declared_operator
+                    continue
+                # LISS-0143 / LISS-0144: Float[N]… classical coefficient tensor
+                if (
+                    stmt.ty is not None
+                    and stmt.ty.name == "Float"
+                    and len(stmt.ty.args) >= 1
+                ):
+                    self._check_float_array_bind(stmt)
+                    continue
+                # LISS-0432: `Bool[N][M]…` Host-bound coefficient array
+                # (e.g. `Bool[8][8] C = host("pairwise_compatible")`) --
+                # narrower than `Float[N]…`'s literal/partial-index forms
+                # since the confirmed S02 step 2 design only ever sources a
+                # Bool array from Host.
+                if (
+                    stmt.ty is not None
+                    and stmt.ty.name == "Bool"
+                    and len(stmt.ty.args) >= 1
+                ):
+                    self._check_bool_array_bind(stmt)
+                    continue
+                # Enum / struct / class object binds
+                if stmt.ty is not None:
+                    tname = stmt.ty.name
+                    if tname in self._SECOND_QUANTIZED_FAMILIES:
+                        family = (
+                            f"{tname}<{stmt.ty.args[0].name}>"
+                            if stmt.ty.args
+                            else tname
+                        )
+                        self._check_second_quantized_expr(stmt.expr, tname)
+                        for n in stmt.names:
+                            self.env[n] = Ty("Operator", family, DIMLESS)
+                        continue
+                    if tname == "Host":
+                        # ADR 0189: tomography is a Host/protocol operation.
+                        # Inspect it before the generic Host-in-Kernel guard so
+                        # it cannot fall through as an implicit State call.
+                        if (
+                            isinstance(stmt.expr, Call)
+                            and _call_op_name(stmt.expr) == "tomography"
+                        ):
+                            self._infer(stmt.expr)
+                        self.diagnostics.append(
+                            {
+                                "code": "HOST_TYPE_IN_KERNEL_ERROR",
+                                "line": stmt.span.line,
+                                "col": stmt.span.col,
+                                "message": "`Host<T>` belongs to the Host API, not QPU Kernel logic",
+                            }
+                        )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Host", "Host", DIMLESS)
+                        continue
+                    if tname == "QubitRegister":
+                        if not self._is_static_shape_ref(stmt.ty):
+                            self.diagnostics.append(
+                                {
+                                    "code": "STATIC_REGISTER_TYPE_ERROR",
+                                    "line": stmt.span.line,
+                                    "col": stmt.span.col,
+                                    "message": "`QubitRegister<N>` requires a positive integer type-level shape",
+                                }
+                            )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Register", "Qubit", DIMLESS)
+                            if stmt.ty.args:
+                                try:
+                                    self.semantic_values[n] = int(stmt.ty.args[0].name)
+                                except ValueError:
+                                    pass
+                        continue
+                    if tname == "QutritRegister":
+                        # Shape already validated by `_validate_local_dimension_surface`.
+                        for n in stmt.names:
+                            self.env[n] = Ty("Register", "Qutrit", DIMLESS)
+                            if stmt.ty.args:
+                                try:
+                                    self.semantic_values[n] = int(stmt.ty.args[0].name)
+                                except ValueError:
+                                    pass
+                        continue
+                    if tname == "QuditRegister":
+                        for n in stmt.names:
+                            dim = "Qudit"
+                            if len(stmt.ty.args) >= 1:
+                                dim = f"Qudit<{stmt.ty.args[0].name}>"
+                            self.env[n] = Ty("Register", dim, DIMLESS)
+                            if len(stmt.ty.args) >= 2:
+                                try:
+                                    self.semantic_values[n] = int(stmt.ty.args[1].name)
+                                except ValueError:
+                                    pass
+                        continue
+                    if tname == "Param":
+                        carrier = stmt.ty.args[0].name if stmt.ty.args else "Any"
+                        if carrier not in {"Angle", "Float", "Int"}:
+                            self.diagnostics.append(
+                                {
+                                    "code": "PARAMETER_TYPE_ERROR",
+                                    "line": stmt.span.line,
+                                    "col": stmt.span.col,
+                                    "message": "`Param<T>` requires a supported parameter carrier",
+                                }
+                            )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Param", carrier, DIMLESS)
+                        continue
+                    if tname in self._SEMANTIC_CARRIERS and tname not in enum_names:
+                        declared = self._ty_from_ref(stmt.ty)
+                        inferred = self._infer(stmt.expr)
+                        self._check_semantic_assignment(
+                            declared, inferred, stmt.expr, stmt.span.line, stmt.span.col
+                        )
+                        if isinstance(stmt.expr, LitInt):
+                            self.semantic_values[stmt.names[0]] = stmt.expr.value
+                        for n in stmt.names:
+                            self.env[n] = declared
+                        continue
+                    if tname in enum_names:
+                        if not self._expr_is_enum_variant(stmt.expr, tname, enum_names):
+                            # Integer / float literals are never enum tags
+                            if isinstance(stmt.expr, (LitInt, LitFloat, LitBool, LitString)):
+                                self.diagnostics.append(
+                                    {
+                                        "code": "ENUM_TYPE_MISMATCH",
+                                        "line": stmt.span.line,
+                                        "col": stmt.span.col,
+                                        "message": (
+                                            f"cannot assign literal to enum `{tname}`; "
+                                            f"use `{tname}.Variant`"
+                                        ),
+                                    }
+                                )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Enum", tname, DIMLESS)
+                        continue
+                    if tname in struct_names or tname in class_meta:
+                        for n in stmt.names:
+                            kind = "Struct" if tname in struct_names else "Object"
+                            self.env[n] = Ty(kind, tname, DIMLESS)
+                        continue
+                    if tname == "Continuous":
+                        # ADR 0204 / LISS-0399: Continuous<Field> Host-backed
+                        # opaque carrier -- never Joint-compatible. Hard gates
+                        # against measure/evolve/gate-Call use live elsewhere
+                        # in this loop and in `_infer_evolve` / `_infer`.
+                        self._infer(stmt.expr)
+                        payload = (
+                            stmt.ty.args[0].name if stmt.ty.args else "Field"
+                        )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Continuous", payload, DIMLESS)
+                        continue
+                    if tname == "Controller":
+                        # ADR 0197 / LISS-0382: Controller bind from `measure`
+                        # is mid-circuit only inside `dynamic qpu`. Outside the
+                        # lane, MeasureExpr must emit EARLY_COLLAPSE_ERROR via
+                        # `_infer`. Do not take the capitalized-Object shortcut.
+                        self._infer(stmt.expr)
+                        carrier = (
+                            stmt.ty.args[0].name if stmt.ty.args else "Bit"
+                        )
+                        for n in stmt.names:
+                            self.env[n] = Ty("Controller", carrier, DIMLESS)
+                        continue
+                    if tname in self.interface_names:
+                        self._infer(stmt.expr)
+                        for n in stmt.names:
+                            self.env[n] = Ty("Object", tname, DIMLESS)
+                        continue
+                    is_quantity = tname in TYPE_DIMS or tname in {
+                        "State",
+                        "Operator",
+                        "Delta",
+                        "Tuple",
+                    }
+                    if not is_quantity and (
+                        "." in tname or (tname[:1].isupper() and "(" not in tname)
+                    ):
+                        for n in stmt.names:
+                            self.env[n] = Ty("Object", tname, DIMLESS)
+                        continue
+                # Evolve working coords shadow seeds (names ← seed types) for body check.
+                if isinstance(stmt.expr, EvolveExpr):
+                    seed_tys = []
+                    for name, seed in zip(stmt.names, stmt.expr.seeds):
+                        st = self._infer(seed)
+                        self.env[name] = st
+                        seed_tys.append(st)
+                    inferred = self._infer(stmt.expr)
+                    # Pairwise dim match for tuple evolve results
+                    if (
+                        isinstance(stmt.expr.body, type(None)) is False
+                        and stmt.expr.body is not None
+                        and isinstance(stmt.expr.body.result, TupleExpr)
+                        and len(stmt.names) == len(stmt.expr.body.result.items)
+                    ):
+                        for i, (name, item) in enumerate(
+                            zip(stmt.names, stmt.expr.body.result.items)
+                        ):
+                            item_ty = self.typed.get(id(item)) or self._infer(item)
+                            if i < len(seed_tys):
+                                seed_ty = seed_tys[i]
+                                if not seed_ty.dim.matches(item_ty.dim):
+                                    self._dim_error(
+                                        stmt.span.line,
+                                        stmt.span.col,
+                                        seed_ty.dim,
+                                        item_ty.dim,
+                                        "evolve-result",
+                                    )
+                                self.env[name] = Ty(
+                                    "State", item_ty.payload, item_ty.dim
+                                )
+                                self._assert_is_state(
+                                    self.env[name], stmt.span.line, stmt.span.col, name
+                                )
+                        continue
+                    if stmt.ty is not None:
+                        declared = self._ty_from_ref(stmt.ty)
+                        self._check_assign(
+                            declared, inferred, stmt.span.line, stmt.span.col
+                        )
+                        # LISS-0418: bare `State x = evolve …` (no `<T>`)
+                        # must not mask `inferred`'s real kind (e.g.
+                        # Continuous on an invalid seed) behind the
+                        # declared placeholder -- see the identical fix a
+                        # few lines below in the general single-name path.
+                        ty = inferred if declared.payload == "Any" else declared
+                    else:
+                        ty = inferred
+                    for n in stmt.names:
+                        self.env[n] = ty
+                        self._assert_is_state(ty, stmt.span.line, stmt.span.col, n)
+                    continue
+                # Product / tensor bind: (a, b) = left *|* right  or typed State<(A,B)> (a,b)=…
+                if len(stmt.names) > 1 and self._bind_product_components(stmt):
+                    continue
+                inferred = self._infer(stmt.expr)
+                if stmt.ty is not None:
+                    # ADR 0115: only `state name: T = …` (not Type-First) requires State.
+                    if stmt.via_state_keyword and stmt.ty.name != "State":
+                        self.diagnostics.append(
+                            {
+                                "code": "STATE_ANNOTATION_TYPE_ERROR",
+                                "line": stmt.span.line,
+                                "col": stmt.span.col,
+                                "message": (
+                                    "`state name: …` annotations require a `State<…>` "
+                                    f"carrier, got `{stmt.ty.name}`"
+                                ),
+                            }
+                        )
+                        for n in stmt.names:
+                            self.env[n] = inferred
+                            self._assert_is_state(
+                                inferred, stmt.span.line, stmt.span.col, n
+                            )
+                        continue
+                    declared = self._ty_from_ref(stmt.ty)
+                    if (
+                        declared.kind == "Operator"
+                        and isinstance(stmt.expr, Call)
+                        and self._is_qft_call(stmt.expr)
+                    ):
+                        self._check_qft_call(stmt.expr, stmt.span.line, stmt.span.col)
+                    # Single name must not declare a product carrier (needs tuple bind)
+                    if (
+                        split_product_payload(declared.payload) is not None
+                        and len(stmt.names) == 1
+                    ):
+                        self.diagnostics.append(
+                            {
+                                "code": "PRODUCT_BIND_ERROR",
+                                "line": stmt.span.line,
+                                "col": stmt.span.col,
+                                "message": (
+                                    f"product type {declared} requires tuple bind "
+                                    f"`State<(…)> (a, b) = …`, not a single name"
+                                ),
+                            }
+                        )
+                    self._check_ket_bra_local_dimension(
+                        stmt.ty, stmt.expr, stmt.span.line, stmt.span.col
+                    )
+                    self._check_assign(declared, inferred, stmt.span.line, stmt.span.col)
+                    # LISS-0203: a basis-label ket/bra literal is local-dimension
+                    # polymorphic — `|0>` is the zeroth basis state of whatever
+                    # space the declaration names, so it infers `Qubit` but is
+                    # legal in `State<Qutrit>` / `State<Qudit<D>>`. The label is
+                    # already validated against D by
+                    # `_check_ket_bra_local_dimension` just above; comparing
+                    # payload names as well rejects what that check accepted.
+                    # Non-literal values (e.g. `coin()`) still go through the
+                    # payload check, so no silent qubit embedding is introduced.
+                    if not isinstance(stmt.expr, (KetLit, BraLit)):
+                        self._check_payload_assign(
+                            declared, inferred, stmt.span.line, stmt.span.col
+                        )
+                    # LISS-0418: bare `State x = e` (Type-First, no `<T>`)
+                    # declares no more specific information than full
+                    # inference already provides -- storing the coarse
+                    # `Ty("State", "Any", ...)` here instead of `inferred`
+                    # was losing precise info (e.g. a Partial's own arity)
+                    # that a later use of `x` needs, a gap that went
+                    # unexercised before lowercase `state` (always
+                    # `inferred`-preserving) was retired in its favor.
+                    if declared.payload == "Any" and declared.kind == "State":
+                        ty = inferred
+                    # ADR 0154: preserve known unit suffix through Type-First binds.
+                    elif inferred.unit is not None:
+                        ty = Ty(
+                            declared.kind,
+                            declared.payload,
+                            declared.dim,
+                            unit=inferred.unit,
+                        )
+                    else:
+                        ty = declared
+                else:
+                    ty = inferred
+                    # ADR 0180 / LISS-0290: desugar omitted ty from unique elaboration.
+                    if stmt.ty is None and not stmt.via_state_keyword:
+                        filled = self._type_ref_from_ty(ty)
+                        if filled is not None:
+                            self._fill_bind_ty(stmt, filled)
+                for n in stmt.names:
+                    self.env[n] = ty
+                    if ty.kind == "Classical" and len(stmt.names) == 1:
+                        static_val = self._static_scalar_value(stmt.expr)
+                        if static_val is not None:
+                            self.static_scalars[n] = static_val
+                    # ADR 0180: inferred classical/Operator/object binds are not State.
+                    # `state` keyword and State-kind still require NLTS discipline.
+                    # LISS-0418: a bare `State x = e` declaration (Type-First,
+                    # no `<T>`) must also require NLTS discipline even though
+                    # `ty` now stores the precise `inferred` kind (which may
+                    # legitimately be non-"State", e.g. Continuous on a bad
+                    # seed) -- gating on `ty.kind == "State"` alone would skip
+                    # `_assert_is_state` (and its TYPE_NOT_STATE diagnostic)
+                    # exactly when it is most needed.
+                    bare_state_decl = (
+                        stmt.ty is not None
+                        and stmt.ty.name == "State"
+                        and not stmt.ty.args
+                    )
+                    if stmt.via_state_keyword or bare_state_decl or ty.kind == "State":
+                        self._assert_is_state(ty, stmt.span.line, stmt.span.col, n)
+            elif isinstance(stmt, (Measure, Snapshot)):
+                ty = self._infer(stmt.expr)
+                self._assert_is_state(
+                    ty, stmt.span.line, stmt.span.col, "measure/snapshot"
+                )
+                self._check_unsupported_qudit_runtime_ty(
+                    ty, stmt.span.line, stmt.span.col, allow_mvp_d3=True
+                )
+        return self.diagnostics
+
+    @staticmethod
+    def _is_static_shape_ref(ref: TypeRef) -> bool:
+        """Recognize the Phase 2 type-level positive integer shape."""
+        return _is_static_shape_ref(ref)
+
+    def _local_dimension_type_error(self, line: int, col: int, message: str) -> None:
+        return _local_dimension_type_error(self, line, col, message)
+
+    def _unsupported_local_dimension_error(self, line: int, col: int, message: str) -> None:
+        return _unsupported_local_dimension_error(self, line, col, message)
+
+    @staticmethod
+    def _ty_is_mvp_d3_state(ty: Ty) -> bool:
+        """LISS-0112 Slice A: single-site D=3 carriers eligible for measure SV."""
+        return _ty_is_mvp_d3_state(ty)
+
+    @staticmethod
+    def _expr_is_identity_atom(expr: Expr) -> bool:
+        """Bare Identity atom for Slice B MVP (apply(I) / evolve under I)."""
+        return _expr_is_identity_atom(expr)
+
+    @staticmethod
+    def _ty_is_deferred_qudit_state(ty: Ty) -> bool:
+        """Single-site qudit State still blocked from Kernel SV (except MVP D=3)."""
+        return _ty_is_deferred_qudit_state(ty)
+
+    @staticmethod
+    def _ty_is_deferred_qudit_operator(ty: Ty) -> bool:
+        return _ty_is_deferred_qudit_operator(ty)
+
+    def _check_unsupported_qudit_runtime_ty(self, ty: Ty, line: int, col: int, *, allow_mvp_d3: bool=False) -> None:
+        """Fail closed on qudit SV entry points (LISS-0074 D / LISS-0112 A–B)."""
+        return _check_unsupported_qudit_runtime_ty(self, ty, line, col, allow_mvp_d3=allow_mvp_d3)
+
+    @staticmethod
+    def _positive_type_level_int(ref: TypeRef) -> int | None:
+        return _positive_type_level_int(ref)
+
+    def _validate_local_dimension_surface(self, ref: TypeRef, line: int, col: int) -> None:
+        """LISS-0074 Slice A: nominal qutrit/qudit shapes (not Int aliases)."""
+        return _validate_local_dimension_surface(self, ref, line, col)
+
+    def _local_dim_of_state_carrier(self, ref: TypeRef) -> int | None:
+        """Return D for `State<Qubit|Qutrit|Qudit<D>>`, else None."""
+        return _local_dim_of_state_carrier(self, ref)
+
+    def _check_ket_bra_local_dimension(self, ty_ref: TypeRef, expr: Expr, line: int, col: int) -> None:
+        """LISS-0074 Slice B: numeric ket/bra labels must satisfy 0 ≤ k < D."""
+        return _check_ket_bra_local_dimension(self, ty_ref, expr, line, col)
+
+    def _check_foreach_stmt(self, stmt: ForEachStmt) -> None:
+        """Check static bounds and an opaque element-handle body."""
+        return _check_foreach_stmt(self, stmt)
+
+    @staticmethod
+    def _register_set_name(payload: str) -> str | None:
+        """Extract a composite system name without accepting implicit shapes."""
+        return _register_set_name(payload)
+
+    @staticmethod
+    def _is_qft_call(expr: Call) -> bool:
+        return _is_qft_call(expr)
+
+    def _check_qft_call(self, expr: Call, line: int, col: int) -> None:
+        return _check_qft_call(self, expr, line, col)
+
+    def _bind_product_components(self, stmt: StateBind) -> bool:
+        """Split product/tensor into per-coordinate types. Returns True if handled."""
+        return _bind_product_components(self, stmt)
+
+    def _check_assign(self, declared: Ty, inferred: Ty, line: int, col: int) -> None:
+        return _check_assign(self, declared, inferred, line, col)
+
+    def _check_payload_assign(self, declared: Ty, inferred: Ty, line: int, col: int) -> None:
+        return _check_payload_assign(self, declared, inferred, line, col)
+
+    def _looks_like_operator_ast(self, expr: Expr) -> bool:
+        """ADR 0180: untyped bind RHS that should elaborate as Operator."""
+        return _looks_like_operator_ast(self, expr)
+
+    def _try_desugar_omitted_bind(self, stmt: StateBind) -> bool:
+        """Fill omitted `ty` + env for unique ADR 0180 elaborations.
+
+            Returns True when the bind was fully handled (caller should `continue`).
+            """
+        return _try_desugar_omitted_bind(self, stmt)
+
+    def _commit_omitted_bind(self, stmt: StateBind, type_ref: TypeRef, env_ty: Ty) -> None:
+        """Write desugared TypeRef onto the AST and bind names in env."""
+        return _commit_omitted_bind(self, stmt, type_ref, env_ty)
+
+    @staticmethod
+    def _fill_bind_ty(stmt: StateBind, ty: TypeRef) -> None:
+        """ADR 0180 Decision §3: write omitted type onto the AST bind."""
+        return _fill_bind_ty(stmt, ty)
+
+    @staticmethod
+    def _type_ref_from_ty(ty: Ty) -> TypeRef | None:
+        """Map a unique elaboration Ty back to a surface TypeRef for desugar."""
+        return _type_ref_from_ty(ty)
+
+    def _ctor_type_name(self, expr: Call) -> str | None:
+        """Resolve `Name(…)` / `A.B { … }` constructor head to a type path."""
+        return _ctor_type_name(self, expr)
+
+    def _is_classical_coefficient_expr(self, expr: Expr) -> bool:
+        """Pure classical numeric tree for ADR 0180 coefficient inference."""
+        return _is_classical_coefficient_expr(self, expr)
+
+    _legacy_check_operator = _operator_check_successor
+
+    @staticmethod
+    def _operator_index_type() -> Ty:
+        return _operator_index_type()
+
+    @staticmethod
+    def _valid_index_domain(ref: TypeRef) -> bool:
+        return _valid_index_domain(ref)
+
+    @staticmethod
+    def _valid_basis_domain(ref: TypeRef) -> bool:
+        """ADR 0118: `Basis<N>` with static non-negative integer N."""
+        return _valid_basis_domain(ref)
+
+    def _check_index_endpoint_expr(self, expr: OpExpr) -> None:
+        """ADR 0117: static additive endpoints only."""
+        return _check_index_endpoint_expr(self, expr)
+
+    def _check_index_domain_expr(self, domain: IndexDomain | RevDomain) -> None:
+        return _check_index_domain_expr(self, domain)
+
+    def _check_float_array_bind(self, stmt: StateBind) -> None:
+        """LISS-0143/0144: validate `Float[N]… name = […]` and register shape."""
+        return _check_float_array_bind(self, stmt)
+
+    def _check_bool_array_bind(self, stmt: StateBind) -> None:
+        """LISS-0432: `Bool[N]… name = host("…")` -- a Host-bound Bool
+            coefficient array (e.g. the confirmed S02 step 2 design's
+            `Bool[8][8] C = host("pairwise_compatible")`). Deliberately
+            narrower than `_check_float_array_bind`: only the `host("…")` RHS
+            is supported (no literal Bool-tensor list, no static partial
+            index) since no confirmed design needs either yet -- adding them
+            speculatively would be unused surface, not a real requirement."""
+        return _check_bool_array_bind(self, stmt)
+
+    @staticmethod
+    def _is_host_coefficient_call(expr: Any) -> bool:
+        return _is_host_coefficient_call(expr)
+
+    def _check_float_partial_bind(self, stmt: StateBind, declared_shape: tuple[int, ...]) -> bool:
+        """ADR 0118: `Float[M…] row = h[i]` with static literal indices."""
+        return _check_float_partial_bind(self, stmt, declared_shape)
+
+    def _validate_float_tensor_literal(self, expr: Any, shape: tuple[int, ...], *, depth: int) -> dict | None:
+        """Recursively check nested ListExpr against remaining shape axes."""
+        return _validate_float_tensor_literal(self, expr, shape, depth=depth)
+
+    @staticmethod
+    def _peel_indexed(expr: OpExpr) -> tuple[OpExpr, list[OpExpr]]:
+        return _peel_indexed(expr)
+
+    def _require_full_rank_coeff(self, expr: OpExpr) -> None:
+        """Reject partial `h[p]` when `h` is an ND Float tensor (LISS-0144)."""
+        return _require_full_rank_coeff(self, expr)
+
+    def _operator_value_kind(self, expr: Expr) -> str:
+        return _operator_value_kind(self, expr)
+
+    def _operator_domain(self, expr: Expr) -> str | None:
+        return _operator_domain(self, expr)
+
+    def _check_algebra_call(self, expr: Call) -> Ty:
+        """Validate the first typed operator-algebra forms."""
+        return _check_algebra_call(self, expr)
+
+    def _operator_algebra_error(self, expr: Call, message: str) -> None:
+        return _operator_algebra_error(self, expr, message)
+
+    def _check_matrix_element_middle(self, expr: Call) -> None:
+        """`⟨φ|A|ψ⟩` → `inner(φ, A(ψ))`: middle callee must be Operator-shaped."""
+        return _check_matrix_element_middle(self, expr)
+
+    def _check_second_quantized_expr(self, expr: Expr, expected_family: str) -> None:
+        return _check_second_quantized_expr(self, expr, expected_family)
+
+    def type_of(self, expr: Expr) -> Ty | None:
+        return _type_of(self, expr)
+
+    def _operator_domain_payload(self, domain: TypeRef) -> str:
+        """Canonical Operator domain payload (LISS-0074 Slice C).
+
+            `QutritRegister<N>` and `QuditRegister<3,N>` share
+            `LocalRegister<3,N>` so acting-space checks treat them as
+            dimensionally equivalent while remaining nominal at the source.
+            """
+        return _operator_domain_payload(self, domain)
+
+    def _env_has_register_payload(self, predicate) -> bool:
+        return _env_has_register_payload(self, predicate)
+
+    def _check_silent_qubit_operator_coercion(self, ty_ref: TypeRef, line: int, col: int) -> None:
+        """Reject Operator<QubitRegister<…>> in a qudit-only register context."""
+        return _check_silent_qubit_operator_coercion(self, ty_ref, line, col)
+
+    def _ty_from_ref(self, ref: TypeRef) -> Ty:
+        return _ty_from_ref(self, ref)
+
+    def _check_when_enum_exhaustive(self, expr: WhenExpr, ctrl_ty: Ty) -> None:
+        """Hard-fail incomplete closed-enum `mix` without `else` (LISS-0304)."""
+        return _check_when_enum_exhaustive(self, expr, ctrl_ty)
+
+    def _semantic_ty_from_ref(self, ref: TypeRef) -> Ty:
+        """Build a meaning-bearing discrete type without lowering it to Int."""
+        return _semantic_ty_from_ref(self, ref)
+
+    def _check_semantic_assignment(self, declared: Ty, inferred: Ty, expr: Expr, line: int, col: int) -> None:
+        """Check explicit carrier boundaries before any indexed syntax exists."""
+        return _check_semantic_assignment(self, declared, inferred, expr, line, col)
+
+    def _payload_dim_from_ref(self, ref: TypeRef) -> tuple[str, Dim]:
+        return _payload_dim_from_ref(self, ref)
+
+    def _assert_is_state(self, ty: Ty, line: int, col: int, what: str) -> None:
+        return _assert_is_state(self, ty, line, col, what)
+
+    def _expr_is_enum_variant(self, expr: Expr, enum_name: str, enum_names: set[str]) -> bool:
+        return _expr_is_enum_variant(self, expr, enum_name, enum_names)
+
+    def _check_assign_stmt(self, stmt: AssignStmt, class_meta: dict[str, ClassDecl]) -> None:
+        return _check_assign_stmt(self, stmt, class_meta)
+
+    def _check_method_assigns(self, method, cls: ClassDecl) -> None:
+        return _check_method_assigns(self, method, cls)
+
+    def _legacy_check_declaration(self, fun: FunDecl, base_env: dict[str, Ty], cls: ClassDecl | None=None) -> None:
+        """Check explicit function results without changing main's environment."""
+        return _legacy_check_declaration(self, fun, base_env, cls)
+
+    def _effect_context(self, fun: FunDecl) -> frozenset[str]:
+        """Return the capabilities available while checking one function."""
+        return _effect_context(self, fun)
+
+    def _check_impl_contract(self, impl: ImplDecl, impl_pairs: set[tuple[str, str]]) -> None:
+        """Check linked-program coherence and impl-local visibility rules."""
+        return _check_impl_contract(self, impl, impl_pairs)
+
+    def check_access_bounds(self, *, visibility: str, name: str, decl_package: list[str] | None, use_package: list[str] | None, span_line: int, span_col: int, same_class: bool=False, is_subclass: bool=False, same_module: bool=True, same_file: bool=False) -> None:
+        """ADR 0058 — static access control (`pub` / module / `_`)."""
+        return _check_access_bounds(self, visibility=visibility, name=name, decl_package=decl_package, use_package=use_package, span_line=span_line, span_col=span_col, same_class=same_class, is_subclass=is_subclass, same_module=same_module, same_file=same_file)
+
+    def _member_visibility(self, cls: ClassDecl | None, member: str) -> str:
+        return _member_visibility(self, cls, member)
+
+    def _check_external_member_access(self, recv_ty: Ty, member: str, span_line: int, span_col: int) -> None:
+        """Reject `_` / private members unless inside the defining class."""
+        return _check_external_member_access(self, recv_ty, member, span_line, span_col)
+
+    def _dim_error(self, line: int, col: int, left: Dim, right: Dim, op: str) -> None:
+        self.diagnostics.append(
+            {
+                "code": "DIMENSION_MISMATCH_ERROR",
+                "line": line,
+                "col": col,
+                "message": format_dim_mismatch(left, right, op),
+            }
+        )
+
+    def _infer(self, expr: Expr) -> Ty:
+        return _infer(self, expr)
+
+    def _legacy_infer_expression(self, expr: Expr) -> Ty:
+        return _legacy_infer_expression(self, expr)
+
+    def _infer_pipe(self, expr: Pipe) -> Ty:
+        """Type-check one left-to-right pipeline application."""
+        return _infer_pipe(self, expr)
+
+    @staticmethod
+    def _piped_call(lhs: Expr, call: Call) -> Call:
+        return _piped_call(lhs, call)
+
+    def _pipe_error(self, expr: Expr, message: str) -> None:
+        return _pipe_error(self, expr, message)
+
+    def _call_effects(self, expr: Call) -> frozenset[str]:
+        return _call_effects(self, expr)
+
+    def _check_call_effects(self, expr: Call) -> None:
+        return _check_call_effects(self, expr)
+
+    def _infer_attr(self, expr: Attr) -> Ty:
+        return _infer_attr(self, expr)
+
+    def _infer_unit_convert(self, expr: UnitConvert) -> Ty:
+        """ADR 0124/0132/0134: `expr to unit` — scale or affine, same Dim."""
+        return _infer_unit_convert(self, expr)
+
+    def _infer_operator_value(self, expr: OpExpr) -> Ty:
+        """Infer the physical coefficient dimension of an Operator AST."""
+        return _infer_operator_value(self, expr)
+
+    def _infer_binop(self, expr: BinOp) -> Ty:
+        return _infer_binop(self, expr)
+
+    def _check_mixed_units(self, left: Ty, right: Ty, expr: BinOp) -> None:
+        """ADR 0155: mixed units ok iff they share a canonical family; else error."""
+        return _check_mixed_units(self, left, right, expr)
+
+    @staticmethod
+    def _promoted_result_unit(left: Ty, right: Ty) -> str | None:
+        """ADR 0155 promote + ADR 0186: mixed shared-family → LHS display unit."""
+        return _promoted_result_unit(left, right)
+
+    def _legacy_infer_call(self, expr: Call) -> Ty:
+        return _legacy_infer_call(self, expr)
+
+    def _legacy_check_evolution(self, expr: EvolveExpr) -> Ty:
+        return _legacy_check_evolution(self, expr)
+
+    def _static_scalar_value(self, expr: Expr) -> float | None:
+        """Resolve a classical scalar expression at typecheck time (LISS-0371).
+
+            Covers literals and named classical constants already tracked in
+            `self.static_scalars`; any other shape is not a closed value yet
+            (mirrors the fail-closed stance of the runtime `_eval_float`
+            resolver in `backend/qasm/trotter.py`, but at typecheck time).
+            """
+        return _static_scalar_value(self, expr)
+
+    def _check_suzuki_policy(self, policy) -> None:
+        """Validate the static S2/S4 lowering policy accepted by ADR 0084."""
+        return _check_suzuki_policy(self, policy)
+
+    def _check_evolve_until_contract(self, expr: EvolveExpr) -> None:
+        """Validate the pure bounded Kernel termination contract."""
+        return _check_evolve_until_contract(self, expr)
+
+
+# Compatibility aliases keep existing callers stable while each typechecking
+# family moves in its own bounded slice. Assignment avoids duplicate method
+# definitions in the public facade.
+TypeChecker._check_operator_expr = TypeChecker._legacy_check_operator
+TypeChecker._infer_inner = TypeChecker._legacy_infer_expression
+TypeChecker._infer_call = TypeChecker._legacy_infer_call
+TypeChecker._infer_evolve = TypeChecker._legacy_check_evolution
+TypeChecker._check_function_body = TypeChecker._legacy_check_declaration
+
+
+
+
+
+
+
+
+def assert_expr_is_state(checker: TypeChecker, expr: Expr) -> bool:
+    """Helper for harness assertTypeIsState against typed AST."""
+    ty = checker.type_of(expr) or checker._infer(expr)
+    return ty.kind == "State"
+
+
+def lit_lift_demo(value: Any) -> Ty:
+    if isinstance(value, bool):
+        return Ty("State", "Bool", DIMLESS)
+    if isinstance(value, int):
+        return Ty("State", "Int", DIMLESS)
+    if isinstance(value, float):
+        return Ty("State", "Float", DIMLESS)
+    if isinstance(value, str):
+        return Ty("State", "String", DIMLESS)
+    return Ty("State", "Any", DIMLESS)
+
+from .typechecking.calls import _call_effects, _check_call_effects, _legacy_infer_call
+from .typechecking.declarations import _check_assign_stmt, _check_duplicate_declarations, _check_external_member_access, _check_impl_contract, _check_method_assigns, _effect_context, _is_duplicate_declaration, _legacy_check_declaration, _member_visibility, check_access_bounds as _check_access_bounds
+from .typechecking.dimensions import _assert_is_state, _check_assign, _check_ket_bra_local_dimension, _check_payload_assign, _check_semantic_assignment, _check_unsupported_qudit_runtime_ty, _check_when_enum_exhaustive, _expr_is_enum_variant, _is_static_shape_ref, _local_dim_of_state_carrier, _local_dimension_type_error, _payload_dim_from_ref, _positive_type_level_int, _semantic_ty_from_ref, _ty_from_ref, _ty_is_deferred_qudit_operator, _ty_is_deferred_qudit_state, _ty_is_mvp_d3_state, _type_ref_from_ty, _unsupported_local_dimension_error, _validate_local_dimension_surface
+from .typechecking.array_bindings import _bind_product_components, _try_desugar_omitted_bind, _commit_omitted_bind, _fill_bind_ty, _check_float_array_bind, _check_bool_array_bind, _check_float_partial_bind, _validate_float_tensor_literal, _peel_indexed, _require_full_rank_coeff
+from .typechecking.evolution import _check_evolve_until_contract, _check_suzuki_policy, _legacy_check_evolution, _static_scalar_value
+from .typechecking.inference import _expr_is_identity_atom, _infer, _infer_attr, _infer_operator_value, _infer_pipe, _legacy_infer_expression, _pipe_error, _piped_call, type_of as _type_of
+from .typechecking.units import _infer_unit_convert, _check_mixed_units, _promoted_result_unit, _infer_binop
+from .typechecking.operators import _operator_index_type, _check_algebra_call, _check_matrix_element_middle, _check_qft_call, _check_second_quantized_expr, _check_silent_qubit_operator_coercion, _ctor_type_name, _env_has_register_payload, _is_classical_coefficient_expr, _is_host_coefficient_call, _is_qft_call, _looks_like_operator_ast, _operator_algebra_error, _operator_value_kind, _register_set_name
+from .typechecking.operator_domains import _valid_index_domain, _valid_basis_domain, _check_index_endpoint_expr, _check_index_domain_expr, _operator_domain, _operator_domain_payload
+from .typechecking.statements import _check_foreach_stmt

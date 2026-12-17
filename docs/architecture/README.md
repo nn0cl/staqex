@@ -95,6 +95,7 @@ See `docs/collaboration/project-conventions.md`.
 ## Accepted Staqex Runtime Decisions
 
 - [`adr/0228-evaluator-coordinate-liveness-boundary.md`](adr/0228-evaluator-coordinate-liveness-boundary.md)
+- [`adr/0229-parser-nested-constructor-port.md`](adr/0229-parser-nested-constructor-port.md)
 
 ## Remaining Technology Evaluation
 

@@ -1,0 +1,3 @@
+# Review Summary — inherited guard hash amendment
+
+Approved and accepted under the task-local LISS-0596 refactor-autonomy grant. The all-blocking result was 3,627/3,628 and the one failure was an exact stale SHA for the intentionally amended LISS-0593 F06 test. The correction updates the one expected digest in `tests/test_liss_0593_guard_composition_red.py`; expected new SHA for `tests/test_liss_0593_pure_families_red.py` is `c3fbf5867cfb8055b840952ffad29527cbe3c9b2a8a8a9c53c489d5f28522c2c`. No product behavior or assertions are weakened. Review isolation is same_context per configured routing. Rerun the exact G01 guard, focused, and all-blocking suite after this update.

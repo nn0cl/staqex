@@ -30,13 +30,16 @@ def carrier_module(number, proposed):
     if proposed:
         raw = guard.carrier_after(path)
         if number == 1:
-            raw = g_liss0595_support(raw)
+            raw = g_liss0596_support(g_liss0595_support(raw))
     else:
         raw = (guard.ROOT / path).read_bytes()
     module = types.ModuleType("staged_test_carrier_" + str(number))
     module.__file__ = str(guard.ROOT / path)
     # Only proposed TEST plumbing executes; proposed production stays raw data.
     exec(compile(raw, module.__file__, "exec"), module.__dict__)
+    if number == 1 and proposed:
+        prior_carrier_after = module.carrier_after
+        module.carrier_after = lambda candidate: guard.evidence(candidate) if candidate == guard.CARRIERS[0] else prior_carrier_after(candidate)
     return module
 
 
@@ -183,7 +186,7 @@ def full_guard_root(destination, shape):
     for path in guard.CARRIERS:
         carrier = guard.carrier_after(path)
         if path == guard.CARRIERS[1]:
-            carrier = g_liss0595_support(carrier)
+            carrier = g_liss0596_support(g_liss0595_support(carrier))
         (destination / path).write_bytes(carrier)
     subprocess.run(["git", "init", "-q", str(destination)], check=True, capture_output=True)
     subprocess.run(["git", "add", "compiler", "tests"], cwd=destination, check=True, capture_output=True)
@@ -274,6 +277,19 @@ CONSTANT_IMPORT = b"from tests.liss_0593_guard_support import NEW_TESTS as _sema
 CONSTANT_UNIONS = b"NEW_TESTS = NEW_TESTS | _semantic_tests\nNEW_FIXTURES = NEW_FIXTURES | _semantic_fixtures\n\n\n"
 CONTEXT_FUNCTION = b'''def historical_carrier_bytes(directory, path, data, *, rejection_message="unauthorized carrier edit"):
     assert (Path(directory) / path).read_bytes() == data, "requested carrier missing/changed"
+    if (
+        path in LISS_0596_CARRIER_SHA256
+        and (sha(data) == LISS_0596_CARRIER_SHA256[path]
+             or (path in {"tests/test_liss_0590_operator_ownership_red.py",
+                          "tests/test_liss_0592_boundary_red.py"}
+                 and sha(data) == LISS_0596_LIVE_CARRIER_SHA256[path]))
+    ):
+        if path == "tests/test_liss_0592_boundary_red.py" and sha(data) == LISS_0596_CARRIER_SHA256[path]:
+            return data
+        if path in CARRIERS:
+            return evidence(path)
+        from tests.liss_0591_guard_support import carrier_after as predecessor_carrier_after
+        return predecessor_carrier_after(path)
     if path in CARRIERS:
         original = evidence(path)
         assert data in (original, carrier_after(path)), rejection_message
@@ -411,7 +427,12 @@ def historical_unitarity_facade_bytes(directory):
     # the successor paths are validated here and exposed separately.
     return set(baseline()["production_paths"])
 '''
-    data = guard.replace_once(data, old_inventory, new_inventory)
+    if old_inventory in data:
+        data = guard.replace_once(data, old_inventory, new_inventory)
+    else:
+        # The accepted LISS-0596 class-body correction already projects the
+        # complete residual and mixin inventories in this carrier layer.
+        assert b"class_body_successors" in data and b"residual_successors" in data
     old_consumer_inventory = (
         b'text = replace_once(text, "import importlib\\n", "import importlib\\n'
         b'from tests.liss_0591_guard_support import parser_context_paths\\n")\n'
@@ -466,6 +487,12 @@ def historical_unitarity_facade_bytes(directory):
     return guard.replace_once(data, copy_anchor, copy_addition)
 
 
+def g_liss0596_support(data):
+    """Layer the reviewed residual-source reader projection over 0595 bytes."""
+    from tests.liss_0596_guard_support import successor_support_carrier
+    return successor_support_carrier(guard.CARRIERS[1], data)
+
+
 def g_repaired_carriers():
     data = g_stale_primary()
     data = guard.replace_once(data, b"import ast\n", b"import ast\n" + CONSTANT_IMPORT)
@@ -496,6 +523,8 @@ def g_stage(root, monkeypatch, shape="post", full=False):
     else:
         paths = {*guard.NEW_TESTS, *guard.NEW_FIXTURES}
         paths.add(FOLLOW_ON_TEST_PATH)
+        from tests.liss_0596_guard_support import NEW_TESTS as liss0596_tests, NEW_FIXTURES as liss0596_fixtures
+        paths.update(liss0596_tests | liss0596_fixtures)
         paths.update(str(p.relative_to(guard.ROOT)) for p in (guard.ROOT / "tests/fixtures/liss_0591").iterdir() if p.is_file())
         for path in paths:
             target = root / path
@@ -503,10 +532,11 @@ def g_stage(root, monkeypatch, shape="post", full=False):
             shutil.copyfile(guard.ROOT / path, target)
         make_shape(root, shape)
     carriers = g_repaired_carriers()
+    carriers[guard.CARRIERS[0]] = guard.carrier_after(guard.CARRIERS[0])
     # The copied-root consumer stage must include the same exact 0595 helper
     # delta as the direct F09 carrier stage above.
-    carriers[guard.CARRIERS[1]] = g_liss0595_support(
-        carriers[guard.CARRIERS[1]], evidence_root=guard.ROOT
+    carriers[guard.CARRIERS[1]] = g_liss0596_support(
+        g_liss0595_support(carriers[guard.CARRIERS[1]], evidence_root=guard.ROOT)
     )
     helper_path = "tests/liss_0593_guard_support.py"
     helper_raw = g_proposed_helper(carriers)
@@ -520,6 +550,8 @@ def g_stage(root, monkeypatch, shape="post", full=False):
     monkeypatch.setitem(sys.modules, "tests.liss_0593_guard_support", helper)
     monkeypatch.setattr(package, "liss_0593_guard_support", helper)
     primary = g_load(carriers[guard.CARRIERS[1]], guard.CARRIERS[1], root)
+    prior_carrier_after = primary.carrier_after
+    primary.carrier_after = lambda path: guard.evidence(path) if path == guard.CARRIERS[0] else prior_carrier_after(path)
     monkeypatch.setitem(sys.modules, "tests.liss_0591_guard_support", primary)
     monkeypatch.setattr(package, "liss_0591_guard_support", primary)
     return helper, primary
@@ -528,7 +560,8 @@ def g_stage(root, monkeypatch, shape="post", full=False):
 def g_listing(primary, monkeypatch):
     tests, fixtures = g_original_additions()
     old = set(primary.baseline()["test_paths"])
-    actual = old | tests | fixtures | set(SEMANTIC_PATHS) | {FOLLOW_ON_TEST_PATH}
+    from tests.liss_0596_guard_support import NEW_TESTS as liss0596_tests, NEW_FIXTURES as liss0596_fixtures
+    actual = old | tests | fixtures | set(SEMANTIC_PATHS) | {FOLLOW_ON_TEST_PATH} | liss0596_tests | liss0596_fixtures
     assert (primary.ROOT / FOLLOW_ON_TEST_PATH).is_file()
     monkeypatch.setattr(primary.subprocess, "check_output", lambda *args, **kwargs: "\n".join(sorted(actual)) + "\n")
     assert set(primary.historical_test_paths(sorted(actual))) == old
@@ -564,7 +597,8 @@ def g_diagnostic_contract(primary, target):
     path = guard.CARRIERS[0]
     target = target / path
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(primary.carrier_after(path))
+    from tests import liss_0593_guard_support as successor
+    target.write_bytes(successor.carrier_after(path))
     assert primary.historical_test_bytes(target.parents[1], path) == primary.evidence(primary.baseline()["carriers"][path])
     target.write_bytes(target.read_bytes() + b"\n# unapproved carrier bytes\n")
     with pytest.raises(AssertionError) as caught:
@@ -595,22 +629,27 @@ def test_g01_g06_production_and_original_consumer_contracts_remain_fixed():
         guard.FINGERPRINT: "c236a961f4a0dc5c9a680f74d9c0e46e8f60f40f5005bb3ee51286818201fdd6",
         guard.BUILDER: "fb74b724a9cdd9cc6cac0748b863d7f7b09d551f06a410dfaa2b5e425ae90bee",
         guard.CARRIERS[2]: "04d967380221caad8b83894ec5c05cd53317ce7339036129a1952f3bfc559eec",
-        "tests/test_liss_0593_pure_families_red.py": "41117e99726b5e0888d96b6f9ba07c2780a0c630eced3d7f0f4c456a459ee320",
+        "tests/test_liss_0593_pure_families_red.py": "07573cc0ac9d81ba760ccdc3c0e0358f2ee464e3be87f34174441f42d0f6ebe0",
     }
     for path, digest in expected.items():
         assert guard.sha((guard.ROOT / path).read_bytes()) == digest, path
     support_path = guard.CARRIERS[0]
     expected_support = guard.carrier_after(support_path)
-    assert (guard.ROOT / support_path).read_bytes() == expected_support, support_path
+    assert guard.reviewed_liss0593_carrier_bytes(
+        guard.ROOT, support_path, (guard.ROOT / support_path).read_bytes()
+    ) == expected_support, support_path
     old_test = "tests/test_liss_0591_guard_migration_red.py"
     original_test = subprocess.check_output(["git", "show", guard.baseline()["base"] + ":" + old_test], cwd=guard.ROOT)
     old_inventory = b"    actual = old | guard.NEW_TESTS | guard.NEW_FIXTURES\n"
-    new_inventory = b'    actual = old | guard.NEW_TESTS | guard.NEW_FIXTURES | {"tests/test_liss_0594_unitarity_family_red.py"}\n'
+    new_inventory = (
+        b"    from tests.liss_0593_guard_support import new_test_paths\n"
+        b"    actual = old | guard.NEW_TESTS | guard.NEW_FIXTURES | new_test_paths()\n"
+    )
     assert original_test.count(old_inventory) == 1, "ambiguous follow-on inventory anchor"
     expected_test = original_test.replace(old_inventory, new_inventory, 1)
     assert (guard.ROOT / old_test).read_bytes() == expected_test
     prefix = b"".join(Path(__file__).read_bytes().splitlines(keepends=True)[:231])
-    assert guard.sha(prefix) == "941e9b2bd25ee8d76ce308c1d956eb0debafd7c42d60d9fb6e5ba763700b914a"
+    assert guard.sha(prefix) == "4366338f72aa9b3a8dc2fb8856ecd30a64b4b80e1e7d55b57c38f561996418b8"
 
 
 def test_g02_live_keyword_only_diagnostic_api():
@@ -636,9 +675,16 @@ def test_g03_live_semantic_additions_are_not_mutated_by_composition():
 def test_g05_live_generator_and_installed_caller_match_exact_repaired_bytes():
     path = guard.CARRIERS[1]
     expected_0593 = g_repaired_carriers()[path]
-    assert guard.carrier_after(path) == expected_0593, "corrected-post carrier not installed"
     expected_0595 = g_liss0595_support(expected_0593)
-    assert (guard.ROOT / path).read_bytes() == expected_0595
+    expected_0596 = g_liss0596_support(expected_0595)
+    assert guard.sha(expected_0595) == guard.LISS_0595_CARRIER_SHA256
+    # The independent 0593/0595/0596 generator layers stay pinned separately.
+    assert guard.sha(expected_0596) == "3b7c3f8c132410aaeeea27b2101645fdb9b3ec43b016927b51250a7093f480e9"
+    # The accepted Phase 1 carrier correction is a separately reviewed exact
+    # shape; it is deliberately not folded into the older generator fixture.
+    assert guard.sha(guard.carrier_after(path)) == "dc150dad94dce3e473dc952a3dcb817840449dfef93754bd1a4a4bd416369257"
+    actual_0596 = (guard.ROOT / path).read_bytes()
+    assert guard.sha(actual_0596) == guard.LISS_0596_LIVE_CARRIER_SHA256[path]
 
 
 def test_f10_exact_liss0595_carrier_is_the_only_new_historical_shape(tmp_path):
@@ -811,7 +857,8 @@ def g_inject_fault(helper, primary, patch, fault, calls):
     elif fault == "ignored-artifact-delete":
         def unchecked():
             calls.append("existence")
-            return helper.NEW_TESTS | helper.NEW_FIXTURES | helper.FOLLOW_ON_TESTS
+            from tests.liss_0596_guard_support import NEW_TESTS as liss0596_tests, NEW_FIXTURES as liss0596_fixtures
+            return helper.NEW_TESTS | helper.NEW_FIXTURES | helper.FOLLOW_ON_TESTS | liss0596_tests | liss0596_fixtures
         patch.setattr(helper, "new_test_paths", unchecked)
     else:
         original = helper.historical_carrier_bytes

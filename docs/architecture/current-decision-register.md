@@ -42,6 +42,10 @@ authoritative until the migration register is accepted.
   credential policy, or live network integration requires its own approval.
 - Observation and measurement are explicit; diagnostics must not silently
   collapse a state.
+- LISS-0596 scientific Parser successor methods create nested Parser instances
+  through the single facade-registered constructor port in
+  [`ADR 0229`](adr/0229-parser-nested-constructor-port.md); the public class
+  and mutable cursor state remain facade-owned.
 
 ## Documentation source of truth
 

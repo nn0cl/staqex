@@ -321,7 +321,36 @@ def test_f06_other_production_and_original_non_target_bodies_are_frozen():
         if primary.unitarity_source_shape(guard.ROOT) == "post"
         else set()
     )
-    assert set(guard.baseline()["production_sha256"]) | expected_successors == actual_paths
+    from tests import liss_0596_guard_support as residual
+    residual_successors = residual.assert_successor_inventory(guard.ROOT)
+    expected_residual_count = 25 + (
+        16 if residual._class_body_paths_state(guard.ROOT) == "post" else 0
+    )
+    operator_helpers = {
+        "compiler/staqex/typechecking/operator_registers.py",
+        "compiler/staqex/typechecking/operator_values.py",
+    }
+    present = actual_paths & operator_helpers
+    if present:
+        assert present == operator_helpers
+        assert expected_residual_count == 41
+        assert operator_helpers <= residual_successors
+        expected_residual_count += 2
+    siblings = {
+        "compiler/staqex/parsing/expression_precedence.py",
+        "compiler/staqex/parsing/bindings.py",
+        "compiler/staqex/parsing/h1_members.py",
+        "compiler/staqex/parsing/module_headers.py",
+        "compiler/staqex/typechecking/pipe_inference.py",
+        "compiler/staqex/typechecking/local_dimensions.py",
+    }
+    if actual_paths & siblings:
+        assert expected_residual_count == 43
+        assert siblings <= actual_paths & residual_successors
+        expected_residual_count += 6
+    assert len(residual_successors) == expected_residual_count
+    assert (set(guard.baseline()["production_sha256"])
+            | expected_successors | residual_successors) == actual_paths
     for path, digest in guard.baseline()["production_sha256"].items():
         data = (
             primary.historical_unitarity_facade_bytes(guard.ROOT)

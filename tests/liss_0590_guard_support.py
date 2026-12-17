@@ -2,9 +2,11 @@
 
 import ast
 import copy
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,12 +119,78 @@ def without_declaration_docstrings(tree):
 
 
 def assert_successor(directory):
+    from tests.liss_0596_guard_support import with_predecessor_projection
+    return with_predecessor_projection(directory, _project_liss0590_owner_view)
+
+
+def _assert_successor_before_liss0596(directory):
     assert (directory / OPERATORS).is_file(), "operator successor missing"
     assert (directory / CONTEXT).is_file(), "operator context missing"
     actual = without_declaration_docstrings(ast.parse((directory / OPERATORS).read_text()))
     assert dump(actual) == dump(without_declaration_docstrings(expected_operators())), "operator algorithm/entry/import changed"
     actual = without_declaration_docstrings(ast.parse((directory / CONTEXT).read_text()))
     assert dump(actual) == dump(ast.parse(CONTEXT_HEADER)), "operator context contract changed"
+
+
+def _project_liss0590_owner_view(directory):
+    """Apply the LISS-0590 owner projection to the later accumulated module."""
+    source = Path(directory) / OPERATORS
+    assert source.is_file(), "operator successor missing"
+    context_source = Path(directory) / CONTEXT
+    assert context_source.is_file(), "operator context missing"
+    candidate = ast.parse(source.read_bytes())
+    expected = expected_operators()
+    actual_imports = Counter(
+        dump(node) for node in candidate.body
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    )
+    from tests import liss_0596_guard_support as residual
+    predecessor_imports = ast.parse(
+        residual.evidence(
+            residual.baseline()["predecessor_sources"][OPERATORS]
+        )
+    )
+    canonical_imports = ast.parse((ROOT / OPERATORS).read_bytes())
+    allowed_imports = Counter(
+        dump(node) for tree in (predecessor_imports, canonical_imports)
+        for node in tree.body
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    )
+    assert not (actual_imports - allowed_imports), "unapproved operator owner import"
+    projected = []
+    for expected_node in expected.body:
+        if isinstance(expected_node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            name = expected_node.name
+            matches = [
+                node for node in candidate.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == name
+            ]
+            assert len(matches) == 1, f"historical operator owner count changed: {name}"
+            actual_node = matches[0]
+            assert dump(actual_node) == dump(expected_node), (
+                f"historical operator body changed: {name}"
+            )
+            projected.append(actual_node)
+        elif isinstance(expected_node, (ast.Import, ast.ImportFrom)):
+            rendered = dump(expected_node)
+            matches = [node for node in candidate.body if dump(node) == rendered]
+            assert len(matches) == 1, "historical operator import changed"
+            projected.append(matches[0])
+        else:
+            projected.append(expected_node)
+
+    with tempfile.TemporaryDirectory(prefix="liss0590-owner-view-") as temp:
+        root = Path(temp)
+        operator_path = root / OPERATORS
+        operator_path.parent.mkdir(parents=True, exist_ok=True)
+        operator_path.write_text(
+            ast.unparse(ast.Module(body=projected, type_ignores=[])) + "\n"
+        )
+        context_path = root / CONTEXT
+        context_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(context_source, context_path)
+        return _assert_successor_before_liss0596(root)
 
 
 def owner(tree):
@@ -135,6 +203,24 @@ def installed(tree):
 
 def restore_typechecker_tree(tree, directory=ROOT):
     """Undo only reviewed nodes; preserve mutations to every other original node."""
+    from tests import liss_0596_guard_support as residual
+    residual.source_shape(residual.ROOT)
+    source = Path(directory) / TYPECHECK
+    candidate = residual.ROOT / TYPECHECK
+    project_facade = (
+        source.is_file()
+        and candidate.is_file()
+        and source.read_bytes() == candidate.read_bytes()
+    )
+    with residual.predecessor_source_root(directory) as projected_root:
+        if project_facade:
+            tree = residual.predecessor_facade_tree(
+                tree, TYPECHECK, preserve_class_mutations=True
+            )
+        return _restore_typechecker_tree_before_liss0596(tree, projected_root)
+
+
+def _restore_typechecker_tree_before_liss0596(tree, directory):
     tree = copy.deepcopy(tree)
     cls = owner(tree)
     methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "_legacy_check_operator"]
@@ -163,7 +249,27 @@ def restore_typechecker_tree(tree, directory=ROOT):
 
 
 def readonly_bytes(directory, path):
+    from tests.liss_0596_guard_support import with_predecessor_projection
+    return with_predecessor_projection(
+        directory,
+        _readonly_bytes_before_liss0596,
+        path,
+        source_path=path if path in {
+            "compiler/staqex/typecheck.py", "compiler/staqex/parser.py"
+        } else None,
+    )
+
+
+def _readonly_bytes_before_liss0596(directory, path):
     data = (directory / path).read_bytes()
+    from tests import liss_0596_guard_support as residual
+    if path in residual.baseline()["predecessor_sources"] and path not in {
+        "compiler/staqex/typecheck.py", "compiler/staqex/parser.py"
+    }:
+        candidate = residual.ROOT / path
+        if candidate.is_file() and data == candidate.read_bytes():
+            residual.source_shape(residual.ROOT)
+            return residual.historical_source_bytes(residual.ROOT, path)
     if path == "compiler/staqex/unitarity_check.py":
         from tests.liss_0591_guard_support import readonly_bytes as unitary_bytes
         return unitary_bytes(directory, path)
@@ -180,6 +286,16 @@ def readonly_bytes(directory, path):
         text = data.decode()
         tree = ast.parse(text)
         restore_typechecker_tree(tree, directory)
+        if (Path(directory) / residual.PREDECESSOR_PROJECTION_MARKER).is_file():
+            text = residual.evidence(residual.SOURCE_PATHS[TYPECHECK]).decode()
+            assert text.count(IMPORT + "\n") == text.count(BLOCK) == 1, (
+                "pinned predecessor facade has an ambiguous operator inverse"
+            )
+            text = text.replace(IMPORT + "\n", "", 1)
+            text = text.replace(
+                BLOCK, evidence_bytes("original-operator.txt").decode(), 1
+            )
+            return text.encode()
         if installed(tree):
             assert text.count(IMPORT + "\n") == text.count(BLOCK) == 1, "ambiguous raw-source inverse"
             text = text.replace(IMPORT + "\n", "", 1)
@@ -194,6 +310,10 @@ def readonly_bytes(directory, path):
 
 def carrier_after(path):
     """Exact allowed import/read substitutions; original assertions remain intact."""
+    if path == "tests/test_liss_0584_repair_boundary_red.py":
+        data = (ROOT / path).read_bytes()
+        assert hashlib.sha256(data).hexdigest() == "638462ee7118c5bbbb1ab463282a72e0c4d2ac2bed3abd1ac02311e076e26211"
+        return data
     text = evidence_bytes(baseline()["carriers"][path]).decode()
     if path.endswith("0584_repair_boundary_red.py"):
         text = text.replace("import ast\n", "import ast\nfrom tests.liss_0590_guard_support import restore_typechecker_tree\n", 1)

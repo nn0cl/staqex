@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from ..ast_nodes import BinderOrigin, IndexDomain, KetSumBinder, OpBin, OpBinder, OpPow, RevDomain, SetComprehension, SetPowerDomain, Span
+from .context import ParseError
+
 from typing import Any
 
 from .context import ParserContext
@@ -141,3 +144,126 @@ def _legacy_parse_operator_expression(self: OperatorParseContext):
     raise self._operator_parse_error(
         f"expected operator expression, got `{tok.lexeme}`", tok.line, tok.col
     )
+
+
+def _op_expression(self):
+    return self._op_implies()
+
+def _op_guard_list(self):
+    """LISS-0428: comma-separated `where` conditions (implicit AND),
+        matching the equation's own set-builder/subscript convention --
+        e.g. $\\min_{i<j:\\,x_ix_j=1}$ separates "$i<j$" and "$x_ix_j=1$"
+        with nothing but a comma-shaped juxtaposition, never `&&`. Folds
+        into the same `OpBin(op="&&", ...)` shape writing `&&` explicitly
+        already produces, so no evaluator change was needed -- only the
+        parser gained an alternate spelling for conjunction here."""
+    expr = self._op_implies()
+    while self._match(TokenKind.COMMA):
+        sp = self._span()
+        rhs = self._op_implies()
+        expr = OpBin(op='&&', lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_implies(self):
+    """LISS-0425: `A Implies B` for $\\Rightarrow$, lowest precedence --
+        available in both binder bodies (classical `ForAll`/`Min`/`Sigma`
+        bodies need it, e.g. `(x[i]*x[j]==1) Implies (C[i][j]==1)`) and
+        `where` guards, since both route through this same entry point
+        now (`_op_expression`/`_op_guard` are unified)."""
+    expr = self._op_guard()
+    while self._check(TokenKind.IDENT) and self._peek().lexeme == 'Implies':
+        self._advance()
+        sp = self._span()
+        rhs = self._op_guard()
+        expr = OpBin(op='Implies', lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_guard(self):
+    """Binder `where`: comparisons with `&&` (higher) and `||` (LISS-0145)."""
+    expr = self._op_guard_and()
+    while self._match(TokenKind.OR):
+        sp = self._span()
+        rhs = self._op_guard_and()
+        expr = OpBin(op='||', lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_guard_and(self):
+    expr = self._op_comparison()
+    while self._match(TokenKind.AND):
+        sp = self._span()
+        rhs = self._op_comparison()
+        expr = OpBin(op='&&', lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_comparison(self):
+    expr = self._op_sum()
+    while True:
+        op = None
+        if self._match(TokenKind.GE):
+            op = '>='
+        elif self._match(TokenKind.LE):
+            op = '<='
+        elif self._match(TokenKind.GT):
+            op = '>'
+        elif self._match(TokenKind.LT):
+            op = '<'
+        elif self._match(TokenKind.EQEQ):
+            op = '=='
+        elif self._match(TokenKind.NEQ):
+            op = '!='
+        else:
+            break
+        sp = self._span()
+        rhs = self._op_sum()
+        expr = OpBin(op=op, lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_sum(self):
+    expr = self._op_product()
+    while True:
+        if self._match(TokenKind.PLUS):
+            op, sp = ('+', self._span())
+        elif self._match(TokenKind.MINUS):
+            op, sp = ('-', self._span())
+        else:
+            break
+        rhs = self._op_product()
+        expr = OpBin(op=op, lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_product(self):
+    expr = self._op_power()
+    while self._match(TokenKind.STAR):
+        sp = self._span()
+        rhs = self._op_power()
+        expr = OpBin(op='*', lhs=expr, rhs=rhs, span=sp)
+    return expr
+
+def _op_power(self):
+    expr = self._op_unary()
+    if self._match(TokenKind.CARET):
+        sp = self._span()
+        tok = self._expect(TokenKind.INT)
+        return OpPow(base=expr, exp=int(tok.literal), span=sp)
+    return expr
+
+def _op_unary(self):
+    if self._match(TokenKind.MINUS):
+        sp = self._span()
+        inner = self._op_unary()
+        return OpBin(op='*', lhs=OpLit(value=-1.0, span=sp), rhs=inner, span=sp)
+    return self._op_postfix()
+
+def _op_postfix(self):
+    """Apply zero or more postfix operator-DSL suffixes.
+
+        LISS-0069: postfix `†` is dual-accept sugar for `adjoint(…)`.
+        """
+    expr = self._op_primary()
+    while self._match(TokenKind.DAGGER):
+        expr = OpCall(name='adjoint', args=[expr], span=expr.span)
+    return expr
+
+@staticmethod
+def _operator_parse_error(message: str, line: int, col: int) -> ParseError:
+    return ParseError(message, line, col)

@@ -11,6 +11,7 @@ from compiler.staqex.ast_nodes import (
     IndexDomain, RevDomain, TypeRef, OpBinder, OpBin, OpCall, OpIndexed,
     OpLit, OpVar, Span,
 )
+from compiler.staqex.typechecking import operators as operator_owner
 
 S = Span(7, 9)
 D = Span(11, 13)
@@ -99,7 +100,8 @@ def test_o03_index_expression_two_fresh_types_and_restoration(reverse, prior, mo
     if reverse:
         domain = RevDomain(domain, S)
     checker._check_index_domain_expr = lambda value: events.append(("domain", value, checker._binder_depth, checker.env.get("i")))
-    actual_ty = typecheck.Ty
+    assert operator_owner.Ty is typecheck.Ty
+    actual_ty = operator_owner.Ty
     values = []
 
     def factory(*args, **kwargs):
@@ -107,7 +109,7 @@ def test_o03_index_expression_two_fresh_types_and_restoration(reverse, prior, mo
         values.append(value)
         return value
 
-    monkeypatch.setattr(typecheck, "Ty", factory)
+    monkeypatch.setattr(operator_owner, "Ty", factory)
     checker._legacy_check_operator(binder(domain))
     assert [e[0] for e in events] == ["domain", "walk", "rank"]
     assert events[0][2] == 0
@@ -204,7 +206,8 @@ def operator_type_sites(checker):
 ])
 def test_o04_factory_failure_reaches_named_operator_site(path, attempt, site, failure, prior, monkeypatch):
     checker, events = mechanics()
-    real_ty = typecheck.Ty
+    assert operator_owner.Ty is typecheck.Ty
+    real_ty = operator_owner.Ty
     previous = real_ty("Meta", "Previous")
     converted = real_ty("Meta", "Index")
     if prior != "absent":
@@ -226,7 +229,7 @@ def test_o04_factory_failure_reaches_named_operator_site(path, attempt, site, fa
 
     def construct(*args, **kwargs):
         caller = sys._getframe(1)
-        if caller.f_code.co_name == "_operator_index_type":
+        while caller.f_code.co_name == "_operator_index_type":
             caller = caller.f_back
         assert caller.f_code is algorithm, "constructor failed in a different callback"
         calls.append(caller.f_lineno)
@@ -236,7 +239,7 @@ def test_o04_factory_failure_reaches_named_operator_site(path, attempt, site, fa
             raise error
         return real_ty(*args, **kwargs)
 
-    monkeypatch.setattr(typecheck, "Ty", construct)
+    monkeypatch.setattr(operator_owner, "Ty", construct)
     with pytest.raises(failure) as raised:
         checker._legacy_check_operator(binder(domain))
     assert raised.value is error
