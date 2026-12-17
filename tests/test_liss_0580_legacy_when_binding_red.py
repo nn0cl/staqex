@@ -22,7 +22,7 @@ from compiler.staqex.runtime.evaluator import Evaluator  # noqa: E402
 
 
 SUCCESSOR_MODULE = (
-    "compiler.staqex.runtime.evaluation.legacy_control_binding"
+    "compiler.staqex.runtime.evaluation.when_binding"
 )
 
 

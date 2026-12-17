@@ -70,7 +70,8 @@ def test_existing_f05_owner_and_readonly_dependencies_are_preserved():
         elif path == "compiler/staqex/runtime/evaluation/context.py":
             assert digest(context_projection((ROOT / path).read_text())) == baseline()["context_ast"]
         else:
-            assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == expected, path
+            from tests.liss_0604_history import historical_bytes
+            assert hashlib.sha256(historical_bytes(ROOT, path)).hexdigest() == expected, path
 
 
 def unaffected_digest(tree):

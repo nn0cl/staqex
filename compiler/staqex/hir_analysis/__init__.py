@@ -1,0 +1,157 @@
+"""Hir analysis exports."""
+
+from __future__ import annotations
+from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Any, Mapping
+from ..ast_nodes import (
+    Attr,
+    BinOp,
+    Block,
+    Call,
+    Coin,
+    CompilationUnit,
+    Dirac,
+    DynamicQpuStmt,
+    EvolveExpr,
+    ForEachStmt,
+    FunDecl,
+    Inspect,
+    KetLit,
+    ListExpr,
+    MatchStmt,
+    Measure,
+    MeasureExpr,
+    Pipe,
+    ResetStmt,
+    ReturnStmt,
+    ScientificScopeContract,
+    Span,
+    StateBind,
+    TensorExpr,
+    TupleExpr,
+    UnaryNot,
+    Vacuum,
+    Var,
+    WhenExpr,
+    SuperposeExpr,
+)
+from ..typecheck import Ty, TypeChecker
+from ..runtime.uncompute import LINEAR_UNCOMPUTE_AMPLITUDE_TOL
+from .model import (
+    _KERNEL_PHASE,
+    LINEAR_CONSUME_KINDS,
+    LINEAR_ALIAS_POLICY,
+    LINEAR_CARRIER_KINDS,
+    _KNOWN_PHASES,
+    _KNOWN_EFFECTS,
+    _LINEAR_DUPLICATE_USE,
+    _LINEAR_IMPLICIT_DISCARD,
+    _UNCOMPUTE_WITNESS_MISSING,
+    HirSpan,
+    HirDecl,
+    HirModule,
+)
+from .construction import (
+    _span_from,
+    _build_declarations,
+    build_hir,
+    _VERIFIER_DIAGNOSTICS_CODE,
+    verify_hir,
+)
+from .linear_state import (
+    _LinearUseState,
+    _linear_diag,
+    is_linear_carrier_ty,
+    _is_state_binding,
+    _stmt_binds_state,
+    _is_state_var_alias,
+    _is_zero_reset,
+    _linear_root,
+)
+from .control_flow import (
+    _check_finiteize_continuous_reuse,
+    _check_reset_stmt,
+    _is_controller_measure_stmt,
+    _consume_controller_measure_wire,
+    _analyze_dynamic_lane_match,
+    _analyze_dynamic_lane_arm_stmts,
+)
+from .block_analysis import _linear_scopes, _source_declared_uncompute, _analyze_block
+from .expression_uses import (
+    _mark_linear_var_use,
+    _expr_children,
+    _mark_all_linear_vars,
+    _revive_explicit_evolve_outputs,
+    _consume_when_linear_uses,
+    _consume_inspect_linear_uses,
+    _revive_inplace_linear_rebinds,
+)
+from .binding import (
+    _call_result_is_linear_carrier,
+    _call_moves_linear_args,
+    _consume_transforming_call_linear_args,
+    _tuple_item_introduces_linear,
+    _check_multi_state_bind,
+    _check_state_bind,
+)
+from .consumption import (
+    _consume_tracing_out_leftovers,
+    _check_measure,
+    _consume_trace_out_call_args,
+    _discard_diags,
+)
+from .verification import _user_fun_names, _scopes_with_uncompute_witness, HirLinearVerifier
+
+
+__all__ = (
+    "annotations",
+    "dataclass",
+    "field",
+    "MappingProxyType",
+    "Any",
+    "Mapping",
+    "Attr",
+    "BinOp",
+    "Block",
+    "Call",
+    "Coin",
+    "CompilationUnit",
+    "Dirac",
+    "DynamicQpuStmt",
+    "EvolveExpr",
+    "ForEachStmt",
+    "FunDecl",
+    "Inspect",
+    "KetLit",
+    "ListExpr",
+    "MatchStmt",
+    "Measure",
+    "MeasureExpr",
+    "Pipe",
+    "ResetStmt",
+    "ReturnStmt",
+    "ScientificScopeContract",
+    "Span",
+    "StateBind",
+    "TensorExpr",
+    "TupleExpr",
+    "UnaryNot",
+    "Vacuum",
+    "Var",
+    "WhenExpr",
+    "SuperposeExpr",
+    "Ty",
+    "TypeChecker",
+    "LINEAR_UNCOMPUTE_AMPLITUDE_TOL",
+    "LINEAR_CONSUME_KINDS",
+    "LINEAR_ALIAS_POLICY",
+    "LINEAR_CARRIER_KINDS",
+    "HirSpan",
+    "HirDecl",
+    "HirModule",
+    "build_hir",
+    "verify_hir",
+    "is_linear_carrier_ty",
+    "HirLinearVerifier",
+)

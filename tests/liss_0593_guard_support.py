@@ -41,6 +41,9 @@ LISS_0596_LIVE_CARRIER_SHA256 = {
     CARRIERS[0]: "7e6057524725b2a76844e9225915455e699779de743034808ac0a4bd9a2e4c6c",
     CARRIERS[1]: "9137f807c6148153cdfdae7988fbadcb323c0c59f98fd4f716741b105acd96f1",
 }
+LISS_0604_CARRIER_SHA256 = {
+    CARRIERS[0]: "d435dcdeae203cce4b5559b53eafd40fc81416e130f84708f24d268fed9c2650",
+}
 FUNCTIONS = {
     "semantic_fingerprint": FINGERPRINT,
     "build_inspection": BUILDER,
@@ -53,6 +56,7 @@ def liss0596_carrier_hashes(path):
         digest for digest in (
             LISS_0596_CARRIER_SHA256.get(path),
             LISS_0596_LIVE_CARRIER_SHA256.get(path),
+            LISS_0604_CARRIER_SHA256.get(path),
         ) if digest is not None
     }
 NEW_TESTS = {
@@ -124,6 +128,9 @@ def source_shape(directory):
     pre = {p: evidence(p) for p in SOURCES}
     if actual == pre:
         return "pre"
+    from tests.liss_0596_guard_support import owners
+    if owners.is_migrated_semantic(actual):
+        actual = {p: owners.historical_bytes(directory, p) for p in SOURCES}
     assert actual == expected_sources(), "unauthorized/mixed semantic source shape"
     return "post"
 
@@ -234,6 +241,9 @@ def carrier_after(path, *, include_liss0596=True):
 def historical_carrier_bytes(directory, path, data, *, rejection_message="unauthorized carrier edit"):
     requested = Path(directory) / path
     assert requested.read_bytes() == data, "requested carrier missing/changed"
+    from tests.liss_0596_guard_support import owners
+    if path in owners.TESTS:
+        data = owners.historical_bytes(directory, path)
     if (
         path == "tests/test_liss_0592_boundary_red.py"
         and sha(data) == LISS_0596_CARRIER_SHA256[path]

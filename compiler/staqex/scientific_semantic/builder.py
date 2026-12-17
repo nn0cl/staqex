@@ -6,9 +6,9 @@ from .model import ScientificSemanticIR, SemanticInspectionResult, SemanticRejec
 def build_scientific_semantic_ir(
     unit: Any, *args: Any, **kwargs: Any
 ) -> ScientificSemanticIR:
-    from . import legacy as _legacy
+    from . import assembly as _assembly
 
-    return _legacy.build_scientific_semantic_ir(unit, *args, **kwargs)
+    return _assembly.build_scientific_semantic_ir(unit, *args, **kwargs)
 
 def build_inspection(core: ScientificSemanticIR) -> SemanticInspectionResult:
     return SemanticInspectionResult(

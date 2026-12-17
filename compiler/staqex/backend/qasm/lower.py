@@ -1,6 +1,6 @@
 """Stable public facade for QASM lowering compatibility."""
 
-from .lowering.legacy import *  # noqa: F401,F403
+from .lowering.dispatch import *  # noqa: F401,F403
 from .lowering.profiles import EvolutionTargetProfile
 from .lowering.preflight import (
     explicit_evolution_capability_reject,

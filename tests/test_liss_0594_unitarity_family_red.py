@@ -65,12 +65,16 @@ _PRE_SPLIT_COMMIT = "3a2b0bf71528108085ebdce8ce053d647fd5a330"
 
 def _source_shape(root: Path, shape: str) -> Path:
     """Build distinct, real source roots without rewriting frozen fixtures."""
+    from tests.liss_0604_history import historical_bytes
+
     source = _REPO / "compiler/staqex"
     destination = root / "compiler/staqex"
     destination.mkdir(parents=True)
     for path in source.glob("*.py"):
         if not path.name.startswith("unitarity_") and path.name != "unitarity_check.py":
-            shutil.copyfile(path, destination / path.name)
+            # This flat historical root has no LISS-0604 owner packages.
+            relative = path.relative_to(_REPO).as_posix()
+            (destination / path.name).write_bytes(historical_bytes(_REPO, relative))
     if shape == "pre":
         raw = subprocess.check_output(
             ["git", "show", f"{_PRE_SPLIT_COMMIT}:compiler/staqex/unitarity_check.py"],

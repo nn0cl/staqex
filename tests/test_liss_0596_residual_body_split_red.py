@@ -156,7 +156,7 @@ def test_r01_successor_production_inventory_matches_the_accepted_shape() -> None
     paths = set(record["successor_production_paths"])
     if guard._class_body_paths_state() == "post":
         paths |= set(record["class_body_paths"])
-    paths |= guard.operator_helper_paths(guard.ROOT)
+    paths |= guard.residual_helper_paths(guard.ROOT)
     assert len(paths) in (25, 41, 43, 49)
     assert guard.assert_successor_inventory() == paths
 
