@@ -2,7 +2,10 @@
 
 This policy is the Canonical document for how an adopting project routes
 agent-to-agent review and implementation. It does not replace typed
-Adjudicator approval.
+Adjudicator approval. The narrow refactor-only lane in
+`refactor-autonomy-policy.md` delegates only the named task's phase and implementation decisions
+after a human scope grant; review isolation, stop conditions, and all other
+human gates still apply.
 
 Live settings live at:
 

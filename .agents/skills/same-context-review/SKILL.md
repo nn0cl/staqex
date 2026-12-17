@@ -7,7 +7,8 @@ description: Run an in-session agent review when review isolation is same_contex
 
 Canonical procedure: `docs/templates/same-context-review.md`. Follow that
 file. This is weaker isolation than a separate-context subagent. It does not
-replace the human Adjudicator.
+replace the human Adjudicator, except for the phase and implementation decisions
+explicitly delegated by an active refactor-only task grant.
 
 ## When
 

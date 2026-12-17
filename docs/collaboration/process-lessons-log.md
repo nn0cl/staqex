@@ -7,6 +7,194 @@ Record meta-level patterns only. No session transcripts.
 
 ## Lesson
 
+- Date: 2026-12-14
+- Class: remove-vacated-blank-runs-before-adding-facade-modules
+- Pattern: mechanically moved method bodies can leave long blank-line runs in
+  a public facade, making it appear larger while obscuring its remaining
+  coordinator/import responsibilities.
+- What later design or implementation must do: measure physical and nonblank
+  lines, check exact-byte historical guards, then collapse vacated whitespace
+  with an AST/consumer compatibility oracle before deciding whether another
+  source module is needed.
+- Source issue or work plan: LISS-0596 / WP-0176, Parser facade.
+- Status: applied; Parser facade reduced from 362 to 246 physical lines,
+  focused/inherited cohort 493/493 and all-blocking 3,746/3,746 passed.
+
+## Lesson
+
+- Date: 2026-12-14
+- Class: successor-oracles-separate-body-and-descriptor-ownership
+- Pattern: a refactor may retain an original function body in an established
+  owner module while moving its facade forwarding descriptor into a mixin.
+  One method-name-to-owner map cannot model these distinct layers, and a
+  synthetic successor can accidentally duplicate or omit one of them.
+- What later design or implementation must do: inventory implementation-body
+  ownership separately from facade descriptor ownership; pin each source
+  layer under the repository's supported interpreter; synthesize both layers
+  in historical consumer fixtures; and include a copied-root projection test.
+- Source issue or work plan: LISS-0596 / WP-0176, Parser/TypeChecker
+  class-body split.
+- Status: applied in the class-body Phase 1 correction; R02/C08 synthetic
+  projections pass under CPython 3.12.6.
+
+## Lesson
+
+- Date: 2026-12-14
+- Class: private-module-global-is-a-consumer-seam
+- Pattern: moving an unchanged method to a sibling module can break an existing
+  consumer that monkeypatches a private module global used by that method.
+- What later design or implementation must do: search tests and actual callers
+  for module-global replacement, callbacks, and exception injection. Preserve
+  the seam by keeping the method at its current owner or by an explicit
+  compatibility design; a facade alias alone does not preserve the function's
+  global namespace.
+- Source issue or work plan: LISS-0596 / WP-0176, `_operator_index_type`.
+- Status: applied in the operator-domain Phase 0 owner amendment and confirmed
+  by LISS-0590 O03/O04 and the full blocking suite.
+
+## Lesson
+
+- Date: 2026-12-14
+- Class: moved-owner-imports-should-be-minimal
+- Pattern: copying an old owner's full import block into each new module keeps
+  moved bodies working quickly but creates many stale imports and obscures the
+  new responsibility.
+- What later design or implementation must do: derive imports from moved body
+  names and evaluated annotations, preserve only required ports/helpers, and
+  run owner, cold-import, consumer, and full blocking checks after cleanup.
+- Source issue or work plan: LISS-0596 / WP-0176, eight owner modules.
+- Status: apply in the Phase 3 import cleanup.
+
+## Lesson
+
+- Date: 2026-12-13
+- Class: status-drift
+- Pattern: a long refactor can complete its blocking verification while issue,
+  spec, work-plan and Active-Red records still describe the prior gate; a
+  summary alone does not synchronize the operational status.
+- What later design or implementation must do: update all canonical current-
+  state fields in the same bounded documentation change as the phase decision,
+  preserve older dated notes as history, then run lifecycle and diff checks.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in the 2026-12-13 Phase 2 to Phase 3 status synchronization.
+
+## Lesson
+
+- Date: 2026-12-13
+- Class: internal-refactor-boundary-vs-architecture-gate
+- Pattern: a refactor-only grant delegated phase decisions but used an
+  ambiguous “new architecture boundary” stop condition. Agents treated routine
+  in-scope changes to internal ownership and private interfaces as separate
+  human approval decisions, even though the task was explicitly a
+  responsibility-boundary refactor.
+- What later design or implementation must do: define the task's behavior and
+  public-compatibility invariants plus a hard path/inventory boundary. Treat
+  internal owner remapping and split/merge choices within that boundary as
+  AI-delegated. If structural test oracles need adjustment, use a reviewed
+  AI-delegated Phase 0/1 correction that preserves behavioral, compatibility,
+  and consumer coverage. Stop for external contract, dependency-direction,
+  system/subsystem architecture, technology, or path-scope changes.
+- Source issue or work plan: LISS-0596 / WP-0176; qpex-local ADR 0020
+- Status: applied in the qpex-local policy clarification; contract review is
+  pending.
+
+## Lesson
+
+- Date: 2026-12-11
+- Class: ast-dump-hash-is-interpreter-versioned
+- Pattern: hashes of `ast.dump` output can differ across CPython minor versions
+  even when the same pinned source is parsed; this can look like simultaneous
+  corruption of every baseline method hash and inherited AST oracle.
+- What later design or implementation must do: run AST-hash baselines under the
+  pinned CI Python version or use a deliberately version-independent canonical
+  representation. Compare interpreter versions before rewriting accepted
+  baselines; never regenerate fixtures merely to silence a version mismatch.
+- Source issue or work plan: LISS-0596 / WP-0176, CPython 3.12 vs 3.14/3.15.
+- Status: applied; Python 3.12.6 reproduces all 195 LISS-0596 hashes and the
+  LISS-0590 operator hash. No baseline values were changed.
+
+## Lesson
+
+- Date: 2026-12-11
+- Class: shared-global-ownership-needs-structural-oracle
+- Pattern: a method-to-owner map can be complete while module-level shared
+  classes, helpers and constants remain pinned to the facade by a separate
+  source-shape guard; removing that source pin without exact owner checks can
+  also hide deleted or duplicate bindings.
+- What later design or implementation must do: inventory shared declarations
+  alongside methods, pin each exact owner and facade re-export, preserve class
+  identity, serialization and module metadata, and update copied-root readers
+  to synthesize and restore both source generations with negative controls.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in the shared-symbol Phase 1 correction; exact declaration
+  ownership, facade aliases, historical projections and malformed successor
+  controls are covered.
+
+## Lesson
+
+- Date: 2026-12-11
+- Class: successor-reader-fallback-must-fail-closed
+- Pattern: a broad compatibility fallback can hide an invalid successor tree
+  by running a predecessor reader after successor validation fails; strict
+  validation can also misclassify older copied roots as the new successor.
+- What later design or implementation must do: distinguish accepted partial
+  historical roots from successor candidates using exact successor-specific
+  markers, propagate validation failures for candidates, and test both cases
+  through actual predecessor readers. Pin structural signatures separately
+  from implementation-body hashes.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in inherited-reader Phase 1; old-generation roots and invalid
+  successor controls both pass their respective compatibility/rejection tests.
+
+## Lesson
+
+- Date: 2026-12-11
+- Class: acceptance-import-aliases-must-match-oracle
+- Pattern: a Phase 1 contract can require an exact private facade alias while
+  a separate structural import oracle rejects that alias, making Green
+  impossible within the approved production-only scope.
+- What later design or implementation must do: derive facade import allowlists
+  from every accepted compatibility alias clause, then add positive and
+  negative oracle controls before Phase 1 acceptance. Stop before production
+  edits when accepted assertions contradict each other; do not evade the
+  conflict with public exports or scope creep.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in the accepted C05/C10 alias correction and reapplied in
+  the shared-symbol Phase 1 correction; facade re-exports are checked against
+  exact owner paths and private alias controls remain explicit.
+
+## Lesson
+
+- Date: 2026-12-10
+- Class: phase1-carrier-generator-is-a-real-consumer
+- Pattern: a successor guard migration can update the live support module while
+  a copied-root test generator still synthesizes only the preceding accepted
+  carrier shape, causing inherited tests to reject the new support bytes.
+- What later design or implementation must do: inventory test-side candidate
+  builders and copied-root stages as consumers during Phase 0; compose the new
+  exact byte projection after earlier accepted layers and retain each stale
+  candidate as a separate negative control.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied; the amended carrier candidate is exact-byte checked and the
+  inherited consumer cohort passes 429/429, including copied-root pre/post
+  controls.
+
+## Lesson
+
+- Date: 2026-12-10
+- Class: phase-approval-path-overlaps-dirty-carriers
+- Pattern: a bounded test phase can authorize changes to a shared carrier that
+  already has unrelated user edits in the worktree, making the approved delta
+  ambiguous and risking accidental loss or misattribution.
+- What later design or implementation must do: list every exact allowed path,
+  identify pre-existing dirty paths that overlap that set, capture their
+  before-state hashes after execution approval but before editing, and review
+  only the attributable delta while preserving the user's starting content.
+- Source issue or work plan: LISS-0596 / WP-0176.
+- Status: applied in the Phase 1 Red execution request.
+
+## Lesson
+
 - Date: 2026-12-10
 - Class: red-test-must-separate-missing-api-from-runtime-contract
 - Pattern: an unregistered-constructor test can fail with an incidental
@@ -571,7 +759,9 @@ Record meta-level patterns only. No session transcripts.
   rerun the exact bounded suite, and preserve the intended failure count as
   evidence for the next implementation gate.
 - Source issue or work plan (adopter's own ID, if any): LISS-0567 / WP-0164
-- Status: applied
+- Status: applied; reapplied in the qpex template-regression correction by
+  preserving all 21 test cases and the 0099 collision control, correcting only
+  the invalid fixture setup, and rerunning the complete cohort.
 
 ## Lesson
 

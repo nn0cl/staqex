@@ -3,6 +3,15 @@
 This document defines completion criteria for collaboration phases. It does not
 define application internals.
 
+## Refactor-only autonomous completion
+
+When a human has granted a task under
+`docs/collaboration/refactor-autonomy-policy.md`, the AI may mark the named
+Issue complete only after every phase decision, review, consumer check,
+structure disposition, and final-SHA all-blocking verification is recorded.
+The grant expires at completion. Any stop condition leaves the Issue blocked
+or awaiting human scope decision; the AI cannot expand its own authority.
+
 ## Universal Done
 
 A task is not done unless:
@@ -21,7 +30,8 @@ A task is not done unless:
   and post-review requirement are explicit when review or phase work is
   involved.
 - automated checks are not treated as a substitute for explicit Adjudicator
-  approval.
+  approval; only phase decisions explicitly delegated by a refactor-only grant
+  may be recorded by the AI.
 - issue status, phase, applicable work-plan row, and completion evidence are synchronized in the same reviewable unit when issue work changes status.
 - no unrelated context, secrets, or full private data exports were used
   without Adjudicator approval.
