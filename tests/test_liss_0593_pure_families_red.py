@@ -1,14 +1,12 @@
 """F01–F06/F10: real behavior contracts and three independent ownership Reds."""
 
 import ast
-import base64
 import copy
 from dataclasses import fields, replace
 import hashlib
 import importlib
 import inspect
 import json
-import pickle
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -18,9 +16,12 @@ import pytest
 
 from compiler.staqex.scientific_semantic import model
 from tests import liss_0593_guard_support as guard
+from tests import liss_0606_retirement_support as retirement
 
 FUNCTIONS = tuple(guard.FUNCTIONS)
-MODULES = tuple(guard.baseline()["exports"])
+ASSEMBLY = "compiler.staqex.scientific_semantic.assembly"
+HISTORICAL, = retirement.RETIRED.intersection(guard.baseline()["exports"])
+MODULES = tuple(ASSEMBLY if key == HISTORICAL else key for key in guard.baseline()["exports"])
 CORE_FIELDS = (
     "schema", "authority", "has_explicit_realize", "lowering_policy",
     "explicit_evolution", "realize_source_node_id", "finite_realization_record",
@@ -119,7 +120,7 @@ def test_f01_f05_sole_owner_contains_the_complete_original_algorithm(name):
     legacy = (guard.ROOT / guard.LEGACY).read_bytes()
     assert not any(isinstance(n, ast.FunctionDef) and n.name == name for n in ast.parse(legacy).body)
     owner = importlib.import_module("compiler.staqex.scientific_semantic." + destination.stem)
-    retained = importlib.import_module("compiler.staqex.scientific_semantic.legacy")
+    retained = importlib.import_module(ASSEMBLY)
     assert getattr(retained, name) is getattr(owner, name)
     assert guard.source_shape(guard.ROOT) == "post"
 
@@ -284,11 +285,12 @@ def test_f02_circular_json_keeps_original_error():
 
 @pytest.mark.parametrize("module_name", MODULES)
 def test_f04_signatures_wildcards_and_shared_model_classes(module_name):
+    expected = HISTORICAL if module_name == ASSEMBLY else module_name
     module = importlib.import_module(module_name)
     namespace = {}
     exec("from " + module_name + " import *", namespace)
-    assert sorted(n for n in namespace if not n.startswith("_")) == guard.baseline()["exports"][module_name]
-    for name, signature in guard.baseline()["signatures"][module_name].items():
+    assert sorted(n for n in namespace if not n.startswith("_")) == guard.baseline()["exports"][expected]
+    for name, signature in guard.baseline()["signatures"][expected].items():
         assert str(inspect.signature(getattr(module, name))) == signature
     for name, value in vars(model).items():
         if isinstance(value, type) and value.__module__ == model.__name__ and hasattr(module, name):
@@ -296,9 +298,8 @@ def test_f04_signatures_wildcards_and_shared_model_classes(module_name):
 
 
 @pytest.mark.parametrize("name", FUNCTIONS)
-def test_f04_old_legacy_callable_pickle_resolves_current_binding(name):
-    loaded = pickle.loads(base64.b64decode(guard.baseline()["legacy_callable_pickles"][name]))
-    assert loaded is getattr(importlib.import_module("compiler.staqex.scientific_semantic.legacy"), name)
+def test_f04_old_legacy_callable_pickle_resolves_current_binding(name, tmp_path):
+    retirement.fixed_test(tmp_path, __file__, "test_f04_old_legacy_callable_pickle_resolves_current_binding", name)
 
 
 @pytest.mark.parametrize("first", MODULES)

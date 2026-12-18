@@ -1203,3 +1203,12 @@ Record meta-level patterns only. No session transcripts.
   evidence; keep successor scope distinct from completed example migrations.
 - Source issue or work plan: LISS-0514 / WP-0131
 - Status: applied in design; implementation application remains per phase gate
+
+## Lesson
+
+- Date: 2026-12-18
+- Class: copied-root-inventory-isolation
+- Pattern: a test inventory assembled from the same declarations as its validator can pass while the real checkout fails.
+- What later design or implementation must do: compare tracked and untracked test paths against an independent baseline plus reviewed additions. Exercise same-count substitutions as well as missing and extra paths.
+- Source issue or work plan: LISS-0606
+- Status: applied in LISS-0606 R3, verified against the real checkout and six inventory mutations

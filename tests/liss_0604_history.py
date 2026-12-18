@@ -199,7 +199,24 @@ TESTS_SHA = {
         "6ba4c3ef1f7b3a65ff0bbd33504d011f4d74aa2489efe7b27cc93d8bc80529e7",
 }
 from tests.liss_0605_history import CALLER_SHA
-TESTS = set(TESTS_SHA) | set(CALLER_SHA)
+
+# These files are identical at the 0604 and 0606 bases. Only the reviewed
+# migration bytes map back to the earlier input for inherited comparisons.
+RETIREMENT_SHA = {
+    "tests/test_finite_binder_compatibility_facade.py":
+        "2bd6d30b918f6c9c6eb30bf101dc8ad7ad81f4713108810857ecd103b7080e0d",
+    "tests/test_liss_0445_consumer_migration_red.py":
+        "8e4e4f8430c75377fe92a66a4f533f28bb46c2aae5e483ccef8ecfeb6e6c6484",
+    "tests/test_liss_0582_public_import_repair_red.py":
+        "74d3c544f1ad4d521bd4483732e68160d06bb50a66a7fe9f605469defa5cc4f0",
+    "tests/test_liss_0591_consumers_red.py":
+        "f3a3955a0158050d82e002ff62b7059cebda8aebd06454b43ccb8f062c2d93c2",
+    "tests/test_liss_0592_boundary_red.py":
+        "0956b66a49ae77c13f1cfc48d5af166b57dd93c1050b27b22f734f708bb747f8",
+    "tests/test_liss_0592_serialization_red.py":
+        "afd4da14ee1ab0e964fed6fcc4457d04d8e6fbfb248387219d5833328db2aeab",
+}
+TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA)
 
 SEMANTIC = {
     "compiler/staqex/scientific_semantic/legacy.py",
@@ -215,7 +232,13 @@ def original(path):
 def historical_bytes(root, path):
     from tests import liss_0605_history as batch
     data = batch.historical_bytes(root, path)
-    expected = CHANGED_SHA.get(path) or TESTS_SHA.get(path)
+    if path == "tests/test_liss_0593_pure_families_red.py":
+        # G01 compares with the version after 0605, not the earlier 0604 tree.
+        if sha256(data).hexdigest() == "792206621aab587e3851de831d028472adc4babddb5ddd1b1f764dede9b6872b":
+            return subprocess.check_output(
+                ["git", "show", f"fc468cbf2431bd2264d27ca31fb03c54b23fee24:{path}"], cwd=ROOT
+            )
+    expected = CHANGED_SHA.get(path) or TESTS_SHA.get(path) or RETIREMENT_SHA.get(path)
     if expected and sha256(data).hexdigest() == expected:
         return original(path)
     return data

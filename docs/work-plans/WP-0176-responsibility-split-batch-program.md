@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | Batch C merged (#631). Batch D locally verified, delivery pending |
-| Phase | LISS-0605 final verification passed |
+| Status | Batch C merged (#631). Batch D merged (#633). LISS-0606 commit verification |
+| Phase | LISS-0606 Phase 2 Green verification |
 | Initial / current size | XL / XL |
-| Related | WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
-| Scope approval | 2026-12-17 top-ten analysis and project-wide impact design |
-| Implementation allowed | No additional implementation. Delivery authorized subject to verification and CI. |
-| Branch | `codex/liss-0605-top-ten-responsibility-split` from `e775a268` |
+| Related | [LISS-0606](../issues/LISS-0606-legacy-retirement-audit.md), WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
+| Scope approval | 2026-12-18 LISS-0606 Option C, eight historical names |
+| Implementation allowed | Phase 2 authorized. Local commit and verification only at this step. |
+| Branch | `codex/liss-0606-legacy-retirement-audit` from `fc468cbf` |
 
 ## Goal
 
@@ -610,3 +610,11 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 3. 最終検証合格。変更のない同一SHAのコミット後検証を採用。履歴付きクリーン複製 /private/tmp/verify0605.tyooouvm/repo にて macOS 27.2.1 arm64、Python 3.12.6、pytest 9.0.3。01:19:46–01:50:52 JST、python3.12 -m pytest tests/ -q --tb=short --junitxml=../root.xml、失敗・エラー・スキップ・除外0。python3.12 tests/spec_verification/run_all.py、CIのPR専用を除く基本検査（配布、回帰21件、挙動基準3件を含む）、git diff --check HEAD^ HEAD も終了0。ログは複製の親に一時保存。検証の対象はローカルSHA。外部利用者、PRとマージ結果は未検証。記録の追加コミット時は全blocking再実行。
 
 2026-12-18 人間がLISS-0605の検証記録コミット、実SHAでの全blocking再検証、push、PR作成、CI成功後のmainへのマージを承認。
+
+## 2026-12-18 LISS-0606
+
+[PR #633](https://github.com/nn0cl/staqex/pull/633) のマージ後、旧8名のpickle復元およびimport保証を終了する[C案](../specs/legacy-name-retirement.md)とPhase 0を人間が承認。Phase 1実行・レビュー後、[R1–R3再レビュー](../collaboration/reviews/2026-12-18-liss-0606-phase1-rereview.md)を実施。人間が修正済みテストを受入れ。[Phase 2調査](../collaboration/reviews/2026-12-18-liss-0606-phase2-dependency-audit.md)で移行対象を確定。試験補正を承認済み。未使用確認と人間の削除判断を分け、前件のAI委任を継承しない。
+
+2026-12-18 LISS-0606のPhase 1補正・14件の範囲追加・C01修正・再レビューを人間が承認。[補正後の再レビュー](../collaboration/reviews/2026-12-18-liss-0606-phase1-migration-review.md)。重点350件成功、関連検査の既知失敗10件は再実行で全件成功。2026-12-18 人間が補正済みテストと再レビュー結果を受入れ。12件のSHA-256一致と旧8件の基準版との一致を確認。Phase 2再開を承認済み。旧8ファイルは保持。
+
+2026-12-18 LISS-0606 [Phase 2検証](../collaboration/reviews/2026-12-18-liss-0606-phase2-verification.md)。全3,833件と仕様161件成功。配布元検査は未コミットの仕様書を拒否。同一内容のクリーンな一時複製で14項目成功。旧8ファイルの物理参照が残る。ローカルコミットと実SHAでの全blocking再検証を人間が承認。削除・配送は未承認。

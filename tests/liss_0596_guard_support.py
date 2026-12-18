@@ -71,6 +71,8 @@ APPROVED_FACADE_IMPORT_ALIASES = {
     "parse_module_info": "_parse_module_info",
 }
 NEW_TESTS = {
+    "tests/liss_0606_retirement_support.py",
+    "tests/test_liss_0606_legacy_retirement.py",
     "tests/liss_0605_history.py",
     "tests/test_liss_0605_responsibilities.py",
     "tests/liss_0604_ast_support.py",
