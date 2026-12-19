@@ -116,7 +116,9 @@ def original_facade():
 
 
 def historical_ast(root, path=LEGACY):
-    raw = (root / LEGACY).read_bytes()
+    from tests.liss_0606_history import historical_input
+
+    raw = historical_input(root, LEGACY)
     if raw == original():
         assert not (root / PREFIX).exists(), "mixed AST owners"
         assert (root / FACADE).read_bytes() == original_facade()
@@ -129,7 +131,10 @@ def historical_ast(root, path=LEGACY):
 
 def project_files(root, files):
     if LEGACY not in files:
-        return
+        from tests.liss_0606_history import authorized_absences
+
+        if LEGACY not in authorized_absences(root):
+            return
     files[LEGACY] = historical_ast(root)
     files[FACADE] = original_facade()
     for path in ADDED:

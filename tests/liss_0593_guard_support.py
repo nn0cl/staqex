@@ -128,11 +128,12 @@ def expected_sources():
 def source_shape(directory):
     directory = Path(directory)
     # Read all real artifacts on every call; cached inventories are not existence.
-    actual = {p: (directory / p).read_bytes() for p in SOURCES}
+    from tests.liss_0596_guard_support import owners
+
+    actual = {p: owners.semantic_source_bytes(directory, p) for p in SOURCES}
     pre = {p: evidence(p) for p in SOURCES}
     if actual == pre:
         return "pre"
-    from tests.liss_0596_guard_support import owners
     if owners.is_migrated_semantic(actual):
         actual = {p: owners.historical_bytes(directory, p) for p in SOURCES}
     assert actual == expected_sources(), "unauthorized/mixed semantic source shape"

@@ -97,9 +97,13 @@ def check_successors(root, frozen):
     owners = model.ADDED | migration.ADDED
     expected = owners | migration.CHANGED | {model.FACADE, model.LEGACY}
     assert {name.replace(".", "/") + ".py" for name in RETIRED} <= expected
+    from tests.liss_0606_history import authorized_absences
+
+    absent = authorized_absences(root)
     directories = {Path(p).parent for p in owners}
-    for path in sorted(expected):
+    for path in sorted(expected - absent):
         candidate = root / path
+        assert not candidate.is_symlink(), ("same-bytes-link", path)
         assert candidate.is_file(), ("missing", path)
         assert candidate.read_bytes() == (frozen / path).read_bytes(), ("changed", path)
     for directory in directories:

@@ -216,7 +216,13 @@ RETIREMENT_SHA = {
     "tests/test_liss_0592_serialization_red.py":
         "afd4da14ee1ab0e964fed6fcc4457d04d8e6fbfb248387219d5833328db2aeab",
 }
-TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA)
+R4_COPY_SHA = {
+    "tests/test_liss_0583_repair_boundary_migration_red.py":
+        "72f585c323f4284ca5b7aeff1573d31707aefc79275e94fc80863c27540e2d82",
+    "tests/test_liss_0585_tensor_guard_migration_red.py":
+        "5e9aeedb41e7379252e4eeca9775e0e6f6300d36ace0fdf1f8ff6f6a5e331765",
+}
+TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA)
 
 SEMANTIC = {
     "compiler/staqex/scientific_semantic/legacy.py",
@@ -231,17 +237,34 @@ def original(path):
 
 def historical_bytes(root, path):
     from tests import liss_0605_history as batch
-    data = batch.historical_bytes(root, path)
+    if path in CHANGED and not (Path(root) / path).exists():
+        from tests.liss_0606_history import historical_input
+
+        data = historical_input(root, path)
+    else:
+        data = batch.historical_bytes(root, path)
     if path == "tests/test_liss_0593_pure_families_red.py":
         # G01 compares with the version after 0605, not the earlier 0604 tree.
         if sha256(data).hexdigest() == "792206621aab587e3851de831d028472adc4babddb5ddd1b1f764dede9b6872b":
             return subprocess.check_output(
                 ["git", "show", f"fc468cbf2431bd2264d27ca31fb03c54b23fee24:{path}"], cwd=ROOT
             )
-    expected = CHANGED_SHA.get(path) or TESTS_SHA.get(path) or RETIREMENT_SHA.get(path)
+    expected = (
+        CHANGED_SHA.get(path) or TESTS_SHA.get(path)
+        or RETIREMENT_SHA.get(path) or R4_COPY_SHA.get(path)
+    )
     if expected and sha256(data).hexdigest() == expected:
         return original(path)
     return data
+
+
+def semantic_source_bytes(root, path):
+    """Read the assembly before the separate 0593 definition comparison."""
+    from tests.liss_0606_history import historical_input
+
+    if path in SEMANTIC:
+        return historical_input(root, path)
+    return (Path(root) / path).read_bytes()
 
 
 def is_migrated_semantic(files):
@@ -260,8 +283,10 @@ def owner_paths(root):
     assert present == ADDED, "partial owner migration"
     for path, digest in ADDED_SHA.items():
         assert sha256((root / path).read_bytes()).hexdigest() == digest, path
+    from tests.liss_0606_history import historical_input
+
     for path in CHANGED - SEMANTIC:
-        assert sha256((root / path).read_bytes()).hexdigest() == CHANGED_SHA[path], path
+        assert sha256(historical_input(root, path)).hexdigest() == CHANGED_SHA[path], path
     from tests.liss_0593_guard_support import source_shape
     source_shape(root)
     return present
@@ -272,6 +297,10 @@ def project_files(root, files):
         for path in ADDED:
             del files[path]
         for path in CHANGED - SEMANTIC:
+            files[path] = historical_bytes(root, path)
+        # 0593 owns the subsequent semantic projection. Preserve its input
+        # inventory only after owner_paths has validated the assembly.
+        for path in SEMANTIC - files.keys():
             files[path] = historical_bytes(root, path)
 
 

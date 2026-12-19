@@ -20,10 +20,12 @@ SUCCESSOR = "compiler/staqex/runtime/evaluation/tensor_binding.py"
 
 def copy_guarded_dependencies(origin, destination):
     """Preserve the historical manifest and separately copy a live successor."""
+    from tests.liss_0606_history import historical_input
+
     for path in repair.boundary()["readonly_sha256"]:
         target = destination / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((origin / path).read_bytes())
+        target.write_bytes(historical_input(origin, path))
     successor = origin / SUCCESSOR
     if successor.is_file():
         target = destination / SUCCESSOR

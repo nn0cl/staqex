@@ -162,9 +162,86 @@ def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
+# Reviewed whole-file identities for R4. Keep the original five-reader
+# aggregate independent of the working tree, including the two unchanged readers.
+READER_BASE = "5faaec8c52b130a9619ef12736d4cf12027bae82"
+REVIEWED_READERS = {
+    "tests/test_liss_0583_repair_boundary_migration_red.py":
+        "72f585c323f4284ca5b7aeff1573d31707aefc79275e94fc80863c27540e2d82",
+    "tests/liss_0604_ast_support.py":
+        "f56c67ee15603234c06fdd4448f4b761854eea44bbb16ad66d43620a5ef0a0df",
+    "tests/liss_0604_history.py":
+        "740bac0b8b20e7a52ecf1b12baf40a4bf8540c4950e34052d19941ea469fa94f",
+}
+
+
+# R5-07: pin the proposed source edits before Green, independently of the
+# reader under test. Only the inverse is used for the C01 comparison.
+R5_READER = "tests/liss_0604_history.py"
+R5_EDITS = (
+    (
+        b"TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA)\n",
+        b'R4_COPY_SHA = {\n'
+        b'    "tests/test_liss_0583_repair_boundary_migration_red.py":\n'
+        b'        "72f585c323f4284ca5b7aeff1573d31707aefc79275e94fc80863c27540e2d82",\n'
+        b'    "tests/test_liss_0585_tensor_guard_migration_red.py":\n'
+        b'        "5e9aeedb41e7379252e4eeca9775e0e6f6300d36ace0fdf1f8ff6f6a5e331765",\n'
+        b'}\n'
+        b"TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA)\n",
+    ),
+    (
+        b"    expected = CHANGED_SHA.get(path) or TESTS_SHA.get(path) or RETIREMENT_SHA.get(path)\n",
+        b"    expected = (\n"
+        b"        CHANGED_SHA.get(path) or TESTS_SHA.get(path)\n"
+        b"        or RETIREMENT_SHA.get(path) or R4_COPY_SHA.get(path)\n"
+        b"    )\n",
+    ),
+)
+
+
+def r4_reader_bytes(data):
+    for before, after in R5_EDITS:
+        assert data.count(after) == 1, "missing or repeated R5 reader edit"
+        data = data.replace(after, before, 1)
+    return data
+
+
 def verify_inputs(root, paths, expected):
-    inputs = [(p, hashlib.sha256((root / p).read_bytes()).hexdigest()) for p in sorted(paths)]
+    inputs = []
+    for path in sorted(paths):
+        data = (root / path).read_bytes()
+        if expected == READER_INPUTS and path in REVIEWED_READERS:
+            if path == R5_READER:
+                data = r4_reader_bytes(data)
+            assert hashlib.sha256(data).hexdigest() == REVIEWED_READERS[path], path
+            data = git("show", f"{READER_BASE}:{path}")
+        inputs.append((path, hashlib.sha256(data).hexdigest()))
     assert digest(inputs) == expected, "unreviewed import inputs"
+
+
+def test_r5_07_reader_rejects_incomplete_or_unrelated_edits(tmp_path):
+    for path in PATH_READERS:
+        target = tmp_path / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes((ROOT / path).read_bytes())
+    reader = tmp_path / R5_READER
+    data = reader.read_bytes()
+    # Exercise the proposed shape in an inert copy during both Red and Green.
+    if hashlib.sha256(data).hexdigest() == REVIEWED_READERS[R5_READER]:
+        for before, after in R5_EDITS:
+            assert data.count(before) == 1
+            data = data.replace(before, after, 1)
+    reader.write_bytes(data)
+    verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    for before, after in R5_EDITS:
+        for replacement in (before, after + after, after + b"# drift\n"):
+            reader.write_bytes(data.replace(after, replacement, 1))
+            with pytest.raises(AssertionError):
+                verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    reader.unlink()
+    with pytest.raises(FileNotFoundError) as missing:
+        verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    assert Path(missing.value.filename) == reader
 
 
 def verify_observations(rows, sites):
@@ -277,9 +354,14 @@ def test_r3_exact_test_inventory(monkeypatch):
 
     before = set(git("ls-tree", "-r", "--name-only", support.BASE, "tests").decode().splitlines())
     additions = {"tests/liss_0606_retirement_support.py", "tests/test_liss_0606_legacy_retirement.py"}
-    expected = before | additions
+    previous = "5faaec8c52b130a9619ef12736d4cf12027bae82"
+    accepted = set(git("ls-tree", "-r", "--name-only", previous, "tests").decode().splitlines())
+    assert len(before) == 754 and len(accepted) == 756
+    assert accepted == before | additions
+    history = {"tests/liss_0606_history.py", "tests/test_liss_0606_history.py"}
+    expected = accepted | history
     actual = set(git("ls-files", "--cached", "--others", "--exclude-standard", "tests").decode().splitlines())
-    assert len(before) == 754 and len(expected) == 756
+    assert len(expected) == 758
     assert actual == expected
     assert all((ROOT / path).is_file() for path in expected)
     old = set(guard.baseline()["test_paths"])
@@ -287,7 +369,7 @@ def test_r3_exact_test_inventory(monkeypatch):
 
     extra = {"tests/unexpected_0606.py"}
     cases = [expected | extra, expected - {min(old)}]
-    for path in additions:
+    for path in additions | history:
         cases.extend([expected - {path}, (expected - {path}) | extra])
     for listing in cases:
         with monkeypatch.context() as patch:
@@ -405,7 +487,11 @@ def audit_dynamic(paths, output):
             ))
         else:
             args.append(path)
-    assert pytest.main(["-q", "--tb=line", *args]) == 0
+    from tests.liss_0606_history import CompletedSelection
+
+    selection = CompletedSelection()
+    assert pytest.main(["-q", "--tb=line", *args], plugins=[selection]) == 0
+    selection.verify()
     assert not guard.attempts and not support.RETIRED.intersection(sys.modules)
     assert set(events) == sites, sites - events.keys()
     Path(output).write_text(json.dumps(

@@ -71,6 +71,8 @@ APPROVED_FACADE_IMPORT_ALIASES = {
     "parse_module_info": "_parse_module_info",
 }
 NEW_TESTS = {
+    "tests/liss_0606_history.py",
+    "tests/test_liss_0606_history.py",
     "tests/liss_0606_retirement_support.py",
     "tests/test_liss_0606_legacy_retirement.py",
     "tests/liss_0605_history.py",
@@ -158,6 +160,9 @@ def historical_carrier_bytes(root: Path, path: str, data: bytes) -> bytes:
     assert requested.is_file(), f"carrier artifact missing: {path}"
     assert requested.read_bytes() == data, f"carrier bytes changed while reading: {path}"
     original = evidence(baseline()["carriers"][path])
+    if path == "tests/test_liss_0585_tensor_guard_migration_red.py" and sha(data) == owners.R4_COPY_SHA[path]:
+        assert owners.original(path) == original, f"carrier 04 baseline mismatch: {path}"
+        return original
     if path == INVENTORY_CARRIER and data == carrier_after(path):
         assert sha(data) == INVENTORY_CARRIER_SHA256, "carrier 16 candidate SHA changed"
         return original
