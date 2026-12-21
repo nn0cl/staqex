@@ -15,6 +15,8 @@ from tests import test_liss_0585_tensor_guard_migration_red as tensor
 
 def dependency_root(destination):
     """Copy only real manifest closures; these roots are never imported."""
+    from tests.liss_0606_history import historical_input
+
     paths = set(repair.baseline()["production_paths"])
     paths.update(tensor.repair.boundary()["readonly_sha256"])
     paths.update(inherited.baseline()["readonly_sha256"])
@@ -25,7 +27,7 @@ def dependency_root(destination):
     for path in paths:
         target = destination / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(repair.ROOT / path, target)
+        target.write_bytes(historical_input(repair.ROOT, path))
     from tests.liss_0591_guard_support import copy_parser_dependencies, make_shape
     copy_parser_dependencies(repair.ROOT, destination)
     make_shape(destination, False, origin=repair.ROOT)

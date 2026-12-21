@@ -117,7 +117,7 @@ def test_f01_f05_sole_owner_contains_the_complete_original_algorithm(name):
     destination = guard.ROOT / guard.FUNCTIONS[name]
     raw = destination.read_bytes()
     assert guard.definition(raw, name) == guard.definition(guard.evidence(guard.LEGACY), name), "family still delegates instead of owning the algorithm"
-    legacy = (guard.ROOT / guard.LEGACY).read_bytes()
+    legacy = legacy_history_input()
     assert not any(isinstance(n, ast.FunctionDef) and n.name == name for n in ast.parse(legacy).body)
     owner = importlib.import_module("compiler.staqex.scientific_semantic." + destination.stem)
     retained = importlib.import_module(ASSEMBLY)
@@ -350,7 +350,8 @@ def test_f06_other_production_and_original_non_target_bodies_are_frozen():
         assert siblings <= actual_paths & residual_successors
         expected_residual_count += 6
     assert len(residual_successors) == expected_residual_count
-    assert (set(guard.baseline()["production_sha256"])
+    from tests.liss_0606_history import source_absences
+    assert ((set(guard.baseline()["production_sha256"]) - source_absences(guard.ROOT))
             | expected_successors | residual_successors
             | residual.ast_history.model_paths(guard.ROOT)
             | residual.owners.owner_paths(guard.ROOT)
@@ -370,3 +371,9 @@ def test_f10_no_production_test_guard_or_historical_fixture_edit_during_red():
     for path in guard.CARRIERS:
         data = (guard.ROOT / path).read_bytes()
         assert guard.historical_carrier_bytes(guard.ROOT, path, data) == guard.evidence(path)
+
+
+def legacy_history_input():
+    from tests.liss_0606_history import historical_input
+
+    return historical_input(guard.ROOT, guard.LEGACY)

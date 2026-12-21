@@ -243,10 +243,25 @@ def carrier_after(path, *, include_liss0596=True):
     return replace_once(data, old, new)
 
 
+def prior_inventory_reader(path, data):
+    if path != CARRIERS[1] or sha(data) != "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9":
+        return data
+    current = (
+        b"    missing = _residual.history.source_absences(directory)\n"
+        b'    assert paths - parser_context == expected - missing, "unexpected production path"\n'
+    )
+    original = b'    assert paths - parser_context == expected, "unexpected production path"\n'
+    data = replace_once(data, current, original)
+    assert sha(data) == LISS_0596_LIVE_CARRIER_SHA256[path]
+    return data
+
+
 def historical_carrier_bytes(directory, path, data, *, rejection_message="unauthorized carrier edit"):
     requested = Path(directory) / path
     assert requested.read_bytes() == data, "requested carrier missing/changed"
-    from tests.liss_0596_guard_support import owners
+    from tests.liss_0596_guard_support import history, owners
+    data = prior_inventory_reader(path, data)
+    data = history.prior_operator_test(path, data)
     if path in owners.TESTS:
         data = owners.historical_bytes(directory, path)
     if (
@@ -288,6 +303,7 @@ def reviewed_liss0593_carrier_bytes(directory, path, data):
     requested = Path(directory) / path
     assert requested.read_bytes() == data, "requested carrier missing/changed"
     assert path in CARRIERS, f"unreviewed LISS-0593 carrier path: {path}"
+    data = prior_inventory_reader(path, data)
     assert (
         sha(data) in liss0596_carrier_hashes(path)
         or data == carrier_after(path)

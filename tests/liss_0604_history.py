@@ -222,7 +222,8 @@ R4_COPY_SHA = {
     "tests/test_liss_0585_tensor_guard_migration_red.py":
         "5e9aeedb41e7379252e4eeca9775e0e6f6300d36ace0fdf1f8ff6f6a5e331765",
 }
-TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA)
+R6_COPY = "tests/test_liss_0592_guard_migration_red.py"
+TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA) | {R6_COPY}
 
 SEMANTIC = {
     "compiler/staqex/scientific_semantic/legacy.py",
@@ -243,7 +244,27 @@ def historical_bytes(root, path):
         data = historical_input(root, path)
     else:
         data = batch.historical_bytes(root, path)
+    if path == R6_COPY and sha256(data).hexdigest() == (
+        "fc7805027e4d226a12f89c07f1d7c25e164ca2152c096a789d88e72b2cbe94b0"
+    ):
+        return original(path)
     if path == "tests/test_liss_0593_pure_families_red.py":
+        if sha256(data).hexdigest() == (
+            "4d2dca7741d920e79d70af3890b8575492de0219a9bf0e3816b58275bea757d6"
+        ):
+            updated = (
+                b"    from tests.liss_0606_history import source_absences\n"
+                b'    assert ((set(guard.baseline()["production_sha256"]) - source_absences(guard.ROOT))\n'
+            )
+            assert data.count(updated) == 1, path
+            data = data.replace(updated, b'    assert (set(guard.baseline()["production_sha256"])\n', 1)
+            assert sha256(data).hexdigest() == "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120"
+        if sha256(data).hexdigest() == (
+            "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120"
+        ):
+            data = subprocess.check_output(
+                ["git", "show", f"1ccb75fd049f0e7223349fa3bd2b3876132b1297:{path}"], cwd=ROOT
+            )
         # G01 compares with the version after 0605, not the earlier 0604 tree.
         if sha256(data).hexdigest() == "792206621aab587e3851de831d028472adc4babddb5ddd1b1f764dede9b6872b":
             return subprocess.check_output(

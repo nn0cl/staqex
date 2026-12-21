@@ -326,7 +326,8 @@ def production_paths(directory, paths):
         set(baseline()["production_paths"])
         | successors | residual_successors | class_body_successors | operator_helpers
     )
-    assert paths - parser_context == expected, "unexpected production path"
+    missing = _residual.history.source_absences(directory)
+    assert paths - parser_context == expected - missing, "unexpected production path"
     # Keep the predecessor API's historical inventory as its return value;
     # the successor paths are validated here and exposed separately.
     return set(baseline()["production_paths"])

@@ -178,10 +178,14 @@ def full_guard_root(destination, shape):
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "compiler", "tests"],
         cwd=guard.ROOT, text=True,
     ).splitlines()
+    from tests.liss_0606_history import authorized_absences, historical_input
+
+    # This complete historical fixture includes compiler and tests only.
+    paths.extend(sorted(authorized_absences(guard.ROOT)))
     for relative in paths:
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(guard.ROOT / relative, target)
+        target.write_bytes(historical_input(guard.ROOT, relative))
     make_shape(destination, shape)
     for path in guard.CARRIERS:
         carrier = guard.carrier_after(path)
@@ -655,7 +659,7 @@ def test_g01_g06_production_and_original_consumer_contracts_remain_fixed():
     assert original_test.count(old_inventory) == 1, "ambiguous follow-on inventory anchor"
     expected_test = original_test.replace(old_inventory, new_inventory, 1)
     assert (guard.ROOT / old_test).read_bytes() == expected_test
-    prefix = b"".join(Path(__file__).read_bytes().splitlines(keepends=True)[:231])
+    prefix = r6_reviewed_prefix(Path(__file__).read_bytes())
     assert guard.sha(prefix) == "4366338f72aa9b3a8dc2fb8856ecd30a64b4b80e1e7d55b57c38f561996418b8"
 
 
@@ -687,10 +691,10 @@ def test_g05_live_generator_and_installed_caller_match_exact_repaired_bytes():
     assert guard.sha(expected_0595) == guard.LISS_0595_CARRIER_SHA256
     # The independent 0593/0595/0596 generator layers stay pinned separately.
     assert guard.sha(expected_0596) == "3b7c3f8c132410aaeeea27b2101645fdb9b3ec43b016927b51250a7093f480e9"
-    # The accepted Phase 1 carrier correction is a separately reviewed exact
-    # shape; it is deliberately not folded into the older generator fixture.
     assert guard.sha(guard.carrier_after(path)) == "dc150dad94dce3e473dc952a3dcb817840449dfef93754bd1a4a4bd416369257"
-    actual_0596 = (guard.ROOT / path).read_bytes()
+    installed = (guard.ROOT / path).read_bytes()
+    assert guard.sha(installed) == "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9"
+    actual_0596 = guard.prior_inventory_reader(path, installed)
     assert guard.sha(actual_0596) == guard.LISS_0596_LIVE_CARRIER_SHA256[path]
 
 
@@ -932,3 +936,55 @@ def g_original_consumer_mutations(root, checks, old92, primary):
     old_test.write_bytes(old_test.read_bytes() + b"\n# forbidden old-test mutation\n")
     with pytest.raises(AssertionError):
         old92.test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged()
+
+
+def r6_reviewed_prefix(data):
+    """Undo exactly the four inserted lines and one replaced F09 copy."""
+    prefix = b"".join(data.splitlines(keepends=True)[:235])
+    before = b"    ).splitlines()\n"
+    after = b"    make_shape(destination, shape)\n"
+    loop = (
+        b"    for relative in paths:\n"
+        b"        target = destination / relative\n"
+        b"        target.parent.mkdir(parents=True, exist_ok=True)\n"
+    )
+    extra = (
+        b"    from tests.liss_0606_history import authorized_absences, historical_input\n\n"
+        b"    # This complete historical fixture includes compiler and tests only.\n"
+        b"    paths.extend(sorted(authorized_absences(guard.ROOT)))\n"
+    )
+    read = b"        target.write_bytes(historical_input(guard.ROOT, relative))\n"
+    copy = b"        shutil.copyfile(guard.ROOT / relative, target)\n"
+    reviewed = before + extra + loop + read + after
+    assert prefix.count(reviewed) == 1, "unexpected full_guard_root layout"
+    original = prefix.replace(reviewed, before + loop + copy + after, 1)
+    assert len(original.splitlines()) == 231
+    return original
+
+
+def test_r6_a06_frozen_prefix_independent_of_family_projection():
+    data = Path(__file__).read_bytes()
+    frozen = subprocess.check_output(
+        ["git", "show", "1ccb75fd049f0e7223349fa3bd2b3876132b1297:tests/test_liss_0593_guard_composition_red.py"],
+        cwd=guard.ROOT,
+    )
+    expected = b"".join(frozen.splitlines(keepends=True)[:231])
+    assert guard.sha(expected) == "4366338f72aa9b3a8dc2fb8856ecd30a64b4b80e1e7d55b57c38f561996418b8"
+    assert r6_reviewed_prefix(data) == expected
+    for altered in (data.replace(b"paths.extend", b"paths.append", 1),
+                    data.replace(b"historical_input", b"changed_input", 1),
+                    b"# drift\n" + data, data.replace(b"\n", b"\r\n")):
+        with pytest.raises(AssertionError):
+            assert r6_reviewed_prefix(altered) == expected
+
+
+def test_r6_a06_reject_same_length_move_after_copy():
+    data = Path(__file__).read_bytes()
+    start = data.index(b"    from tests.liss_0606_history import authorized_absences", data.index(b"def full_guard_root("))
+    loop = data.index(b"    for relative in paths:", start)
+    end = data.index(b"    make_shape(destination, shape)", loop)
+    moved = data[:start] + data[loop:end] + data[start:loop] + data[end:]
+    assert moved != data and len(moved) == len(data)
+    assert len(moved.splitlines()) == len(data.splitlines())
+    with pytest.raises(AssertionError, match="unexpected full_guard_root layout"):
+        r6_reviewed_prefix(moved)

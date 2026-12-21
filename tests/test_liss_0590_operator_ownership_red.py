@@ -5,7 +5,7 @@ import hashlib
 import importlib
 from tests.liss_0591_guard_support import parser_context_paths, unitarity_source_paths
 from tests import liss_0596_guard_support as residual
-
+from tests.liss_0606_history import source_absences
 from compiler.staqex.typecheck import TypeChecker, Ty
 from tests import liss_0590_guard_support as guard
 
@@ -61,7 +61,7 @@ def test_o07_original_facade_bytes_and_other_production_are_preserved():
         | class_body_successors
         | residual.operator_helper_paths(guard.ROOT)
     )
-    assert set(evidence["production_paths"]) <= paths
+    assert set(evidence["production_paths"]) - source_absences(guard.ROOT) <= paths
 
 
 def test_o07_previous_real_public_exports_remain_available():

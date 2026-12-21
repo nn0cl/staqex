@@ -3,8 +3,8 @@
 ## Metadata
 
 - Local issue ID: LISS-0606
-- Status: History migration R5 Phase 2 Green, commit verification authorized
-- Phase: Feature Path / R5 Phase 2 Green, commit verification authorized
+- Status: History migration R6 Phase 2 Green on worktree, local commit and SHA verification authorized
+- Phase: Feature Path / R6 Phase 2 Green on worktree, local commit and SHA verification authorized
 - Type / priority: compatibility / P1
 - Initial planning size: M
 - Current planning size: M
@@ -104,3 +104,39 @@ compiler/staqex/ 相対。製品の静的import元と通常試験での旧名ロ
 2026-12-19 LISS-0606 [R5 Phase 2 Green検証](../collaboration/reviews/2026-12-19-liss-0606-history-r5-phase2-verification.md)。人間が補助3件の実装再開・全blocking検証を承認。対象187件、通常全3910件、仕様161件、一時複製のsanity 14項目成功。次はローカルコミット・実SHA再検証の承認待ち。旧8件を維持。
 
 2026-12-20 LISS-0606 R5。人間がローカルコミットと実SHAでの全blocking再検証を承認。検証結果はコミット後の実行記録で確認する。Phase 3の9構成予行、旧8件の削除、外部配送は含まない。
+
+2026-12-20 LISS-0606 [R5 Phase 3レビュー・9構成予行](../collaboration/reviews/2026-12-20-liss-0606-history-r5-phase3-absence-review.md)。人間の承認で実施。親1ccb75fdは3910成功。一括不在で164失敗・168準備エラー。H11未達、旧8件維持。次は申告元識別と残存読取の一括調査・Phase 0設計の範囲判断。
+
+2026-12-20 LISS-0606 [R6 Phase 0設計](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase0.md)。人間が調査・設計開始を承認。既存9構成の記録を照合。人間がR6-01–09と最大10ファイルの修復方針をPhase 0で受入れ。Phase 1 Red実行は別途承認待ち。
+
+2026-12-20 LISS-0606 [R6 Phase 1 Red実行結果](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase1-red.md)。人間が受入試験作成と既存入力準備修正を承認。7試験ファイルを変更、258件中231成功、新規20失敗、既存7失敗。次はテストレビュー実施承認。旧8件維持。
+
+2026-12-20 LISS-0606 [R6 Phase 1 Redレビュー・既存7失敗の調査](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase1-review.md)。人間の実施承認で再検証。258 IDの成否一致、231成功・27失敗。拒否理由、複製後変異、子のID照合、履歴固定比較の補正が必要。受入れ保留。次は0604履歴補助1件追加を含む最大11件のPhase 0補足設計判断。旧8件維持。
+
+2026-12-20 LISS-0606 [R6 Phase 0補足設計](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase0-amendment.md)。人間が一括修復範囲、0604履歴補助を含む最大11件と設計開始を承認。同日、人間がA01–A08と最大11ファイルの修復方針を受入れ。Phase 1補正実行は別承認。旧8件維持。
+
+2026-12-20 LISS-0606 [R6 Phase 1 Red補正と再実行](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase1-correction.md)。人間の承認で3試験ファイルを補正。前回258 IDを維持し26件追加、235成功・49失敗。次は再レビュー実施承認。旧8件維持。
+
+2026-12-20 LISS-0606 [R6 A01–A08再レビュー](../collaboration/reviews/2026-12-20-liss-0606-history-r6-phase1-rereview.md)。人間の再レビュー実施承認。284件の成否一致、235成功・49失敗。A07の無変更となる負例を確認、A06の位置照合も補強推奨。受入れ保留。次は範囲内の試験2件の補正・再実行判断。旧8件維持。
+
+2026-12-20 LISS-0606 [R6 A06・A07補正と再レビュー](../collaboration/reviews/2026-12-20-liss-0606-history-r6-a06-a07-rereview.md)。人間の承認で2試験ファイルを補正。前回284件の成否一致、追加3件成功。238成功・49 Red。指摘解消。人間が補正済みテストと再レビュー結果をPhase 1 Redとして受入れ。Phase 2 Green実装は別途承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [R6 Phase 2実装と全blocking](../collaboration/reviews/2026-12-21-liss-0606-history-r6-phase2-verification.md)。補助4件の実装を人間が承認。重点285/287、全件3975/3977成功。C01の単独・一括不在でO07とF06が失敗。Green未達。次は残存依存の範囲追加・Phase 0補足設計判断。旧8件維持。
+
+2026-12-21 LISS-0606 [R6 O07・F06補足設計](../collaboration/reviews/2026-12-21-liss-0606-history-r6-inventory-phase0.md)。人間が調査・設計を承認。Phase 2は2失敗で中断中。同日、人間がI01–I10と最大14ファイルの修復方針をPhase 0で受入れ。設計時SHA-256は14/14一致。Phase 1実行は別判断。旧8件は維持。
+
+2026-12-21 LISS-0606 [I01–I10 Phase 1 Red実行記録](../collaboration/reviews/2026-12-21-liss-0606-history-r6-inventory-phase1-red.md)。人間の実行承認に基づき5試験ファイルを変更。319件中291成功・28失敗。旧8件維持。次はテストレビュー実施承認。受入れとPhase 2再開は別判断。
+
+2026-12-21 LISS-0606 [I01–I10 Redレビュー](../collaboration/reviews/2026-12-21-liss-0606-history-r6-inventory-phase1-review.md)。R1–R3の試験1ファイル補正・再実行・再レビュー承認待ち。受入れ保留。旧8件維持。
+
+2026-12-21 LISS-0606 [I01–I10 R1–R3再レビュー](../collaboration/reviews/2026-12-21-liss-0606-history-r6-inventory-phase1-rereview.md)。承認された1試験ファイルを補正。追加13成功、重点332件中304成功・28 Red。既存319件の成否不変。同日、人間が補正済みRedと再レビュー結果を受入れ（試験SHA-256 cd59db8dfd2297a5ae5fc7be3902832a420c4828b5c71649aa914db14c53e2cd）。Phase 2 Green実装再開・全blocking検証の承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [I01–I10 Phase 2検証](../collaboration/reviews/2026-12-21-liss-0606-history-r6-inventory-phase2.md)。補助3件で19件解消、重点323/332、全体4013/4022。既存の読取元固定と競合。Phase 1試験1件の補正・再実行・再レビュー承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [0591・0604読取元固定の補正と再レビュー](../collaboration/reviews/2026-12-21-liss-0606-history-r6-reader-phase1-rereview.md)。承認済み試験1件を補正。重点325/336成功、既存332件の成否不変。別複製の候補で11失敗を含む21件成功。同日、人間が0591・0604読取元固定の補正済みRedと再レビュー結果を受入れ。補助3件のPhase 2実装再開・全blocking検証は別承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [読取元Phase 2検証](../collaboration/reviews/2026-12-21-liss-0606-history-r6-reader-phase2.md)。重点336件成功、全体4025/4026。11件解消、G05の旧版直接比較で新規1失敗。G05とC01の試験2件補正・再実行・再レビュー承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [G05・C01補正と再レビュー](../collaboration/reviews/2026-12-21-liss-0606-history-r6-g05-c01-phase1-rereview.md)。承認済み試験2件を補正し重点338/338成功。同日、人間がG05・C01の補正済み試験と再レビュー結果を受入れ。Phase 2 Greenの全blocking再検証は承認待ち。旧8件維持。
+
+2026-12-21 LISS-0606 [G05・C01補正後のPhase 2 Green](../collaboration/reviews/2026-12-21-liss-0606-history-r6-g05-c01-green.md)。未コミット状態で重点338/338、全体4027/4027、仕様161/161、sanity 14/14成功。同日、ローカルコミットと実SHAでの全blocking再検証を人間が承認。全9構成の予行は別工程。旧8件維持。

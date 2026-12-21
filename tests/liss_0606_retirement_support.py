@@ -22,6 +22,7 @@ NAMES = (
     "backend.qasm.lowering.legacy", "runtime.evaluation.legacy_control_binding",
 )
 RETIRED = {PREFIX + name for name in NAMES}
+RETIRED_PATHS = frozenset(name.replace(".", "/") + ".py" for name in RETIRED)
 PUBLIC = (
     "ast_nodes", "hir", "finite_binder", "quantum_semantic_ir", "pipeline",
     "scientific_semantic_ir", "backend.qasm.lower", "runtime.evaluation.compatibility",
@@ -96,7 +97,7 @@ def check_successors(root, frozen):
 
     owners = model.ADDED | migration.ADDED
     expected = owners | migration.CHANGED | {model.FACADE, model.LEGACY}
-    assert {name.replace(".", "/") + ".py" for name in RETIRED} <= expected
+    assert RETIRED_PATHS <= expected
     from tests.liss_0606_history import authorized_absences
 
     absent = authorized_absences(root)

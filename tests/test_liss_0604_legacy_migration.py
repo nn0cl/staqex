@@ -250,11 +250,13 @@ for name in sys.argv[2:]:
 def test_remaining_history_requires_complete_migration(tmp_path, mutation):
     from tests import liss_0604_history as history
 
+    from tests.liss_0606_history import historical_input
+
     fingerprint = "compiler/staqex/scientific_semantic/fingerprint.py"
     for path in history.ADDED | history.CHANGED | {fingerprint}:
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / path).read_bytes())
+        target.write_bytes(historical_input(ROOT, path))
     assert history.owner_paths(tmp_path) == history.ADDED
     path = sorted(history.ADDED)[0]
     if mutation == "missing":

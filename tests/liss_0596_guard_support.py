@@ -16,6 +16,7 @@ import tempfile
 from tests import liss_0604_ast_support as ast_history
 from tests import liss_0604_history as owners
 from tests import liss_0605_history as batch
+from tests import liss_0606_history as history
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1493,11 +1494,36 @@ def _production_files(root: Path) -> dict[str, bytes]:
     }
 
 
+def _is_live_package_copy(root, actual):
+    """A full live mirror has no receipt and must match every source byte."""
+    from tests.liss_0606_retirement_support import RETIRED_PATHS
+    from tests.liss_0606_history import source_absences
+
+    if root.resolve() == ROOT.resolve() or (root / ".git").exists():
+        return False
+    missing = RETIRED_PATHS.difference(actual)
+    if not missing or missing != source_absences(ROOT):
+        return False
+    # Preserve the original partial-owner diagnostic before comparing sets.
+    residual_helper_paths(root)
+    live = _production_files(ROOT)
+    assert actual.keys() == live.keys(), {
+        "missing": sorted(live.keys() - actual.keys()),
+        "unexpected": sorted(actual.keys() - live.keys()),
+    }
+    for path, data in actual.items():
+        assert not (root / path).is_symlink() and data == live[path], path
+    return True
+
+
 def assert_successor_inventory(root: Path = ROOT) -> set[str]:
     """Require the accepted 25-path layer plus none or all 16 class-body paths."""
     record = baseline()
     root = Path(root)
     actual = _production_files(root)
+    if _is_live_package_copy(root, actual):
+        # Perform the historical comparison on its authorized source only.
+        return assert_successor_inventory(ROOT)
     ast_history.project_files(root, actual)
     owners.project_files(root, actual)
     batch.project_files(root, actual)
@@ -1568,16 +1594,27 @@ def expected_successor_paths(root: Path = ROOT) -> set[str]:
     return expected | residual_helper_paths(root)
 
 
+def _copy_history_package(source, destination):
+    """Construct a fresh, complete predecessor fixture, never repair a copy."""
+    from tests.liss_0606_history import historical_input, source_absences
+
+    package = destination / "compiler/staqex"
+    package.mkdir(parents=True)
+    for path in source_absences(source):
+        target = destination / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(historical_input(source, path))
+    shutil.copytree(
+        source / "compiler/staqex", package, dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__", ".DS_Store", "*.pyc"),
+    )
+
+
 def write_successor_shape(root: Path) -> Path:
     """Build a structural post-shape fixture without implementing behavior."""
     root = Path(root)
-    source_package = ROOT / "compiler/staqex"
     target_package = root / "compiler/staqex"
-    shutil.copytree(
-        source_package,
-        target_package,
-        ignore=shutil.ignore_patterns("__pycache__", ".DS_Store", "*.pyc"),
-    )
+    _copy_history_package(ROOT, root)
 
     record = baseline()
     # Reconstruct the predecessor before projecting the successor. The live
@@ -1793,13 +1830,7 @@ def predecessor_source_root(root: Path = ROOT):
     complete_successor = shape == "post" or _is_addon_predecessor(root)
     with tempfile.TemporaryDirectory(prefix="liss0596-predecessor-") as temp:
         destination = Path(temp)
-        source_package = root / "compiler/staqex"
-        target_package = destination / "compiler/staqex"
-        shutil.copytree(
-            source_package,
-            target_package,
-            ignore=shutil.ignore_patterns("__pycache__", ".DS_Store", "*.pyc"),
-        )
+        _copy_history_package(root, destination)
         for path, fixture in baseline()["predecessor_sources"].items():
             source = root / path
             candidate = ROOT / path
@@ -1849,6 +1880,13 @@ def with_predecessor_projection(
         requested_path = args[0]
         if requested_path in batch.CHANGED_SHA or requested_path in batch.CALLER_SHA:
             return batch.historical_bytes(root, requested_path)
+        if requested_path in owners.SEMANTIC and not (root / requested_path).exists():
+            from tests import liss_0593_guard_support as semantic
+
+            if requested_path == semantic.LEGACY and requested_path in history.source_absences(root):
+                # Validate the entire historical shape before returning 0593 evidence.
+                semantic.source_shape(root)
+                return semantic.evidence(requested_path)
         if requested_path in owners.CHANGED - owners.SEMANTIC:
             return owners.historical_bytes(root, requested_path)
         if requested_path in (ast_history.LEGACY, ast_history.FACADE):

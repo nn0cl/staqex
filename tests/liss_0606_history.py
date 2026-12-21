@@ -1,6 +1,7 @@
 """History test observers and isolated rehearsal validation for LISS-0606."""
 
 REQUEST_ENV = "LISS_0606_REHEARSAL_FILE"
+HOST_ENV = "LISS_0606_REHEARSAL_HOST_FILE"
 
 
 class InvalidRehearsal(AssertionError):
@@ -131,16 +132,74 @@ def _git(root, *args):
         raise InvalidRehearsal("git", args) from error
 
 
+def _git_path(root, *args):
+    from pathlib import Path
+
+    return Path(_git(root, "rev-parse", "--path-format=absolute", *args)).resolve()
+
+
+def _host_anchor(root, request):
+    """The clone cannot infer its protected host from its own HEAD."""
+    import json
+    import os
+    from pathlib import Path
+
+    location = os.environ.get(HOST_ENV)
+    if not location:
+        raise InvalidRehearsal("anchor-missing", str(root))
+    try:
+        source = Path(location).resolve(strict=True)
+        if source.is_relative_to(root):
+            raise InvalidRehearsal("anchor", location)
+        anchor = json.loads(source.read_bytes())
+    except (OSError, ValueError) as error:
+        raise InvalidRehearsal("anchor", location) from error
+    if not isinstance(anchor, dict) or set(anchor) != set(request) | {"host", "common"}:
+        raise InvalidRehearsal("anchor", location)
+    for key in ("parent", "head", "root", "paths"):
+        if anchor[key] != request[key]:
+            raise InvalidRehearsal("anchor-" + key, anchor[key])
+    if not isinstance(anchor["host"], str):
+        raise InvalidRehearsal("anchor-host", anchor["host"])
+    host = Path(anchor["host"]).resolve()
+    if host == root and anchor["common"] == str(_git_path(root, "--git-common-dir")):
+        raise InvalidRehearsal("root", str(root))
+    if host == root or str(host) != anchor["host"] or _git_path(host, "--show-toplevel") != host:
+        raise InvalidRehearsal("anchor-host", anchor["host"])
+    common = _git_path(host, "--git-common-dir")
+    if str(common) != anchor["common"]:
+        raise InvalidRehearsal("anchor-common", anchor["common"])
+    if _git_path(root, "--git-common-dir") == common:
+        raise InvalidRehearsal("shared-common", str(root))
+    alternates = root / ".git/objects/info/alternates"
+    try:
+        references = alternates.read_text().splitlines()
+    except OSError as error:
+        raise InvalidRehearsal("host-objects", str(host)) from error
+    if references != [str(_git_path(host, "--git-path", "objects"))]:
+        raise InvalidRehearsal("host-objects", str(host))
+    if _git(host, "rev-parse", "HEAD") != request["parent"]:
+        raise InvalidRehearsal("host-head", request["parent"])
+    return host
+
+
 def _check_identity(root, request, allowed):
     from pathlib import Path
 
-    if (request["root"] != str(root) or root == Path(__file__).resolve().parents[1]
-            or not (root / ".git").is_dir() or (root / ".git").is_symlink()):
-        raise InvalidRehearsal("root", request["root"])
+    local = Path(__file__).resolve().parents[1]
     parent = request["parent"]
-    host = Path(__file__).resolve().parents[1]
-    if parent != BASE and parent != _git(host, "rev-parse", "HEAD"):
-        raise InvalidRehearsal("parent", parent)
+    if request["root"] != str(root) or not (root / ".git").is_dir() or (root / ".git").is_symlink():
+        raise InvalidRehearsal("root", request["root"])
+    if parent == BASE:
+        # Older, externally inspected fixtures never authorize their own root.
+        if root == local:
+            raise InvalidRehearsal("root", request["root"])
+    else:
+        if local != root and parent != _git(local, "rev-parse", "HEAD"):
+            raise InvalidRehearsal("parent", parent)
+        host = _host_anchor(root, request)
+        if local not in (host, root):
+            raise InvalidRehearsal("anchor-host", str(host))
     head = _git(root, "rev-parse", "HEAD")
     if request["head"] != head:
         raise InvalidRehearsal("head", request["head"])
@@ -199,9 +258,9 @@ def _read_request():
 
 
 def _validated_absences(root, request):
-    from tests.liss_0606_retirement_support import RETIRED
+    from tests.liss_0606_retirement_support import RETIRED_PATHS
 
-    allowed = {name.replace(".", "/") + ".py" for name in RETIRED}
+    allowed = RETIRED_PATHS
     _check_identity(root, request, allowed)
     paths = _paths(request["paths"], allowed)
     removed = _check_delta(root, paths, request["parent"])
@@ -223,6 +282,37 @@ def authorized_absences(root):
     return _validated_absences(Path(root).resolve(), request)
 
 
+def source_absences(root):
+    """Only the declared source may supply historical package inputs."""
+    from pathlib import Path
+
+    request = _read_request()
+    root = Path(root).resolve()
+    if request is None or request["root"] != str(root):
+        return set()
+    return _validated_absences(root, request)
+
+
+def prior_operator_test(path, data):
+    """Undo only the approved O07 inventory edit for historical consumers."""
+    from hashlib import sha256
+
+    if path != "tests/test_liss_0590_operator_ownership_red.py":
+        return data
+    if sha256(data).hexdigest() != "a3032b987da422886bb36251208189590473eb84e5c617bd78afac7c1440b3f6":
+        return data
+    edits = (
+        (b"from tests.liss_0606_history import source_absences\n", b"\n"),
+        (b'assert set(evidence["production_paths"]) - source_absences(guard.ROOT) <= paths',
+         b'assert set(evidence["production_paths"]) <= paths'),
+    )
+    for current, prior in edits:
+        assert data.count(current) == 1, path
+        data = data.replace(current, prior, 1)
+    assert sha256(data).hexdigest() == "d431ff7a1a9a56777a16f227403a79edeb9ca51920275a77af817eb505bd4a56"
+    return data
+
+
 def historical_input(root, path):
     import subprocess
     from pathlib import Path
@@ -232,8 +322,12 @@ def historical_input(root, path):
     if target.is_symlink():
         raise InvalidRehearsal("link", path)
     # A copied tree owns its bytes, including any deliberate deletions.
-    request = _read_request()
-    if request is not None and request["root"] == str(root.resolve()):
-        if path in _validated_absences(root.resolve(), request):
-            return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=root)
+    # Ordinary files require no historical authority. Never substitute for a
+    # missing non-legacy path, even inside a verified rehearsal.
+    from tests.liss_0606_retirement_support import RETIRED_PATHS
+
+    if path not in RETIRED_PATHS:
+        return prior_operator_test(path, target.read_bytes())
+    if path in source_absences(root):
+        return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=root)
     return target.read_bytes()

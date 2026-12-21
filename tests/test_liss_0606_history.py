@@ -1,6 +1,7 @@
 """H01–H12. Exercise actual history readers without removing checkout files."""
 
 import ast
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -495,3 +496,601 @@ def test_r5_06_carrier_04_checks_live_bytes_and_path(tmp_path):
         residual.historical_carrier_bytes(tmp_path, TENSOR, live)
     target.write_bytes(live)
     assert residual.historical_carrier_bytes(tmp_path, TENSOR, live) == base
+
+
+# R6: exercise the helper loaded by the actual clone, including before commit.
+R6_HOST_ENV = "LISS_0606_REHEARSAL_HOST_FILE"
+R5_SHA = "1ccb75fd049f0e7223349fa3bd2b3876132b1297"
+
+
+def fixture_commit(root, parent):
+    tree = git(root, "write-tree").decode().strip()
+    head = git(root, "-c", "user.name=History fixture", "-c", "user.email=test@example.invalid",
+               "commit-tree", tree, "-p", parent, "-m", "R6 isolated fixture").decode().strip()
+    git(root, "update-ref", "--no-deref", "HEAD", head)
+    assert not git(root, "status", "--porcelain")
+    return head
+
+
+@pytest.fixture(scope="module")
+def protected_parent(tmp_path_factory):
+    parent = tmp_path_factory.mktemp("r6-host") / "host"
+    git(ROOT, "clone", "--shared", "--no-checkout", "-q", str(ROOT), str(parent))
+    # The outer invocation may itself lack old files. Use an independent,
+    # complete R5 tree and stage only the reviewed test-side candidates.
+    git(parent, "read-tree", R5_SHA)
+    git(parent, "checkout-index", "-a")
+    names = (
+        "test_liss_0592_guard_migration_red", "test_liss_0593_pure_families_red",
+        "test_liss_0593_guard_composition_red", "test_liss_0596_residual_body_split_red",
+        "test_liss_0604_legacy_migration", "test_liss_0606_history",
+        "test_liss_0606_legacy_retirement", "liss_0606_history",
+        "liss_0606_retirement_support", "liss_0596_guard_support", "liss_0604_history",
+        "test_liss_0590_operator_ownership_red", "liss_0591_guard_support",
+        "liss_0593_guard_support",
+    )
+    allowed = {f"tests/{name}.py" for name in names}
+    assert len(allowed) == 14
+    tracked = git(ROOT, "ls-tree", "-r", "--name-only", R5_SHA, "tests").decode().splitlines()
+    changed = set(git(ROOT, "diff", "--name-only", R5_SHA, "--", "tests").decode().splitlines())
+    assert changed <= allowed <= set(tracked)
+    for relative in sorted(allowed):
+        shutil.copyfile(ROOT / relative, parent / relative)
+        git(parent, "add", "--", relative)
+    head = fixture_commit(parent, R5_SHA)
+    assert set(git(parent, "diff", "--name-only", R5_SHA, head).decode().splitlines()) == changed
+    for path in allowed:
+        assert git(parent, "show", f"{head}:{path}") == (ROOT / path).read_bytes()
+    return parent, head
+
+
+@pytest.fixture(scope="module", params=[OLD[:1], OLD], ids=["single", "all"])
+def shared_checkout(protected_parent, request, tmp_path_factory):
+    return make_rehearsal(*protected_parent, list(request.param), tmp_path_factory.mktemp("r6-rehearsal"))
+
+
+def make_rehearsal(host, parent, paths, directory):
+    root = directory / "clone"
+    anchor = dict(host=str(host.resolve()), common=str((host / ".git").resolve()),
+                  parent=parent, paths=paths)
+    git(host, "clone", "--shared", "--no-checkout", "-q", str(host), str(root))
+    git(root, "read-tree", parent)
+    git(root, "update-index", "--force-remove", "--", *paths)
+    git(root, "checkout-index", "-a")
+    head = fixture_commit(root, parent)
+    assert git(root, "diff", "--name-status", parent, head).decode().splitlines() == [
+        "D\t" + path for path in paths
+    ]
+    record = dict(root=str(root.resolve()), head=head, parent=parent, paths=paths)
+    return host, root, record, dict(anchor, head=head, root=record["root"])
+
+
+def r6_environment(tmp_path, record, anchor):
+    import os
+
+    env = os.environ.copy()
+    env.pop(history.REQUEST_ENV, None)
+    env.pop(R6_HOST_ENV, None)
+    for key, value in ((history.REQUEST_ENV, record), (R6_HOST_ENV, anchor)):
+        if value is not None:
+            receipt = tmp_path / (key + ".json")
+            receipt.write_text(json.dumps(value))
+            env[key] = str(receipt)
+    return env
+
+
+def probe_checkout(source, target, env):
+    script = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from tests import liss_0606_history as history
+assert Path(history.__file__).resolve().parents[1] == Path.cwd()
+try:
+    paths = history.authorized_absences(Path(sys.argv[1]))
+except history.InvalidRehearsal as error:
+    print(json.dumps(["rejected", *error.args]))
+else:
+    print(json.dumps(["accepted", sorted(paths)]))
+"""
+    return json.loads(subprocess.check_output(
+        [sys.executable, "-IB", "-c", script, str(target)], cwd=source, env=env,
+    ))
+
+
+def test_r6_01_02_parent_and_isolated_clone_agree(shared_checkout, tmp_path):
+    host, root, record, anchor = shared_checkout
+    env = r6_environment(tmp_path, record, anchor)
+    expected = ["accepted", record["paths"]]
+    assert probe_checkout(host, root, env) == expected
+    assert probe_checkout(root, root, env) == expected
+    assert probe_checkout(host, host, env) == ["rejected", "root", record["root"]]
+
+
+@pytest.mark.parametrize("fault", ["missing", "host", "common", "parent", "head", "root", "paths"])
+def test_r6_02_03_clone_rejects_unbound_authority(shared_checkout, tmp_path, fault):
+    host, root, record, anchor = shared_checkout
+    wrong = dict(host=str(root), common=str(root / ".git"), parent=record["head"],
+                 head=record["parent"], root=str(host), paths=[])
+    changed = None if fault == "missing" else {**anchor, fault: wrong[fault]}
+    env = r6_environment(tmp_path, record, changed)
+    target = str(root) if fault == "missing" else wrong[fault]
+    assert probe_checkout(root, root, env) == ["rejected", "anchor-" + fault, target]
+
+
+def test_r6_04_initial_history_is_not_a_copy_repair(shared_checkout, tmp_path):
+    host, root, record, anchor = shared_checkout
+    env = r6_environment(tmp_path, record, anchor)
+    script = """
+import sys
+from pathlib import Path
+root = Path.cwd()
+sys.path.insert(0, str(root))
+from tests.liss_0606_history import historical_input
+path, copy = sys.argv[1], Path(sys.argv[2])
+target = copy / path
+target.parent.mkdir(parents=True)
+data = historical_input(root, path)
+target.write_bytes(data + b"# drift")
+assert historical_input(copy, path) == data + b"# drift"
+target.unlink()
+try:
+    historical_input(copy, path)
+except FileNotFoundError as error:
+    assert Path(error.filename) == target
+else:
+    raise AssertionError("deleted copy was reconstructed")
+assert not target.exists() and not (root / path).exists()
+sys.stdout.buffer.write(data)
+"""
+    path = record["paths"][0]
+    result = subprocess.check_output(
+        [sys.executable, "-IB", "-c", script, path, str(tmp_path / "copy")], cwd=root, env=env,
+    )
+    assert result == git(host, "show", f"{BASE}:{path}")
+
+
+# Frozen R5 JUnit parameters, independent of the child collection.
+R6_CASES = {
+    "0591_guard_migration_red::test_b03_b07_real_readonly_copy_consumers_cross_eight_distinct_shapes": (
+        "[repair-pre-typecheck-pre-primary-pre]",
+        "[repair-pre-typecheck-pre-primary-post]",
+        "[repair-pre-typecheck-post-primary-pre]",
+        "[repair-pre-typecheck-post-primary-post]",
+        "[repair-post-typecheck-pre-primary-pre]",
+        "[repair-post-typecheck-pre-primary-post]",
+        "[repair-post-typecheck-post-primary-pre]",
+        "[repair-post-typecheck-post-primary-post]",
+    ),
+    "0592_guard_migration_red::test_r06_real_readonly_and_copy_consumers_cross_both_distinct_shapes": (
+        "[typecheck-pre-parser-pre]",
+        "[typecheck-pre-parser-post]",
+        "[typecheck-post-parser-pre]",
+        "[typecheck-post-parser-post]",
+    ),
+    "0593_pure_families_red::test_f01_f05_sole_owner_contains_the_complete_original_algorithm": (
+        "[semantic_fingerprint]",
+        "[build_inspection]",
+        "[build_rejection]",
+    ),
+    "0593_guard_composition_red::test_f09_real_frozen_loops_and_0592_test_cohort_on_copied_roots": (
+        "[pre]",
+        "[post]",
+    ),
+    "0593_guard_composition_red::test_g07_original_consumers_and_negative_controls_on_repaired_copied_roots": (
+        "[pre]",
+        "[post]",
+    ),
+    "0596_residual_body_split_red::test_c09_successor_inventory_rejects_unreviewed_source_shapes": (
+        "[missing]",
+        "[extra]",
+        "[changed-facade]",
+        "[changed-owner]",
+    ),
+    "0604_legacy_migration::test_remaining_history_requires_complete_migration": (
+        "[missing]",
+        "[drift]",
+        "[old]",
+    ),
+    "0606_legacy_retirement::test_c01_no_remaining_current_consumers": (
+        "",
+    ),
+}
+
+
+@pytest.mark.parametrize("node", list(R6_CASES))
+def test_r6_05_08_real_consumers_inside_clone(shared_checkout, tmp_path, node):
+    import xml.etree.ElementTree as xml
+
+    host, root, record, anchor = shared_checkout
+    env = r6_environment(tmp_path, record, anchor)
+    module, test = node.split("::")
+    path = f"tests/test_liss_{module}.py"
+    report = tmp_path / "consumer.xml"
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
+         f"--junitxml={report}", f"{path}::{test}"],
+        cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    check_consumer(node, result, xml.parse(report))
+    assert git(host, "rev-parse", "HEAD").decode().strip() == record["parent"]
+    assert not git(root, "status", "--porcelain")
+    assert all(not (root / path).exists() for path in record["paths"])
+
+
+def test_r6_a01_protected_alias(shared_checkout, tmp_path):
+    host, root, record, anchor = shared_checkout
+    alias = tmp_path / "host-alias"
+    alias.symlink_to(host, target_is_directory=True)
+    env = r6_environment(tmp_path, record, anchor)
+    for target in (host, alias):
+        assert probe_checkout(host, target, env) == ["rejected", "root", str(root)]
+        # Even matching the receipt to the protected checkout cannot authorize it.
+        bound = dict(record, root=str(target.resolve()))
+        protected = r6_environment(tmp_path, bound, dict(anchor, root=bound["root"]))
+        assert probe_checkout(host, target, protected) == ["rejected", "root", str(host)]
+        env = r6_environment(tmp_path, record, anchor)
+
+
+def test_r6_a01_common_directory_is_not_an_independent_clone(protected_parent, tmp_path):
+    host, parent = protected_parent
+    _, root, record, anchor = make_rehearsal(host, parent, list(OLD), tmp_path)
+    # A private HEAD and index with shared Git metadata, as in a linked checkout.
+    # Expose only the disposable host's objects; never modify the user's refs.
+    git(host, "fetch", "-q", "--no-write-fetch-head", str(root), record["head"])
+    (root / ".git/commondir").write_text(str(host / ".git") + "\n")
+    assert Path(git(root, "rev-parse", "--git-common-dir").decode().strip()).samefile(host / ".git")
+    assert git(root, "rev-parse", "HEAD").decode().strip() == record["head"]
+    env = r6_environment(tmp_path, record, anchor)
+    assert probe_checkout(host, root, env) == ["rejected", "shared-common", str(root)]
+
+
+def test_r6_a02_matching_sha_cannot_replace_host(shared_checkout, tmp_path):
+    host, root, record, anchor = shared_checkout
+    other = tmp_path / "other"
+    git(host, "clone", "--shared", "--no-checkout", "-q", str(host), str(other))
+    git(other, "read-tree", record["parent"])
+    git(other, "checkout-index", "-a")
+    assert git(other, "rev-parse", "HEAD") == git(host, "rev-parse", "HEAD")
+    changed = dict(anchor, host=str(other), common=str(other / ".git"))
+    env = r6_environment(tmp_path, record, changed)
+    assert probe_checkout(root, root, env) == ["rejected", "host-objects", str(other)]
+
+
+def test_r6_a02_moved_parent_head(protected_parent, tmp_path):
+    source, parent = protected_parent
+    host = tmp_path / "private-host"
+    git(source, "clone", "--shared", "--no-checkout", "-q", str(source), str(host))
+    git(host, "read-tree", parent)
+    git(host, "checkout-index", "-a")
+    _, root, record, anchor = make_rehearsal(host, parent, list(OLD), tmp_path)
+    env = r6_environment(tmp_path, record, anchor)
+    moved = fixture_commit(host, parent)
+    assert moved != parent and git(host, "rev-parse", "HEAD").decode().strip() == moved
+    assert probe_checkout(root, root, env) == ["rejected", "host-head", parent]
+
+
+def test_r6_a03_copy_is_independent_of_initial_read(shared_checkout, tmp_path, monkeypatch):
+    host, root, record, anchor = shared_checkout
+    env = r6_environment(tmp_path, record, anchor)
+    for key in (history.REQUEST_ENV, R6_HOST_ENV):
+        monkeypatch.setenv(key, env[key])
+    copy = tmp_path / "copy"
+    for path in record["paths"]:
+        target = copy / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        original = git(host, "show", f"{BASE}:{path}")
+        target.write_bytes(original)
+        assert history.historical_input(copy, path) == original
+        target.write_bytes(original + b"# changed")
+        assert history.historical_input(copy, path) == original + b"# changed"
+        target.unlink()
+        with pytest.raises(FileNotFoundError) as missing:
+            history.historical_input(copy, path)
+        assert Path(missing.value.filename) == target
+        assert not target.exists() and not (root / path).exists()
+
+
+def expected_consumer_ids(node):
+    return ["tests.test_liss_" + node + suffix for suffix in R6_CASES[node]]
+
+
+def check_consumer(node, result, report):
+    assert result.returncode == 0, result.stdout
+    cases = report.findall(".//testcase")
+    actual = [case.attrib["classname"] + "::" + case.attrib["name"] for case in cases]
+    assert sorted(actual) == sorted(expected_consumer_ids(node))
+    for case in cases:
+        assert not any(child.tag in {"failure", "error", "skipped"} for child in case)
+
+
+def test_r6_a04_independent_inventory():
+    rows = sorted(row for node in R6_CASES for row in expected_consumer_ids(node))
+    assert len(rows) == len(set(rows)) == 27
+    assert hashlib.sha256("\n".join(rows).encode()).hexdigest() == (
+        "10738ef8b5708e56c9fc66b748e5b6ca2ae377e4348e22c53ff1c08b5f4eb321"
+    )
+
+
+@pytest.mark.parametrize("fault", [
+    "missing", "extra", "duplicate", "substitution", "module", "skipped", "failure", "error", "exit",
+])
+def test_r6_a04_reject_incomplete_or_failed_consumer(fault):
+    import xml.etree.ElementTree as xml
+
+    node = next(iter(R6_CASES))
+    suite = xml.Element("testsuite")
+    for entry in expected_consumer_ids(node):
+        module, name = entry.split("::")
+        xml.SubElement(suite, "testcase", classname=module, name=name)
+    result = subprocess.CompletedProcess([], 0, stdout="")
+    check_consumer(node, result, suite)
+    if fault == "missing":
+        suite.remove(suite[0])
+    elif fault == "extra":
+        xml.SubElement(suite, "testcase", classname=module, name="unexpected")
+    elif fault == "duplicate":
+        suite[0].attrib.update(suite[1].attrib)
+    elif fault == "substitution":
+        suite[0].set("name", node.split("::")[1] + "[unexpected]")
+    elif fault == "module":
+        suite[0].set("classname", "tests.foreign")
+    elif fault == "exit":
+        result.returncode = 1
+    else:
+        xml.SubElement(suite[0], fault)
+    with pytest.raises(AssertionError):
+        check_consumer(node, result, suite)
+
+
+R6_COPY_TEST = "tests/test_liss_0592_guard_migration_red.py"
+R6_FAMILY_TEST = "tests/test_liss_0593_pure_families_red.py"
+
+
+def test_r6_a05_only_copy_joins_0604_inventory():
+    prior = ast.parse(git(ROOT, "show", f"{R5_SHA}:tests/liss_0604_history.py"))
+    original = set()
+    for node in prior.body:
+        if isinstance(node, ast.Assign) and node.targets[0].id in {
+            "TESTS_SHA", "RETIREMENT_SHA", "R4_COPY_SHA"
+        }:
+            original.update(ast.literal_eval(node.value))
+    batch = ast.parse(git(ROOT, "show", f"{R5_SHA}:tests/liss_0605_history.py"))
+    callers, = [ast.literal_eval(n.value) for n in batch.body
+                if isinstance(n, ast.Assign) and n.targets[0].id == "CALLER_SHA"]
+    original.update(callers)
+    assert not {R6_COPY_TEST, R6_FAMILY_TEST} & original
+    assert owners.TESTS == original | {R6_COPY_TEST}
+
+
+@pytest.mark.parametrize("path", [R6_COPY_TEST, R6_FAMILY_TEST])
+def test_r6_a05_a06_exact_generation(tmp_path, path):
+    target = tmp_path / path
+    target.parent.mkdir()
+    data = (ROOT / path).read_bytes()
+    target.write_bytes(data)
+    if path == R6_COPY_TEST:
+        expected = git(ROOT, "show", f"{R5_SHA}:{path}")
+        assert expected == owners.original(path)
+    else:
+        expected = git(ROOT, "show", f"fc468cbf2431bd2264d27ca31fb03c54b23fee24:{path}")
+        assert expected != owners.original(path)
+    assert owners.historical_bytes(tmp_path, path) == expected
+
+
+@pytest.mark.parametrize("path", [R6_COPY_TEST, R6_FAMILY_TEST])
+def test_r6_a05_a06_nonmatching_bytes_stay_local(tmp_path, path):
+    target = tmp_path / path
+    target.parent.mkdir()
+    data = (ROOT / path).read_bytes()
+    other = R6_FAMILY_TEST if path == R6_COPY_TEST else R6_COPY_TEST
+    for changed in (data[:-1], data + b"# drift", data.replace(b"\n", b"\r\n"),
+                    (ROOT / other).read_bytes(), data + data):
+        target.write_bytes(changed)
+        assert owners.historical_bytes(tmp_path, path) == changed
+    target.unlink()
+    with pytest.raises(FileNotFoundError) as missing:
+        owners.historical_bytes(tmp_path, path)
+    assert Path(missing.value.filename) == target
+
+
+# Separate from A04: no expansion of the frozen 27-case selection.
+INVENTORY_NODES = {
+    "O07": "0590_operator_ownership_red::test_o07_original_facade_bytes_and_other_production_are_preserved",
+    "F06": "0593_pure_families_red::test_f06_other_production_and_original_non_target_bodies_are_frozen",
+    "P10": "0591_ownership_red::test_p10_unrelated_production_and_all_six_carriers_keep_frozen_bytes",
+    "R06": "0592_boundary_red::test_r06_original_parser_and_other_production_are_frozen",
+    "0596": "0596_residual_body_split_red::test_operator_helper_copied_root_roundtrip",
+}
+
+
+@pytest.fixture(scope="module", params=["normal", "single", "all", "semantic"])
+def inventory_source(request, protected_parent, tmp_path_factory):
+    host, parent = protected_parent
+    if request.param == "normal":
+        return host, None, None
+    paths = {
+        "single": OLD[:1],
+        "all": OLD,
+        "semantic": tuple(p for p in OLD if "/scientific_semantic/" in p),
+    }[request.param]
+    assert set(paths) <= set(OLD)
+    directory = tmp_path_factory.mktemp("inventory")
+    _, root, record, anchor = make_rehearsal(host, parent, list(paths), directory)
+    return root, record, anchor
+
+
+# Freeze the reviewed JUnit identities independently of the pytest selectors.
+EXPECTED_INVENTORY_IDS = {
+    "O07": "tests.test_liss_0590_operator_ownership_red::test_o07_original_facade_bytes_and_other_production_are_preserved",
+    "F06": "tests.test_liss_0593_pure_families_red::test_f06_other_production_and_original_non_target_bodies_are_frozen",
+    "P10": "tests.test_liss_0591_ownership_red::test_p10_unrelated_production_and_all_six_carriers_keep_frozen_bytes",
+    "R06": "tests.test_liss_0592_boundary_red::test_r06_original_parser_and_other_production_are_frozen",
+    "0596": "tests.test_liss_0596_residual_body_split_red::test_operator_helper_copied_root_roundtrip",
+}
+
+
+def check_inventory_selection(nodes):
+    assert {"O07", "F06", "P10", "R06", "0596"} == set(nodes)
+    assert {"tests.test_liss_" + node for node in nodes.values()} == set(EXPECTED_INVENTORY_IDS.values())
+    assert all("tests.test_liss_" + node == EXPECTED_INVENTORY_IDS[key] for key, node in nodes.items())
+
+
+def inventory_case(key, report):
+    cases = report.findall(".//testcase")
+    assert len(cases) == 1
+    case = cases[0]
+    assert (case.get("classname"), case.get("name")) == tuple(EXPECTED_INVENTORY_IDS[key].split("::"))
+    return case
+
+
+def check_inventory_success(key, result, report):
+    case = inventory_case(key, report)
+    assert result.returncode == 0, result.stdout
+    assert not any(child.tag in {"failure", "error", "skipped"} for child in case)
+
+
+def run_inventory_node(root, env, key, report):
+    import xml.etree.ElementTree as xml
+
+    check_inventory_selection(INVENTORY_NODES)
+    module, test = INVENTORY_NODES[key].split("::")
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
+         f"--junitxml={report}", f"tests/test_liss_{module}.py::{test}"],
+        cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    return result, xml.parse(report)
+
+
+@pytest.mark.parametrize("key", EXPECTED_INVENTORY_IDS)
+def test_r6_i01_i06_real_inventory(inventory_source, tmp_path, key):
+    root, record, anchor = inventory_source
+    env = r6_environment(tmp_path, record, anchor)
+    result, report = run_inventory_node(root, env, key, tmp_path / "inventory.xml")
+    assert not git(root, "status", "--porcelain")
+    check_inventory_success(key, result, report)
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "duplicate", "swap", "module"])
+def test_r6_i09_selector_controls(fault):
+    nodes = INVENTORY_NODES.copy()
+    check_inventory_selection(nodes)
+    if fault == "missing":
+        del nodes["O07"]
+    elif fault == "extra":
+        nodes["other"] = nodes["O07"]
+    elif fault == "duplicate":
+        nodes["O07"] = nodes["F06"]
+    elif fault == "swap":
+        nodes["O07"], nodes["F06"] = nodes["F06"], nodes["O07"]
+    else:
+        nodes["O07"] = "wrong_module::" + nodes["O07"].split("::")[1]
+    with pytest.raises(AssertionError):
+        check_inventory_selection(nodes)
+
+
+@pytest.mark.parametrize("fault", ["missing", "duplicate", "wrong_id", "failure", "error", "skipped", "exit"])
+def test_r6_i09_result_controls(fault):
+    import xml.etree.ElementTree as xml
+
+    result = subprocess.CompletedProcess([], 0, stdout="")
+    suite = xml.Element("testsuite")
+    module, name = EXPECTED_INVENTORY_IDS["O07"].split("::")
+    case = xml.SubElement(suite, "testcase", classname=module, name=name)
+    check_inventory_success("O07", result, suite)
+    if fault == "missing":
+        suite.remove(case)
+    elif fault == "duplicate":
+        suite.append(case)
+    elif fault == "wrong_id":
+        module, name = EXPECTED_INVENTORY_IDS["F06"].split("::")
+        case.attrib.update(classname=module, name=name)
+    elif fault == "exit":
+        result.returncode = 1
+    else:
+        xml.SubElement(case, fault)
+    with pytest.raises(AssertionError):
+        check_inventory_success("O07", result, suite)
+
+
+def test_r6_i04_f06_rejects_content_only_change(protected_parent, tmp_path):
+    host, head = protected_parent
+    root = tmp_path / "digest"
+    git(host, "clone", "--shared", "--no-checkout", "-q", str(host), str(root))
+    git(root, "checkout", "--detach", "-q", head)
+    env = r6_environment(tmp_path, None, None)
+    path = "compiler/README.md"
+    target = root / path
+    original = git(host, "show", f"{head}:{path}")
+    assert not target.is_symlink() and target.read_bytes() == original
+    try:
+        target.write_bytes(original + b"\n")
+        assert git(root, "diff", "--name-only").decode().splitlines() == [path]
+        result, report = run_inventory_node(root, env, "F06", tmp_path / "changed.xml")
+        case = inventory_case("F06", report)
+        assert result.returncode == 1, result.stdout
+        failure, = case.findall("failure")
+        assert not case.findall("error") and not case.findall("skipped")
+        assert f"AssertionError: {path}" in failure.get("message", "")
+        assert "assert guard.sha(data) == digest, path" in (failure.text or "")
+    finally:
+        target.write_bytes(original)
+    result, report = run_inventory_node(root, env, "F06", tmp_path / "restored.xml")
+    check_inventory_success("F06", result, report)
+    assert not git(root, "status", "--porcelain")
+    assert not git(host, "status", "--porcelain")
+
+
+def test_r6_i03_i04_digests_without_inventory(inventory_source, tmp_path):
+    root, record, anchor = inventory_source
+    # Run the complete F06 digest loop even when its inventory assertion fails.
+    script = """
+import hashlib, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from tests import liss_0591_guard_support as primary
+from tests import liss_0593_guard_support as guard
+from tests.liss_0606_retirement_support import RETIRED_PATHS
+assert guard.ROOT.resolve() == Path.cwd()
+expected = guard.baseline()["production_sha256"]
+assert set(RETIRED_PATHS) <= set(expected)
+for path, digest in expected.items():
+    if path == primary.UNITARITY_FACADE:
+        data = primary.historical_unitarity_facade_bytes(guard.ROOT)
+    else:
+        data = guard.readonly_bytes(guard.ROOT, path)
+    assert hashlib.sha256(data).hexdigest() == digest, path
+    assert hashlib.sha256(data + b"# drift").hexdigest() != digest, path
+print(len(expected))
+"""
+    result = subprocess.run(
+        [sys.executable, "-IB", "-c", script], cwd=root,
+        env=r6_environment(tmp_path, record, anchor), capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    from tests import liss_0593_guard_support as guard
+    assert int(result.stdout) == len(guard.baseline()["production_sha256"])
+
+
+@pytest.mark.parametrize("fault", ["restore", "link", "missing", "extra", "replace"])
+def test_r6_i02_invalid_physical_inventory(protected_parent, tmp_path, fault):
+    _, root, record, anchor = make_rehearsal(*protected_parent, list(OLD[:1]), tmp_path)
+    env = r6_environment(tmp_path, record, anchor)
+    assert probe_checkout(root, root, env) == ["accepted", list(OLD[:1])]
+    absent, tracked = OLD[:2]
+    extra = "compiler/unexpected_inventory.py"
+    if fault in {"missing", "replace"}:
+        (root / tracked).unlink()
+    if fault in {"extra", "replace"}:
+        (root / extra).write_bytes(git(root, "show", f"HEAD:{tracked}"))
+    if fault == "restore":
+        (root / absent).write_bytes(git(root, "show", f"{record['parent']}:{absent}"))
+    if fault == "link":
+        (root / absent).symlink_to(root / tracked)
+    expected = {
+        "restore": ("restore", absent), "link": ("link", absent),
+        "missing": ("drift", tracked), "extra": ("untracked", extra),
+        "replace": ("drift", tracked),
+    }
+    assert probe_checkout(root, root, env) == ["rejected", *expected[fault]]

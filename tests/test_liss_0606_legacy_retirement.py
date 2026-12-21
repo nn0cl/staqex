@@ -206,13 +206,123 @@ def r4_reader_bytes(data):
     return data
 
 
+# R6-07. Only C01's frozen input digest sees the prior bytes. The dynamic
+# observer still runs the live files and checks the original sites and targets.
+R6_PARENT = "1ccb75fd049f0e7223349fa3bd2b3876132b1297"
+R6_DYNAMIC = {
+    "tests/test_liss_0593_guard_composition_red.py":
+        "1d9bebe65b2600e840635cb45f4c2c3cc9b358afc21e38bab6144abb37757504",
+    "tests/test_liss_0593_pure_families_red.py":
+        "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120",
+    "tests/test_liss_0596_residual_body_split_red.py":
+        "f3e84ade41f6d86c4f865f69c83e50396cb2c0a3b863f6cd0879b7acc4c74e26",
+    "tests/test_liss_0604_legacy_migration.py":
+        "2482a86224ab067414027449fcf7b9c89347c55a446ade898dfbd0d2c250068a",
+}
+
+
+# I07: verify the candidate before undoing only the reviewed inventory edits.
+INVENTORY_EDITS = {
+    "tests/test_liss_0593_guard_composition_red.py": (
+        R6_DYNAMIC["tests/test_liss_0593_guard_composition_red.py"],
+        "93b1abe2d400608c1d150942c61d47bf0ec336295e22ed64bde36987c583d6ad",
+        ((
+            b"""    # The accepted Phase 1 carrier correction is a separately reviewed exact
+    # shape; it is deliberately not folded into the older generator fixture.
+    assert guard.sha(guard.carrier_after(path)) == "dc150dad94dce3e473dc952a3dcb817840449dfef93754bd1a4a4bd416369257"
+    actual_0596 = (guard.ROOT / path).read_bytes()
+""",
+            b"""    assert guard.sha(guard.carrier_after(path)) == "dc150dad94dce3e473dc952a3dcb817840449dfef93754bd1a4a4bd416369257"
+    installed = (guard.ROOT / path).read_bytes()
+    assert guard.sha(installed) == "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9"
+    actual_0596 = guard.prior_inventory_reader(path, installed)
+""",
+        ),),
+    ),
+    "tests/test_liss_0590_operator_ownership_red.py": (
+        "d431ff7a1a9a56777a16f227403a79edeb9ca51920275a77af817eb505bd4a56",
+        "a3032b987da422886bb36251208189590473eb84e5c617bd78afac7c1440b3f6",
+        (
+            (b'from tests import liss_0596_guard_support as residual\n\n',
+             b'from tests import liss_0596_guard_support as residual\nfrom tests.liss_0606_history import source_absences\n'),
+            (b'    assert set(evidence["production_paths"]) <= paths',
+             b'    assert set(evidence["production_paths"]) - source_absences(guard.ROOT) <= paths'),
+        ),
+    ),
+    "tests/test_liss_0593_pure_families_red.py": (
+        "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120",
+        "4d2dca7741d920e79d70af3890b8575492de0219a9bf0e3816b58275bea757d6",
+        (
+            (b'    assert (set(guard.baseline()["production_sha256"])\n',
+             b'    from tests.liss_0606_history import source_absences\n    assert ((set(guard.baseline()["production_sha256"]) - source_absences(guard.ROOT))\n'),
+        ),
+    ),
+    "tests/test_liss_0596_residual_body_split_red.py": (
+        "f3e84ade41f6d86c4f865f69c83e50396cb2c0a3b863f6cd0879b7acc4c74e26",
+        "1c130f6db18cd0876b2371d8cac07cafcc9d20414efd98edbc9dea94a1a182ba",
+        (
+            (b'    paths -= guard.six_owner_paths(guard.ROOT)\n    assert inherited.production_paths(root, paths)',
+             b'    paths = historical_operator_paths(root, paths - guard.six_owner_paths(guard.ROOT))\n    assert inherited.production_paths(root, paths)'),
+            (b'',
+             b'\n\ndef historical_operator_paths(root, live):\n    from tests.liss_0606_history import historical_input, source_absences\n\n    missing = source_absences(guard.ROOT)\n    assert not missing.intersection(live)\n    assert not source_absences(root)\n    for path in missing:\n        target = root / path\n        assert not target.is_symlink()\n        assert target.read_bytes() == historical_input(guard.ROOT, path)\n    return live | missing\n'),
+        ),
+    ),
+}
+
+
+def inventory_predecessor(path, data):
+    if path not in INVENTORY_EDITS:
+        return data
+    prior, candidate, edits = INVENTORY_EDITS[path]
+    assert hashlib.sha256(data).hexdigest() == candidate, path
+    for before, after in reversed(edits):
+        assert data.count(after) == 1, path
+        data = data.replace(after, before)
+    assert hashlib.sha256(data).hexdigest() == prior, path
+    return data
+
+
+@pytest.mark.parametrize("path", sorted(INVENTORY_EDITS))
+def test_r6_i07_inventory_only_exact_candidate(path):
+    data = (ROOT / path).read_bytes()
+    prior = inventory_predecessor(path, data)
+    assert prior != data
+    assert inventory_predecessor("other/" + path, data) == data
+    for changed in (data[:-1], data + b"# drift", data + data,
+                    data.replace(b"\n", b"\r\n"), prior, data[:-1] + b"!"):
+        with pytest.raises(AssertionError, match="test_liss_"):
+            inventory_predecessor(path, changed)
+
+
+def r6_dynamic_input(path, data):
+    data = inventory_predecessor(path, data)
+    if path in R6_DYNAMIC:
+        assert hashlib.sha256(data).hexdigest() == R6_DYNAMIC[path], path
+        return git("show", f"{R6_PARENT}:{path}")
+    return data
+
+
+@pytest.mark.parametrize("path", sorted(R6_DYNAMIC))
+def test_r6_07_dynamic_projection_requires_exact_path_and_bytes(path):
+    data = (ROOT / path).read_bytes()
+    assert r6_dynamic_input(path, data) == git("show", f"{R6_PARENT}:{path}")
+    assert r6_dynamic_input("other/" + path, data) == data
+    for changed in (data[:-1], data + b"# drift", data.replace(b"\n", b"\r\n")):
+        with pytest.raises(AssertionError, match="test_liss_"):
+            r6_dynamic_input(path, changed)
+
+
 def verify_inputs(root, paths, expected):
     inputs = []
     for path in sorted(paths):
         data = (root / path).read_bytes()
+        if expected == DYNAMIC_INPUTS:
+            data = r6_dynamic_input(path, data)
+        if expected == READER_INPUTS and path == INVENTORY_READER:
+            data = inventory_reader_input(path, data)
         if expected == READER_INPUTS and path in REVIEWED_READERS:
             if path == R5_READER:
-                data = r4_reader_bytes(data)
+                data = r4_reader_bytes(r6_reader_input(path, data))
             assert hashlib.sha256(data).hexdigest() == REVIEWED_READERS[path], path
             data = git("show", f"{READER_BASE}:{path}")
         inputs.append((path, hashlib.sha256(data).hexdigest()))
@@ -231,13 +341,7 @@ def test_r5_07_reader_rejects_incomplete_or_unrelated_edits(tmp_path):
         for before, after in R5_EDITS:
             assert data.count(before) == 1
             data = data.replace(before, after, 1)
-    reader.write_bytes(data)
-    verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
-    for before, after in R5_EDITS:
-        for replacement in (before, after + after, after + b"# drift\n"):
-            reader.write_bytes(data.replace(after, replacement, 1))
-            with pytest.raises(AssertionError):
-                verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    check_r5_reader_mutations(tmp_path, data)
     reader.unlink()
     with pytest.raises(FileNotFoundError) as missing:
         verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
@@ -539,3 +643,205 @@ def test_c01_family_projection_uses_the_later_snapshot(tmp_path):
     assert history.historical_bytes(tmp_path, path) == expected
     target.write_bytes(target.read_bytes() + b"# drift")
     assert history.historical_bytes(tmp_path, path) == target.read_bytes()
+
+
+# A07: an inert candidate for the reviewed 0604 reader. Never install or
+# import this text. Verify against the independent R5 Git blob, then run
+# the existing R5, R4 and aggregate checks on the original input.
+R6_READER_EDITS = (
+    (
+        b"TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA)\n",
+        b'R6_COPY = "tests/test_liss_0592_guard_migration_red.py"\n'
+        b'TESTS = set(TESTS_SHA) | set(CALLER_SHA) | set(RETIREMENT_SHA) | set(R4_COPY_SHA) | {R6_COPY}\n',
+    ),
+    (
+        b'    if path == "tests/test_liss_0593_pure_families_red.py":\n',
+        b'    if path == R6_COPY and sha256(data).hexdigest() == (\n'
+        b'        "fc7805027e4d226a12f89c07f1d7c25e164ca2152c096a789d88e72b2cbe94b0"\n'
+        b'    ):\n'
+        b'        return original(path)\n'
+        b'    if path == "tests/test_liss_0593_pure_families_red.py":\n'
+        b'        if sha256(data).hexdigest() == (\n'
+        b'            "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120"\n'
+        b'        ):\n'
+        b'            data = subprocess.check_output(\n'
+        b'                ["git", "show", f"1ccb75fd049f0e7223349fa3bd2b3876132b1297:{path}"], cwd=ROOT\n'
+        b'            )\n',
+    ),
+)
+
+
+def r6_reader_pair():
+    prior = git("show", f"{R6_PARENT}:{R5_READER}")
+    assert hashlib.sha256(prior).hexdigest() == "70b1d431cb8585953784b2527c16cdda6241cbc52a9807a96fdbf08d785ba9f3"
+    candidate = prior
+    for before, after in R6_READER_EDITS:
+        assert candidate.count(before) == 1
+        candidate = candidate.replace(before, after, 1)
+    return prior, candidate
+
+
+# I07. Build the proposed inputs from pinned predecessors, never from live files.
+INVENTORY_READER = "tests/liss_0591_guard_support.py"
+READER_CHANGES = {
+    INVENTORY_READER: (
+        "9137f807c6148153cdfdae7988fbadcb323c0c59f98fd4f716741b105acd96f1",
+        "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9",
+        b'    assert paths - parser_context == expected, "unexpected production path"\n',
+        b'    missing = _residual.history.source_absences(directory)\n'
+        b'    assert paths - parser_context == expected - missing, "unexpected production path"\n',
+    ),
+    R5_READER: (
+        "2793dd8a8103fe2357e9b1d60272328e1c173c40c931a588a68fd8f88bbc808e",
+        "e3e08da4b00d77226c59886875e1c1a0ffe74fc2927058e5f78f6552d05131a4",
+        b'    if path == "tests/test_liss_0593_pure_families_red.py":\n',
+        b'    if path == "tests/test_liss_0593_pure_families_red.py":\n'
+        b'        if sha256(data).hexdigest() == (\n'
+        b'            "4d2dca7741d920e79d70af3890b8575492de0219a9bf0e3816b58275bea757d6"\n'
+        b'        ):\n'
+        b'            updated = (\n'
+        b'                b"    from tests.liss_0606_history import source_absences\\n"\n'
+        b"""                b'    assert ((set(guard.baseline()["production_sha256"]) - source_absences(guard.ROOT))\\n'\n"""
+        b'            )\n'
+        b'            assert data.count(updated) == 1, path\n'
+        b"""            data = data.replace(updated, b'    assert (set(guard.baseline()["production_sha256"])\\n', 1)\n"""
+        b'            assert sha256(data).hexdigest() == "5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120"\n',
+    ),
+}
+
+
+def inventory_reader_pair(path):
+    old_sha, new_sha, before, after = READER_CHANGES[path]
+    prior = r6_reader_pair()[1] if path == R5_READER else git("show", f"{R6_PARENT}:{path}")
+    assert hashlib.sha256(prior).hexdigest() == old_sha, path
+    assert prior.count(before) == 1, path
+    candidate = prior.replace(before, after, 1)
+    assert hashlib.sha256(candidate).hexdigest() == new_sha, path
+    return prior, candidate
+
+
+def inventory_reader_input(path, data):
+    if path not in READER_CHANGES:
+        return data
+    prior, candidate = inventory_reader_pair(path)
+    if data != candidate:
+        # Other generations and mutations still face the original checks.
+        return data
+    _, _, before, after = READER_CHANGES[path]
+    assert data.count(after) == 1, path
+    restored = data.replace(after, before, 1)
+    assert restored == prior, path
+    return restored
+
+
+@pytest.mark.parametrize("path", [INVENTORY_READER, R5_READER])
+def test_r6_i07_live_inventory_reader(path):
+    target = ROOT / path
+    assert not target.is_symlink()
+    assert target.read_bytes() == inventory_reader_pair(path)[1], path
+
+
+@pytest.mark.parametrize("path", [INVENTORY_READER, R5_READER])
+def test_r6_i07_inventory_reader_controls(tmp_path, path):
+    for name in PATH_READERS:
+        target = tmp_path / name
+        target.parent.mkdir(exist_ok=True)
+        data = inventory_reader_pair(name)[1] if name in READER_CHANGES else (ROOT / name).read_bytes()
+        target.write_bytes(data)
+    verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    prior, candidate = inventory_reader_pair(path)
+    assert inventory_reader_input(path, candidate) == prior
+    assert inventory_reader_input("other/" + path, candidate) == candidate
+    assert inventory_reader_input(path, prior) == prior
+    other, = set(READER_CHANGES) - {path}
+    after = READER_CHANGES[path][3]
+    variants = (
+        candidate[:-1], candidate + b"# drift", candidate.replace(b"\n", b"\r\n"),
+        candidate.replace(after, after + after, 1),
+        candidate.replace(after, after[:-2] + b"!\n", 1),
+        candidate.replace(after, after[:-2], 1),
+        inventory_reader_pair(other)[1],
+    )
+    reader = tmp_path / path
+    rejection = "liss_0604_history" if path == R5_READER else "unreviewed import inputs"
+    for changed in variants:
+        assert changed not in (prior, candidate)
+        assert inventory_reader_input(path, changed) == changed
+        reader.write_bytes(changed)
+        with pytest.raises(AssertionError, match=rejection):
+            verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    reader.unlink()
+    with pytest.raises(FileNotFoundError) as missing:
+        verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    assert Path(missing.value.filename) == reader
+
+
+def r6_reader_input(path, data):
+    if path != R5_READER:
+        return data
+    data = inventory_reader_input(path, data)
+    prior, candidate = r6_reader_pair()
+    assert data in (prior, candidate), path
+    return prior
+
+
+def test_r6_a07_live_reader_matches_complete_candidate():
+    data = (ROOT / R5_READER).read_bytes()
+    assert inventory_reader_input(R5_READER, data) == r6_reader_pair()[1]
+
+
+def test_r6_a07_only_complete_reader_reaches_r5_comparison(tmp_path):
+    prior, candidate = r6_reader_pair()
+    assert r6_reader_input("other/" + R5_READER, candidate) == candidate
+    assert r6_reader_input(R5_READER, candidate) == prior
+    for path in PATH_READERS:
+        target = tmp_path / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(candidate if path == R5_READER else (ROOT / path).read_bytes())
+    verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    reader = tmp_path / R5_READER
+    variants = [candidate[:-1], candidate + b"# drift", candidate.replace(b"\n", b"\r\n")]
+    for before, after in R6_READER_EDITS:
+        assert candidate.count(after) == 1
+        for replacement in (before, after + after, after.replace(b"R6_COPY", b"R6_EDIT")):
+            changed = candidate.replace(after, replacement, 1)
+            assert changed not in (prior, candidate)
+            variants.append(changed)
+    for data in variants:
+        reader.write_bytes(data)
+        with pytest.raises(AssertionError, match="liss_0604_history"):
+            verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    reader.unlink()
+    with pytest.raises(FileNotFoundError) as missing:
+        verify_inputs(tmp_path, PATH_READERS, READER_INPUTS)
+    assert Path(missing.value.filename) == reader
+
+
+def check_r5_reader_mutations(root, data):
+    reader = root / R5_READER
+    reader.write_bytes(data)
+    verify_inputs(root, PATH_READERS, READER_INPUTS)
+    # The first R5 anchor no longer exists verbatim in the R6 reader.
+    prior = r6_reader_input(R5_READER, data)
+    assert prior == git("show", f"{R6_PARENT}:{R5_READER}")
+    variants = set()
+    for before, after in R5_EDITS:
+        assert prior.count(after) == 1
+        for replacement in (before, after + after, after + b"# drift\n"):
+            changed = prior.replace(after, replacement, 1)
+            assert changed != prior and changed != data
+            variants.add(changed)
+            reader.write_bytes(changed)
+            with pytest.raises(AssertionError, match="liss_0604_history"):
+                verify_inputs(root, PATH_READERS, READER_INPUTS)
+    assert len(variants) == 6
+
+
+@pytest.mark.parametrize("generation", ["R5", "R6"])
+def test_r6_a07_r5_mutations_from_both_generations(tmp_path, generation):
+    for path in PATH_READERS - {R5_READER}:
+        target = tmp_path / path
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes((ROOT / path).read_bytes())
+    prior, candidate = r6_reader_pair()
+    check_r5_reader_mutations(tmp_path, prior if generation == "R5" else candidate)
