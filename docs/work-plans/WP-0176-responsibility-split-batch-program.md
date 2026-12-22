@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Status | Batch C merged (#631). Batch D merged (#633). LISS-0606 retirement blocked by history checks |
-| Phase | LISS-0606 R7 Phase 2 Green on worktree, awaiting local commit and SHA verification approval |
+| Phase | LISS-0606 R7 Phase 3 passed, final verification authorized |
 | Initial / current size | XL / XL |
 | Related | [LISS-0606](../issues/LISS-0606-legacy-retirement-audit.md), WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
 | Scope approval | 2026-12-18 LISS-0606 Option C, eight historical names |
-| Implementation allowed | R7 helpers implemented. No further implementation, deletion or delivery. |
+| Implementation allowed | R7 reviewed. No further implementation, deletion or delivery. |
 | Branch | `codex/liss-0606-legacy-retirement-audit` from `fc468cbf` |
 
 ## Goal
@@ -700,3 +700,7 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 2026-12-22 LISS-0606 [R7 Phase 1 Red受入れ](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase1-rereview.md)。人間がR1・R2補正済みテストと再レビュー結果を承認。3 SHA一致。Phase 2 Greenの補助2ファイル実装は承認待ち。削除・配送なし。
 
 2026-12-22 LISS-0606 [R7 Phase 2 Green](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase2-green.md)。人間承認の補助2件を実装。重点353、全体4042、仕様161、複製sanity14成功。5構成各30成功。ローカルコミットと実SHA検証の承認待ち。旧8件保持。
+
+2026-12-22 LISS-0606 [R7 Phase 3レビュー](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase3-absence-review.md)。承認済みコミットb0dbe3c8で通常4042成功、全9構成36378成功。仕様・sanityも成功。予行指定なしではC06が各旧パスの現物を要求。旧8件を保持。R7最終検証は下記のとおり承認済み。
+
+2026-12-22 LISS-0606 R7。人間が最終検証とレビュー記録コミットを承認。親 b0dbe3c8 の全9構成のJUnit再照合結果は一致。記録コミット後にそのSHAで全blockingを再検証する。結果のローカル一時保存先は /private/tmp/r7final.gCExTFHq 。旧8件の削除・配送は対象外。

@@ -3,8 +3,8 @@
 ## Metadata
 
 - Local issue ID: LISS-0606
-- Status: History migration R7 Phase 2 Green on worktree, awaiting local commit and SHA verification approval
-- Phase: Feature Path / R7 Phase 2 Green on worktree, awaiting local commit and SHA verification approval
+- Status: History migration R7 Phase 3 passed, final verification authorized
+- Phase: Feature Path / R7 Phase 3 passed, final verification authorized
 - Type / priority: compatibility / P1
 - Initial planning size: M
 - Current planning size: M
@@ -154,3 +154,7 @@ compiler/staqex/ 相対。製品の静的import元と通常試験での旧名ロ
 2026-12-22 LISS-0606 [R7 Phase 1 Red受入れ](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase1-rereview.md)。人間がR1・R2補正済みテストと再レビュー結果を承認。3 SHA一致。Phase 2 Greenの補助2ファイル実装は承認待ち。削除・配送なし。
 
 2026-12-22 LISS-0606 [R7 Phase 2 Green](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase2-green.md)。人間承認の補助2件を実装。重点353、全体4042、仕様161、複製sanity14成功。5構成各30成功。ローカルコミットと実SHA検証の承認待ち。旧8件保持。
+
+2026-12-22 LISS-0606 [R7 Phase 3レビュー](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase3-absence-review.md)。承認済みコミットb0dbe3c8で通常4042成功、全9構成36378成功。仕様・sanityも成功。予行指定なしではC06が各旧パスの現物を要求。旧8件を保持。R7最終検証は下記のとおり承認済み。
+
+2026-12-22 LISS-0606 R7。人間が最終検証とレビュー記録コミットを承認。親 b0dbe3c8 の全9構成のJUnit再照合結果は一致。記録コミット後にそのSHAで全blockingを再検証する。結果のローカル一時保存先は /private/tmp/r7final.gCExTFHq 。旧8件の削除・配送は対象外。
