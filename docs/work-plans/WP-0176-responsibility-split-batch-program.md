@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Status | Batch C merged (#631). Batch D merged (#633). LISS-0606 retirement blocked by history checks |
-| Phase | LISS-0606 R8 Phase 2 Green, local commit and SHA verification approved |
+| Phase | LISS-0606 R8 Phase 3 review passed, final verification approved |
 | Initial / current size | XL / XL |
 | Related | [LISS-0606](../issues/LISS-0606-legacy-retirement-audit.md), WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
 | Scope approval | 2026-12-18 LISS-0606 Option C, eight historical names |
-| Implementation allowed | R8 Phase 2 two helpers only. No deletion or delivery. |
+| Implementation allowed | R8 Phase 3 review complete. No deletion or delivery. |
 | Branch | `codex/liss-0606-legacy-retirement-audit` from `fc468cbf` |
 
 ## Goal
@@ -720,3 +720,7 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 2026-12-22 LISS-0606 [R8 Phase 2 Green](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase2-green.md)。承認済み補助2件を実装。廃止前・隔離廃止後とも4092成功、仕様161成功、隔離sanity 14成功。旧8件維持。ローカルコミット・実SHA再検証承認待ち。
 
 2026-12-22 LISS-0606 R8。人間がローカルコミットと実SHAでの全blocking再検証を承認。廃止後の通常構成は隔離複製でのみ検証。旧8件は保持し、Phase 3と配送は別判断。
+
+2026-12-23 LISS-0606 [R8 Phase 3と全9構成の予行](../collaboration/reviews/2026-12-23-liss-0606-history-r8-phase3-absence-review.md)。e492f762で廃止前・正規宣言後の実SHA検証成功。申告付き9構成は各4092成功、仕様161・sanity 14成功。外部利用不明、旧8件保持。最終検証承認待ち。
+
+2026-12-23 LISS-0606 R8。人間が最終検証とレビュー記録のコミットを承認。親 e492f762 の申告付き9構成の検証記録を再照合、全36828件成功。文書のみのコミット後、実SHAと隔離廃止後の両構成で全blockingを再実行する。旧8件は保持。ローカル一時証跡 /private/tmp/r8final.QWqSccPz 。
