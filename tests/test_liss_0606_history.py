@@ -1121,10 +1121,23 @@ def test_r6_i02_invalid_physical_inventory(protected_parent, tmp_path, fault):
     assert probe_checkout(root, root, env) == ["rejected", *expected[fault]]
 
 
-def test_r7_copy_restores_outer_receipts(monkeypatch, tmp_path, fixed):
+R7_RECEIPT_NODE = "0606_history.py::test_r7_copy_restores_outer_receipts"
+
+
+def test_r7_copy_restores_outer_receipts(monkeypatch, tmp_path, fixed, request):
     import os
 
     keys = (history.REQUEST_ENV, history.HOST_ENV)
+    # After retirement the local HEAD cannot be a complete rehearsal parent.
+    if history.REQUEST_ENV not in os.environ and (ROOT / retirement.R8_FILE).exists():
+        assert retirement.declaration_is_fixed(ROOT, retirement.R8_FILE)
+        assert all(not (ROOT / path).exists() for path in OLD)
+        parent, _ = request.getfixturevalue("protected_parent")
+        assert not (parent / retirement.R8_FILE).exists()
+        assert all((parent / path).is_file() for path in OLD)
+        run_r8_child(parent, R7_RECEIPT_NODE, tmp_path / "complete-parent.xml")
+        return
+
     outer = ROOT
     if history.REQUEST_ENV not in os.environ:
         head = git(ROOT, "rev-parse", "HEAD").decode().strip()
@@ -1271,3 +1284,311 @@ def test_r7_o09_copy_rejects_drift(tmp_path, monkeypatch, fault):
         target.write_bytes(target.read_bytes() + b"\n")
         with pytest.raises(AssertionError, match="unreviewed AST compatibility shim"):
             check()
+
+
+# R8: only a child running the checkout's own helpers can exercise normal retirement.
+@pytest.fixture(scope="module")
+def retired_checkout(tmp_path_factory):
+    return retirement.r8_checkout(
+        tmp_path_factory.mktemp("r8-post"), retirement.r8_paths(), retirement.R8_BYTES
+    )
+
+
+def assert_retired_checkout(root):
+    result = probe_checkout(root, root, retirement.r8_environment())
+    assert result == ["accepted", list(OLD)]
+    assert not git(root, "status", "--porcelain")
+
+
+def test_r8_ordinary_retirement_has_no_rehearsal_authority(retired_checkout, tmp_path):
+    assert_retired_checkout(retired_checkout)
+    env = retirement.r8_environment()
+    assert probe_checkout(retired_checkout, tmp_path, env) == ["accepted", []]
+
+
+def test_r8_ordinary_retirement_invalid_request(retired_checkout, tmp_path):
+    env = retirement.r8_environment()
+    env[history.REQUEST_ENV] = str(tmp_path / "missing.json")
+    assert probe_checkout(retired_checkout, retired_checkout, env) == [
+        "rejected", "receipt", env[history.REQUEST_ENV]
+    ]
+
+
+def test_r8_retired_history_is_exact_and_local(retired_checkout, tmp_path):
+    script = """
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from tests import liss_0606_history as h
+root, copy = Path.cwd(), Path(sys.argv[1])
+assert Path(h.__file__).resolve().parents[1] == root
+old = json.loads(sys.argv[2])
+assert h.source_absences(root) == set(old)
+assert h.source_absences(copy) == set()
+for path in old:
+    expected = subprocess.check_output(["git", "show", sys.argv[3] + ":" + path])
+    assert h.historical_input(root, path) == expected, path
+    assert not (root / path).exists()
+"""
+    run_r8_history_probe(retired_checkout, tmp_path, script)
+
+
+def run_r8_history_probe(root, directory, script, *args):
+    subprocess.run([sys.executable, "-IB", "-c", script, str(directory), json.dumps(OLD), BASE, *args],
+                   cwd=root, env=retirement.r8_environment(), check=True)
+
+
+@pytest.mark.parametrize("case", ["copy", "unrelated"])
+def test_r8_ordinary_retirement_missing_input(retired_checkout, tmp_path, case):
+    marker = tmp_path / retirement.R8_FILE
+    marker.parent.mkdir(parents=True)
+    shutil.copyfile(retired_checkout / retirement.R8_FILE, marker)
+    script = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from tests import liss_0606_history as h
+assert Path(h.__file__).resolve().parents[1] == Path.cwd()
+where, path = Path.cwd(), "compiler/staqex/unrelated_missing.py"
+if sys.argv[4] == "copy":
+    where, path = Path(sys.argv[1]), json.loads(sys.argv[2])[0]
+    assert h.source_absences(where) == set()
+try:
+    h.historical_input(where, path)
+except FileNotFoundError as error:
+    assert Path(error.filename) == where / path
+else:
+    raise AssertionError(("unexpected history input", path))
+"""
+    run_r8_history_probe(retired_checkout, tmp_path, script, case)
+
+
+@pytest.mark.parametrize("case", ["normal", "unavailable", "corrupt"])
+def test_r8_ordinary_retirement_blob(retired_checkout, tmp_path, case):
+    script = """
+import json, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+import pytest
+from tests import test_liss_0606_history as t
+from tests import test_liss_0584_repair_boundary_red as repair
+root, copy, case = Path.cwd(), Path(sys.argv[1]), sys.argv[4]
+assert Path(t.history.__file__).resolve().parents[1] == root
+path, = set(json.loads(sys.argv[2])).intersection(t.expected_copy_paths("0585"))
+spec = sys.argv[3] + ":" + path
+expected = t.git(root, "show", spec)
+original = subprocess.check_output
+failure = subprocess.CalledProcessError(128, ["git", "show", spec])
+calls = []
+
+def intercept(command, *args, **kwargs):
+    if list(command) == ["git", "show", spec]:
+        calls.append(Path(kwargs["cwd"]).resolve())
+        if case == "unavailable":
+            raise failure
+        # Only the initial copy receives the corrupt blob. Later checks read B.
+        if case == "corrupt" and len(calls) == 1:
+            return expected + b"# corrupt"
+    return original(command, *args, **kwargs)
+
+with pytest.MonkeyPatch.context() as patch:
+    patch.setattr(subprocess, "check_output", intercept)
+    if case == "unavailable":
+        with pytest.raises(subprocess.CalledProcessError) as caught:
+            t.copy_pipeline("0585", root, copy, patch)
+        assert caught.value is failure and not (copy / path).exists()
+    else:
+        t.copy_pipeline("0585", root, copy, patch)
+assert calls and set(calls) == {root}, (spec, calls)
+assert not (root / path).exists()
+if case != "unavailable":
+    paths = t.expected_copy_paths("0585")
+    if case == "corrupt":
+        with pytest.raises(AssertionError) as mismatch:
+            t.check_copy_paths(copy, paths)
+        assert str(mismatch.value).splitlines()[0] == path
+    else:
+        t.check_copy_paths(copy, paths)
+    with pytest.MonkeyPatch.context() as patch:
+        if case == "normal":
+            t.history.verify_copy(copy, path, expected, patch)
+        else:
+            assert (copy / path).read_bytes() == expected + b"# corrupt"
+            patch.setattr(repair, "ROOT", copy)
+            with pytest.raises(AssertionError) as rejected:
+                repair.test_existing_f05_owner_and_readonly_dependencies_are_preserved()
+            assert str(rejected.value).splitlines()[0] == path
+"""
+    run_r8_history_probe(retired_checkout, tmp_path, script, case)
+
+
+@pytest.mark.parametrize("case", ["declaration", "restored"])
+def test_r8_head_only_mismatch(tmp_path, case):
+    if case == "declaration":
+        path = retirement.R8_FILE
+        root = retirement.r8_checkout(tmp_path, OLD)
+        (root / path).write_bytes(retirement.R8_BYTES)
+        git(root, "add", "--", path)
+        assert not git(root, "ls-tree", "HEAD", "--", path)
+        assert git(root, "show", ":" + path) == (root / path).read_bytes() == retirement.R8_BYTES
+    else:
+        path = OLD[0]
+        root = retirement.r8_checkout(tmp_path, OLD[1:], retirement.R8_BYTES)
+        git(root, "rm", "-q", "--", path)
+        assert git(root, "show", "HEAD:" + path) == git(ROOT, "show", BASE + ":" + path)
+        assert not git(root, "ls-files", "--", path)
+        assert not (root / path).exists() and not (root / path).is_symlink()
+    assert probe_checkout(root, root, retirement.r8_environment()) == ["rejected", case, path]
+
+
+def test_r8_foreign_checkout_cannot_grant_absence(retired_checkout, tmp_path):
+    env = retirement.r8_environment()
+    assert probe_checkout(ROOT, retired_checkout, env) == ["accepted", []]
+    fake = tmp_path / "fake"
+    marker = fake / retirement.R8_FILE
+    marker.parent.mkdir(parents=True)
+    marker.write_bytes(retirement.R8_BYTES)
+    (fake / ".git").mkdir()
+    assert probe_checkout(retired_checkout, fake, env) == ["accepted", []]
+
+
+@pytest.mark.parametrize("fault", ["unknown", "duplicate", "partial", "order", "baseline", "version", "issue"])
+def test_r8_committed_declaration_must_be_exact(tmp_path, fault):
+    data = retirement.R8_BYTES
+    first, second = (f'    "{path}",\n'.encode() for path in OLD[:2])
+    bad = {
+        "unknown": data + b"unknown = true\n",
+        "duplicate": data.replace(first, first * 2),
+        "partial": data.replace(first, b""),
+        "order": data.replace(first + second, second + first),
+        "baseline": data.replace(retirement.R8_BASE.encode(), BASE.encode()),
+        "version": data.replace(b"version = 1", b"version = 2"),
+        "issue": data.replace(b"LISS-0606", b"LISS-0605"),
+    }[fault]
+    assert bad != data
+    root = retirement.r8_checkout(tmp_path, OLD, bad)
+    assert probe_checkout(root, root, retirement.r8_environment()) == [
+        "rejected", "declaration", retirement.R8_FILE
+    ]
+
+
+@pytest.mark.parametrize("fault", ["untracked", "index", "worktree", "deleted", "link"])
+def test_r8_declaration_requires_three_matching_copies(tmp_path, fault):
+    data = retirement.R8_BYTES
+    root = retirement.r8_checkout(tmp_path, OLD, None if fault == "untracked" else data)
+    target = root / retirement.R8_FILE
+    if fault == "untracked":
+        target.write_bytes(data)
+    elif fault in ("index", "worktree"):
+        target.write_bytes(data + b"# drift\n")
+        if fault == "index":
+            git(root, "add", "--", retirement.R8_FILE)
+            target.write_bytes(data)
+    else:
+        target.unlink()
+        if fault == "link":
+            other = tmp_path / "same"
+            other.write_bytes(data)
+            target.symlink_to(other)
+    assert probe_checkout(root, root, retirement.r8_environment()) == [
+        "rejected", "declaration", retirement.R8_FILE
+    ]
+
+
+@pytest.mark.parametrize("number", range(8))
+def test_r8_reject_each_restored_name(tmp_path, number):
+    path = OLD[number]
+    root = retirement.r8_checkout(tmp_path, tuple(p for p in OLD if p != path), retirement.R8_BYTES)
+    assert (root / path).read_bytes() == git(ROOT, "show", f"{BASE}:{path}")
+    assert probe_checkout(root, root, retirement.r8_environment()) == ["rejected", "restored", path]
+
+
+@pytest.mark.parametrize("fault", ["untracked", "ignored", "index", "link", "directory", "package"])
+def test_r8_reject_disguised_restoration(tmp_path, fault):
+    root = retirement.r8_checkout(tmp_path, OLD, retirement.R8_BYTES)
+    path = OLD[0]
+    target = root / path
+    if fault == "link":
+        target.symlink_to(tmp_path / "dangling")
+    elif fault == "directory":
+        target.mkdir()
+    elif fault == "package":
+        package = target.with_suffix("")
+        package.mkdir()
+        (package / "__init__.py").write_bytes(b"")
+    else:
+        target.write_bytes(git(ROOT, "show", f"{BASE}:{path}"))
+        if fault == "index":
+            git(root, "add", "--", path)
+            target.unlink()
+        elif fault == "ignored":
+            with (root / ".git/info/exclude").open("a") as stream:
+                stream.write(f"\n/{path}\n")
+            git(root, "check-ignore", "--", path)
+    assert probe_checkout(root, root, retirement.r8_environment()) == ["rejected", "restored", path]
+
+
+@pytest.mark.parametrize("key", EXPECTED_INVENTORY_IDS)
+def test_r8_real_inventory_without_receipts(retired_checkout, tmp_path, key):
+    result, report = run_inventory_node(
+        retired_checkout, retirement.r8_environment(), key, tmp_path / "inventory.xml"
+    )
+    check_inventory_success(key, result, report)
+
+
+def run_r8_child(root, node, report):
+    """Select one existing consumer. Never collect the enclosing R8 test recursively."""
+    import xml.etree.ElementTree as xml
+
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "--tb=short",
+         f"--junitxml={report}", "tests/test_liss_" + node],
+        cwd=root, env=retirement.r8_environment(), text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    )
+    cases = xml.parse(report).findall(".//testcase")
+    assert [case.get("classname") + "::" + case.get("name") for case in cases] == [
+        "tests.test_liss_" + node.replace(".py::", "::")
+    ]
+    assert result.returncode == 0, result.stdout
+    assert not any(child.tag in {"failure", "error", "skipped"} for child in cases[0])
+
+
+def test_r8_retired_c06_live(retired_checkout, tmp_path):
+    run_r8_child(retired_checkout, "0606_legacy_retirement.py::test_c06_live_successors_match_reviewed_tree",
+                 tmp_path / "c06.xml")
+
+
+def test_r8_retired_r7_receipt_control(retired_checkout, tmp_path):
+    run_r8_child(retired_checkout, R7_RECEIPT_NODE, tmp_path / "receipt.xml")
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed", "extra"])
+def test_r8_retired_successor_protection(tmp_path, fixed, fault):
+    root = retirement.r8_checkout(tmp_path, OLD, retirement.R8_BYTES)
+    path = "compiler/staqex/runtime/evaluation/when_binding.py"
+    target = root / path
+    if fault == "missing":
+        target.unlink()
+    elif fault == "changed":
+        target.write_bytes(target.read_bytes() + b"\n")
+    else:
+        target = target.with_name("unexpected_owner.py")
+        target.write_bytes(b"")
+    script = """
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from tests.liss_0606_retirement_support import check_successors
+try:
+    check_successors(Path.cwd(), Path(sys.argv[1]))
+except AssertionError as error:
+    print(json.dumps(error.args, default=str))
+else:
+    print("null")
+"""
+    output = subprocess.check_output(
+        [sys.executable, "-IB", "-c", script, str(fixed)], cwd=root, env=retirement.r8_environment()
+    )
+    relative = target.relative_to(root).as_posix()
+    assert json.loads(output) == [[fault, [relative] if fault == "extra" else relative]]

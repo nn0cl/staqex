@@ -91,6 +91,23 @@ def checked_probe_calls(tree):
     return checked
 
 
+def check_retired_names(root):
+    """Reject old modules and package aliases even when ignored or staged away."""
+    from tests.liss_0606_history import InvalidRehearsal, _git
+
+    aliases = {path: path[:-3] for path in RETIRED_PATHS}
+    paths = sorted(RETIRED_PATHS | set(aliases.values()))
+    head = _git(root, "ls-tree", "--name-only", "-z", "HEAD", "--", *paths)
+    index = _git(root, "ls-files", "-z", "--", *paths)
+    tracked = set(head.split("\0")) | set(index.split("\0"))
+    for path in sorted(RETIRED_PATHS):
+        for name in (path, aliases[path]):
+            target = root / name
+            if (target.exists() or target.is_symlink() or name in tracked
+                    or any(entry.startswith(name + "/") for entry in tracked)):
+                raise InvalidRehearsal("restored", path)
+
+
 def check_successors(root, frozen):
     """Compare just the migration owners and entry points against the Git snapshot."""
     from tests import liss_0604_ast_support as model, liss_0604_history as migration

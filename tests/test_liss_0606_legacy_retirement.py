@@ -114,6 +114,8 @@ def outstanding(rows, root, frozen):
         if kinds - {"literal"}:
             pending[path] = sorted(kinds)
     for path in rows["data"]:
+        if declaration_is_fixed(root, path):
+            continue
         baseline = frozen / path
         historical = path.startswith("tests/fixtures/liss_") or (
             path.startswith("docs/collaboration/reviews/") and path.endswith(".tsv")
@@ -857,3 +859,156 @@ def test_r6_a07_r5_mutations_from_both_generations(tmp_path, generation):
         target.write_bytes((ROOT / path).read_bytes())
     prior, candidate = r6_reader_pair()
     check_r5_reader_mutations(tmp_path, prior if generation == "R5" else candidate)
+
+
+# R8: this fixture is independent of the implementation's list and parser.
+R8_BASE = "72475fac3b5f8eba0d693e97213717cab942995a"
+R8_FILE = "docs/testing/legacy-retirement.toml"
+R8_BYTES = b'''version = 1
+issue = "LISS-0606"
+baseline = "72475fac3b5f8eba0d693e97213717cab942995a"
+paths = [
+    "compiler/staqex/ast_nodes_legacy.py",
+    "compiler/staqex/backend/qasm/lowering/legacy.py",
+    "compiler/staqex/finite_binder_legacy.py",
+    "compiler/staqex/hir_legacy.py",
+    "compiler/staqex/pipeline_legacy.py",
+    "compiler/staqex/quantum_semantic_ir_legacy.py",
+    "compiler/staqex/runtime/evaluation/legacy_control_binding.py",
+    "compiler/staqex/scientific_semantic/legacy.py",
+]
+'''
+R8_SHA = "67433ace95ab09116c2954aaf1e658c8a85fe7d79d1d18e318001b6de7c8c411"
+
+
+def r8_paths():
+    import tomllib
+
+    assert hashlib.sha256(R8_BYTES).hexdigest() == R8_SHA
+    paths = tomllib.loads(R8_BYTES.decode())["paths"]
+    assert len(paths) == 8 and paths == sorted(OLD_PATHS)
+    return paths
+
+
+def declaration_is_fixed(root, path):
+    if path != R8_FILE:
+        return False
+    target = root / path
+    if target.is_symlink() or not target.is_file() or target.read_bytes() != R8_BYTES:
+        return False
+    for revision in ("HEAD:", ":"):
+        result = subprocess.run(["git", "show", revision + path], cwd=root, capture_output=True)
+        if result.returncode or result.stdout != R8_BYTES:
+            return False
+    return True
+
+
+def r8_command(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root)
+
+
+def r8_commit(root, parent):
+    tree = r8_command(root, "write-tree").decode().strip()
+    head = r8_command(root, "-c", "user.name=Test fixture", "-c", "user.email=test@example.invalid",
+                      "commit-tree", tree, "-p", parent, "-m", "R8 isolated fixture").decode().strip()
+    r8_command(root, "update-ref", "--no-deref", "HEAD", head)
+    assert not r8_command(root, "status", "--porcelain")
+    return head
+
+
+def r8_checkout(directory, absent, declaration=None):
+    """Build a private, complete parent, then change only the specified paths."""
+    root = directory / "repo"
+    paths = set(r8_paths())
+    assert set(absent) <= paths
+    r8_command(directory, "clone", "--shared", "--no-checkout", "-q", str(ROOT), str(root))
+    assert root.resolve().parent == directory.resolve() and not root.is_symlink()
+    r8_command(root, "read-tree", R8_BASE)
+    r8_command(root, "checkout-index", "-a")
+    candidates = (
+        "tests/test_liss_0606_history.py", "tests/test_liss_0606_legacy_retirement.py",
+        "tests/liss_0606_history.py", "tests/liss_0606_retirement_support.py",
+    )
+    for path in candidates:
+        shutil.copyfile(ROOT / path, root / path)
+    r8_command(root, "add", "--", *candidates)
+    parent = r8_commit(root, R8_BASE)
+    for path in candidates:
+        assert r8_command(root, "show", f"{parent}:{path}") == (ROOT / path).read_bytes()
+    expected = {"D\t" + path for path in absent}
+    if absent:
+        r8_command(root, "rm", "-q", "--", *absent)
+    if declaration is not None:
+        (root / R8_FILE).write_bytes(declaration)
+        r8_command(root, "add", "--", R8_FILE)
+        expected.add("A\t" + R8_FILE)
+    head = r8_commit(root, parent)
+    actual = r8_command(root, "diff", "--no-renames", "--name-status", parent, head)
+    assert set(actual.decode().splitlines()) == expected
+    return root
+
+
+def r8_environment():
+    import os
+    from tests import liss_0606_history as history
+
+    env = os.environ.copy()
+    for key in (history.REQUEST_ENV, history.HOST_ENV, "PYTHONPATH"):
+        env.pop(key, None)
+    return env
+
+
+def test_r8_c01_only_exact_tracked_declaration(tmp_path, frozen):
+    root = r8_checkout(tmp_path, r8_paths(), R8_BYTES)
+    other = "docs/testing/other.toml"
+    (root / other).write_bytes(R8_BYTES)
+    assert set(outstanding(inventory(root, [R8_FILE, other]), root, frozen)) == {other}
+    target = root / R8_FILE
+    target.write_bytes(R8_BYTES + b"# drift\n")
+    assert R8_FILE in outstanding(inventory(root, [R8_FILE]), root, frozen)
+    r8_command(root, "add", "--", R8_FILE)
+    target.write_bytes(R8_BYTES)
+    assert R8_FILE in outstanding(inventory(root, [R8_FILE]), root, frozen)
+
+
+def test_r8_ordinary_c06_rejects_unannounced_removal(tmp_path, frozen):
+    root = r8_checkout(tmp_path, r8_paths())
+    with pytest.raises(AssertionError) as rejected:
+        check_complete_copy(root, frozen)
+    assert rejected.value.args == (("missing", min(OLD_PATHS)),)
+
+
+def test_r8_retired_source_and_distribution(tmp_path, frozen):
+    root = r8_checkout(tmp_path, r8_paths(), R8_BYTES)
+    sample = "examples/basics/B01_never_leave_the_state/never_leave_the_state.sqx"
+    archive = tmp_path / "archive"
+    data = r8_command(root, "archive", "--format=zip", "HEAD", "compiler", sample)
+    with zipfile.ZipFile(io.BytesIO(data)) as package:
+        assert not OLD_PATHS.intersection(package.namelist())
+        package.extractall(archive)
+    script = """
+import importlib.util, json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+for name in json.loads(sys.argv[1]):
+    assert name not in sys.modules
+    assert importlib.util.find_spec(name) is None, name
+import compiler.staqex
+assert Path(compiler.staqex.__file__).resolve().is_relative_to(Path.cwd())
+"""
+    modes = ("forward", "reverse", "behavior", "events", "values", "controls")
+    expected = {mode: probe(frozen, frozen, mode) for mode in modes}
+    for tree in (root, archive):
+        subprocess.run([sys.executable, "-IB", "-c", script, json.dumps(sorted(support.RETIRED))],
+                       cwd=tree, env=r8_environment(), check=True)
+        for mode in modes:
+            assert probe(tree, frozen, mode) == expected[mode], mode
+        for command, args in (("check", []), ("run", ["--seed", "0"])):
+            result = subprocess.check_output(
+                [sys.executable, "-B", "-m", "compiler.staqex", command, str(tree / sample), *args],
+                cwd=tree, env=r8_environment(),
+            )
+            if command == "run":
+                assert result.strip() == b"42"
+            else:
+                assert result.startswith(b"ok")

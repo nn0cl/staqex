@@ -52,3 +52,9 @@ Python候補37ファイルは旧パス読取5、文字列のみ1、動的候補3
 R7最終検証・レビュー記録コミット・実SHA再検証は承認済み。通常検査の廃止後構成への移行は別設計。未使用確認、削除の人間判断、外部配送は未完了。ローカル一時証跡 /private/tmp/r7absence.207t80R6 のmatrix.log、verify.log、references.json、各番号のroot.xml・ordinary.log・request.json・probes.json・sanity.log・spec.log。通常実SHAは /private/tmp/r7sha.9RjFXvAS。
 
 2026-12-22 LISS-0606 R7。人間が最終検証とレビュー記録コミットを承認。親 b0dbe3c8 の全9構成のJUnit再照合結果は一致。記録コミット後にそのSHAで全blockingを再検証する。結果のローカル一時保存先は /private/tmp/r7final.gCExTFHq 。旧8件の削除・配送は対象外。
+
+## R7 最終レビュー受入れ（2026-12-22）
+
+人間が実SHA `72475fac3b5f8eba0d693e97213717cab942995a` の最終レビュー結果を受入れ。macOS arm64、Python 3.12.6、pytest 9.0.3。通常4042/4042（重点353、隣接41を含む）、仕様161/161、Repository sanity 14/14、5構成の重点各30/30。全58グループ成功。従前のRed 21種類は解消し、テストIDの欠落・重複・skipなし。全9構成の36378件は親 b0dbe3c8 で実行した結果を再照合した。
+
+R7の履歴検査修復は受入れ済み。予行指定なしのC06が旧ファイルを要求するため、LISS-0606の廃止判定は継続。旧8件を保持し、通常検査の移行設計・削除・外部配送は別判断とする。

@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Status | Batch C merged (#631). Batch D merged (#633). LISS-0606 retirement blocked by history checks |
-| Phase | LISS-0606 R7 Phase 3 passed, final verification authorized |
+| Phase | LISS-0606 R8 Phase 2 Green, local commit and SHA verification approved |
 | Initial / current size | XL / XL |
 | Related | [LISS-0606](../issues/LISS-0606-legacy-retirement-audit.md), WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
 | Scope approval | 2026-12-18 LISS-0606 Option C, eight historical names |
-| Implementation allowed | R7 reviewed. No further implementation, deletion or delivery. |
+| Implementation allowed | R8 Phase 2 two helpers only. No deletion or delivery. |
 | Branch | `codex/liss-0606-legacy-retirement-audit` from `fc468cbf` |
 
 ## Goal
@@ -704,3 +704,19 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 2026-12-22 LISS-0606 [R7 Phase 3レビュー](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase3-absence-review.md)。承認済みコミットb0dbe3c8で通常4042成功、全9構成36378成功。仕様・sanityも成功。予行指定なしではC06が各旧パスの現物を要求。旧8件を保持。R7最終検証は下記のとおり承認済み。
 
 2026-12-22 LISS-0606 R7。人間が最終検証とレビュー記録コミットを承認。親 b0dbe3c8 の全9構成のJUnit再照合結果は一致。記録コミット後にそのSHAで全blockingを再検証する。結果のローカル一時保存先は /private/tmp/r7final.gCExTFHq 。旧8件の削除・配送は対象外。
+
+2026-12-22 LISS-0606 [R7最終レビュー受入れ](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase3-absence-review.md)。人間が72475facの最終結果を受入れ。全4042件、仕様161件、sanity 14項目、5構成の重点150件が成功。旧8件保持。通常検査の移行設計は範囲承認待ち。削除・配送は未承認。
+
+2026-12-22 LISS-0606 [R8通常検査の移行設計](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase0.md)。人間承認の範囲は調査・Phase 0設計開始。72475facの検査経路を静的確認。同日、人間がR8-01–11と既存4ファイルを上限とする修正方針をPhase 0で受入れ。Phase 1 Red実行は別途承認待ち。廃止宣言の実配置・旧8件の削除は未承認。
+
+2026-12-22 LISS-0606 [R8 Phase 1 Red実行記録](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase1-red.md)。人間の実行承認に基づき既存テスト2ファイルを変更。既存95成功、新規5成功・37失敗（うち8件は前段停止）。隔離廃止後の既存49件で準備エラー2件あり。テストレビュー実施承認待ち。実装・削除なし。
+
+2026-12-22 LISS-0606 [R8 Redテストレビュー](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase1-review.md)。受入れ保留。R1–R3のテスト1ファイル補正・再実行・再レビュー承認待ち。
+
+2026-12-22 LISS-0606 [R8 R1–R3補正・再レビュー](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase1-r1-r3-review.md)。承認対象の履歴テスト1件を補正。既存95成功、R8は8成功・判定差31・前段停止11。申告付き履歴対照3成功。人間のRed受入れ待ち。実装・削除なし。
+
+2026-12-22 LISS-0606 [R8 R1–R3補正済みRed受入れ](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase1-r1-r3-review.md)。人間が承認。テスト2件のSHA-256一致を再確認。Phase 2補助2ファイルの実装・全blocking検証承認待ち。削除は別判断。
+
+2026-12-22 LISS-0606 [R8 Phase 2 Green](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase2-green.md)。承認済み補助2件を実装。廃止前・隔離廃止後とも4092成功、仕様161成功、隔離sanity 14成功。旧8件維持。ローカルコミット・実SHA再検証承認待ち。
+
+2026-12-22 LISS-0606 R8。人間がローカルコミットと実SHAでの全blocking再検証を承認。廃止後の通常構成は隔離複製でのみ検証。旧8件は保持し、Phase 3と配送は別判断。

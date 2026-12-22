@@ -272,13 +272,48 @@ def _validated_absences(root, request):
     return paths
 
 
+RETIREMENT_FILE = "docs/testing/legacy-retirement.toml"
+# Exact version 1 declaration, including the reviewed baseline and sorted paths.
+RETIREMENT_DIGEST = "67433ace95ab09116c2954aaf1e658c8a85fe7d79d1d18e318001b6de7c8c411"
+
+
+def _ordinary_absences(root):
+    """A copied marker cannot confer the executing checkout's retirement state."""
+    import os
+    import subprocess
+    from hashlib import sha256
+    from pathlib import Path
+    from tests.liss_0606_retirement_support import RETIRED_PATHS, check_retired_names
+
+    if root != Path(__file__).resolve().parents[1] or not (root / ".git").exists():
+        return set()
+    marker = root / RETIREMENT_FILE
+    head = _git(root, "ls-tree", "HEAD", "--", RETIREMENT_FILE)
+    index = _git(root, "ls-files", "--stage", "--", RETIREMENT_FILE)
+    if not (head or index or marker.exists() or marker.is_symlink()):
+        return set()
+
+    invalid = InvalidRehearsal("declaration", RETIREMENT_FILE)
+    if (os.environ.get(HOST_ENV) is not None or _git_path(root, "--show-toplevel") != root
+            or not marker.is_file() or marker.is_symlink() or marker.resolve() != marker):
+        raise invalid
+    data = marker.read_bytes()
+    if sha256(data).hexdigest() != RETIREMENT_DIGEST:
+        raise invalid
+    blob = subprocess.check_output(["git", "hash-object", "--stdin"], input=data, cwd=root).decode().strip()
+    if head != f"100644 blob {blob}\t{RETIREMENT_FILE}" or index != f"100644 {blob} 0\t{RETIREMENT_FILE}":
+        raise invalid
+    check_retired_names(root)
+    return set(RETIRED_PATHS)
+
+
 def authorized_absences(root):
     """Direct authorization must reject a receipt for any other checkout."""
     from pathlib import Path
 
     request = _read_request()
     if request is None:
-        return set()
+        return _ordinary_absences(Path(root).resolve())
     return _validated_absences(Path(root).resolve(), request)
 
 
@@ -288,7 +323,9 @@ def source_absences(root):
 
     request = _read_request()
     root = Path(root).resolve()
-    if request is None or request["root"] != str(root):
+    if request is None:
+        return _ordinary_absences(root)
+    if request["root"] != str(root):
         return set()
     return _validated_absences(root, request)
 
