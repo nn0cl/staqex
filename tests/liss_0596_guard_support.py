@@ -1516,14 +1516,36 @@ def _is_live_package_copy(root, actual):
     return True
 
 
-def assert_successor_inventory(root: Path = ROOT) -> set[str]:
+def _semantic_comparison_bytes(before, evidence):
+    """Check the outer snapshot independently of the inner source shape."""
+    from tests.liss_0593_guard_support import SOURCES
+
+    if evidence is None:
+        evidence = {path: owners.historical_bytes(ROOT, path) for path in SOURCES}
+    missing = set(SOURCES) - evidence.keys()
+    assert not missing, ("semantic", "missing", min(missing))
+    extra = evidence.keys() - set(SOURCES)
+    assert not extra, ("semantic", "extra", min(extra))
+    checked = {}
+    for path in SOURCES:
+        data = evidence[path]
+        assert isinstance(data, bytes) and hashlib.sha256(data).hexdigest() == before[path], (
+            "semantic", "changed", path
+        )
+        checked[path] = data
+    return checked
+
+
+def assert_successor_inventory(
+    root: Path = ROOT, *, semantic_evidence: dict[str, bytes] | None = None
+) -> set[str]:
     """Require the accepted 25-path layer plus none or all 16 class-body paths."""
     record = baseline()
     root = Path(root)
     actual = _production_files(root)
     if _is_live_package_copy(root, actual):
         # Perform the historical comparison on its authorized source only.
-        return assert_successor_inventory(ROOT)
+        return assert_successor_inventory(ROOT, semantic_evidence=semantic_evidence)
     ast_history.project_files(root, actual)
     owners.project_files(root, actual)
     batch.project_files(root, actual)
@@ -1553,16 +1575,10 @@ def assert_successor_inventory(root: Path = ROOT) -> set[str]:
     # LISS-0593 owns this exact semantic-family projection. Validate that
     # adjacent shape independently, then compare the residual split against
     # the immutable pre-LISS-0593 bytes for those same three paths.
-    from tests.liss_0593_guard_support import SOURCES as semantic_sources
     from tests.liss_0593_guard_support import source_shape as semantic_source_shape
+
     semantic_source_shape(root)
-    for path in semantic_sources:
-        canonical = ROOT / path
-        canonical_bytes = owners.historical_bytes(ROOT, path)
-        assert hashlib.sha256(canonical_bytes).hexdigest() == before[path], (
-            f"LISS-0593 baseline drifted before residual comparison: {path}"
-        )
-        actual[path] = canonical_bytes
+    actual.update(_semantic_comparison_bytes(before, semantic_evidence))
     changed = {
         path for path, expected in before.items()
         if hashlib.sha256(actual[path]).hexdigest() != expected

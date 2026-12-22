@@ -106,3 +106,17 @@ fc468cbfまでの完全履歴を対象に、compiler・scriptsのpickle関連の
 2026-12-21 LISS-0606 [G05・C01補正と再レビュー](../reviews/2026-12-21-liss-0606-history-r6-g05-c01-phase1-rereview.md)。承認済み試験2件を補正し重点338/338成功。同日、人間がG05・C01の補正済み試験と再レビュー結果を受入れ。Phase 2 Greenの全blocking再検証は承認待ち。旧8件維持。
 
 2026-12-21 LISS-0606 [G05・C01補正後のPhase 2 Green](../reviews/2026-12-21-liss-0606-history-r6-g05-c01-green.md)。未コミット状態で重点338/338、全体4027/4027、仕様161/161、sanity 14/14成功。同日、ローカルコミットと実SHAでの全blocking再検証を人間が承認。全9構成の予行は別工程。旧8件維持。
+
+2026-12-21 LISS-0606 [R6 Phase 3 予行結果](../reviews/2026-12-21-liss-0606-history-r6-phase3-absence-review.md)。e1aa873c 通常4027件成功。9構成すべて不合格、一括4012成功・15失敗。C06・O09・H05–H07の一括修復範囲とPhase 0設計開始の判断待ち。旧8件はすべて維持。
+
+2026-12-22 LISS-0606 [R7 Phase 0設計](../reviews/2026-12-22-liss-0606-history-r7-phase0.md)。人間が3原因の一括調査・設計開始を承認。e1aa873c の読取経路とO09固定SHAを確認。仕様・設計書・Issue・WP・traceのみ更新。同日、人間がR7-01–09と最大5ファイルの修復方針をPhase 0で受入れ。Phase 1 Red実行は別途承認待ち。
+
+2026-12-22 LISS-0606 [R7 Phase 1 Red実行記録](../reviews/2026-12-22-liss-0606-history-r7-phase1-red.md)。人間が再現・3テストファイル補正・受入テスト作成を承認。e1aa873cで5構成再現、補正後各10成功13失敗、隣接40成功1失敗。テストレビュー実施承認待ち。Green・削除・配送なし。
+
+2026-12-22 LISS-0606 [R7 Phase 1レビュー](../reviews/2026-12-22-liss-0606-history-r7-phase1-review.md)。same_context。e1aa873c＋3テストで通常24件の結果一致。比較入力の拒否理由と環境変数退避の見逃しを再現。R1・R2のテスト1ファイル補正・再実行・再レビュー承認待ち。実装・削除なし。
+
+2026-12-22 LISS-0606 [R7 Phase 1再レビュー](../reviews/2026-12-22-liss-0606-history-r7-phase1-rereview.md)。人間承認の1ファイル補正と再実行を完了。R1・R2の見逃し対照18件を検出。5構成各10成功20 Red、隣接40成功1 Red。補正済みテストの受入れ待ち。実装・削除なし。
+
+2026-12-22 LISS-0606 [R7 Phase 1 Red受入れ](../reviews/2026-12-22-liss-0606-history-r7-phase1-rereview.md)。人間がR1・R2補正済みテストと再レビュー結果を承認。3 SHA一致。Phase 2 Greenの補助2ファイル実装は承認待ち。削除・配送なし。
+
+2026-12-22 LISS-0606 [R7 Phase 2 Green](../reviews/2026-12-22-liss-0606-history-r7-phase2-green.md)。人間承認の補助2件を実装。重点353、全体4042、仕様161、複製sanity14成功。5構成各30成功。ローカルコミットと実SHA検証の承認待ち。旧8件保持。

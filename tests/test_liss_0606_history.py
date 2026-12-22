@@ -285,16 +285,38 @@ def test_h03_h04_partial_input_cannot_borrow_the_live_copy(tmp_path, monkeypatch
     assert not target.exists()
 
 
+R7_PARENT = "e1aa873c5aa75874279e04254ffe3ef14ea57ba5"
+O09_PATH = "tests/test_liss_0590_operator_guard_migration_red.py"
+O09_SHA = "d4cd5053e90c0da820e82e7bbba610b83787aebb12103dca945fa76189da1bdb"
+
+
+def outer_semantic_evidence():
+    from tests import liss_0596_guard_support as residual
+    from tests.liss_0593_guard_support import SOURCES
+
+    before = residual.baseline()["production_sha256_before"]
+    assert len(set(SOURCES)) == 3
+    evidence = {}
+    for path in SOURCES:
+        data = owners.historical_bytes(ROOT, path)
+        assert hashlib.sha256(data).hexdigest() == before[path], path
+        evidence[path] = data
+    return evidence
+
+
 def test_h05_h06_h07_predecessor_inventory_matches_intact(rehearsal, fixed, tmp_path, monkeypatch):
     from tests import liss_0596_guard_support as residual
 
     root, record = rehearsal
+    evidence = outer_semantic_evidence()
     expected = residual.assert_successor_inventory(fixed)
     assert expected
     declare(monkeypatch, tmp_path, record)
     try:
-        actual = residual.assert_successor_inventory(root)
+        actual = residual.assert_successor_inventory(root, semantic_evidence=evidence)
     except FileNotFoundError as error:
+        if not error.filename or not Path(error.filename).is_relative_to(root):
+            raise
         assert Path(error.filename).relative_to(root).as_posix() in record["paths"]
         pytest.fail("H06 history reader opened a retired file in the current checkout")
     assert actual == expected
@@ -531,6 +553,9 @@ def protected_parent(tmp_path_factory):
     )
     allowed = {f"tests/{name}.py" for name in names}
     assert len(allowed) == 14
+    assert set(git(ROOT, "diff", "--name-only", R5_SHA, R7_PARENT, "--", "tests").decode().splitlines()) == allowed
+    assert hashlib.sha256((ROOT / O09_PATH).read_bytes()).hexdigest() == O09_SHA
+    allowed.add(O09_PATH)
     tracked = git(ROOT, "ls-tree", "-r", "--name-only", R5_SHA, "tests").decode().splitlines()
     changed = set(git(ROOT, "diff", "--name-only", R5_SHA, "--", "tests").decode().splitlines())
     assert changed <= allowed <= set(tracked)
@@ -1094,3 +1119,155 @@ def test_r6_i02_invalid_physical_inventory(protected_parent, tmp_path, fault):
         "replace": ("drift", tracked),
     }
     assert probe_checkout(root, root, env) == ["rejected", *expected[fault]]
+
+
+def test_r7_copy_restores_outer_receipts(monkeypatch, tmp_path, fixed):
+    import os
+
+    keys = (history.REQUEST_ENV, history.HOST_ENV)
+    outer = ROOT
+    if history.REQUEST_ENV not in os.environ:
+        head = git(ROOT, "rev-parse", "HEAD").decode().strip()
+        _, outer, record, anchor = make_rehearsal(ROOT, head, list(OLD[:1]), tmp_path)
+        env = r6_environment(tmp_path, record, anchor)
+        for key in keys:
+            monkeypatch.setenv(key, env[key])
+
+    original = {key: os.environ[key] for key in keys}
+    absent = history.authorized_absences(outer)
+    assert absent
+    check = support.check_successors
+    calls = []
+
+    def observe(root, baseline):
+        assert root == copy_root and baseline == fixed
+        assert all(key not in os.environ for key in keys)
+        calls.append(root)
+        return check(root, baseline)
+
+    copy_root = tmp_path / "complete"
+    shutil.copytree(fixed / retirement.COMPILER, copy_root / retirement.COMPILER)
+    monkeypatch.setattr(support, "check_successors", observe)
+    retirement.check_complete_copy(copy_root, fixed)
+    assert calls == [copy_root]
+    assert all(os.environ.get(key) == value for key, value in original.items())
+
+    (copy_root / min(OLD)).unlink()
+    with pytest.raises(AssertionError) as rejected:
+        retirement.check_complete_copy(copy_root, fixed)
+    assert rejected.value.args == (("missing", min(OLD)),)
+    assert calls == [copy_root, copy_root]
+    assert all(os.environ.get(key) == value for key, value in original.items())
+    assert history.authorized_absences(outer) == absent
+    with pytest.raises(history.InvalidRehearsal) as wrong_root:
+        history.authorized_absences(copy_root)
+    assert wrong_root.value.args == ("root", str(outer.resolve()))
+
+
+def test_r7_valid_semantic_evidence_matches_inventory(fixed):
+    from tests import liss_0596_guard_support as residual
+
+    expected = residual.assert_successor_inventory(fixed)
+    assert expected
+    actual = residual.assert_successor_inventory(fixed, semantic_evidence=outer_semantic_evidence())
+    assert actual == expected
+
+
+def check_semantic_rejection(fixed, fault, path):
+    from tests import liss_0596_guard_support as residual
+
+    evidence = outer_semantic_evidence()
+    expected = (fault, path)
+    if fault == "missing":
+        del evidence[path]
+    elif fault == "changed":
+        evidence[path] += b"\n"
+    elif fault in ("extra", "swap"):
+        other = "other/" + path
+        evidence[other] = evidence[path]
+        expected = ("extra", other)
+        if fault == "swap":
+            del evidence[path]
+            expected = ("missing", path)
+    else:
+        pytest.fail(f"unknown fault {fault}")
+    with pytest.raises(AssertionError) as rejected:
+        residual.assert_successor_inventory(fixed, semantic_evidence=evidence)
+    assert rejected.value.args == (("semantic", *expected),)
+
+
+@pytest.mark.parametrize("fault", ["missing", "extra", "changed"])
+def test_r7_semantic_evidence_is_exact(fixed, fault):
+    from tests.liss_0593_guard_support import LEGACY
+
+    check_semantic_rejection(fixed, fault, LEGACY)
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed"])
+@pytest.mark.parametrize("name", ["builder", "fingerprint"])
+def test_r7_other_semantic_inputs(fixed, name, fault):
+    from tests.liss_0593_guard_support import BUILDER, FINGERPRINT
+
+    check_semantic_rejection(fixed, fault, {"builder": BUILDER, "fingerprint": FINGERPRINT}[name])
+
+
+def test_r7_same_count_semantic_substitution(fixed):
+    from tests.liss_0593_guard_support import LEGACY
+
+    check_semantic_rejection(fixed, "swap", LEGACY)
+
+
+def test_r7_outer_evidence_cannot_hide_inner_drift(fixed, tmp_path):
+    from tests import liss_0596_guard_support as residual
+    from tests.liss_0593_guard_support import BUILDER
+
+    inner = tmp_path / "inner"
+    shutil.copytree(fixed / "compiler", inner / "compiler")
+    evidence = outer_semantic_evidence()
+    expected = residual.assert_successor_inventory(fixed)
+    assert residual.assert_successor_inventory(inner, semantic_evidence=evidence) == expected
+    target = inner / BUILDER
+    target.write_bytes(target.read_bytes() + b"\n")
+    with pytest.raises(AssertionError, match="unauthorized/mixed semantic source shape"):
+        residual.assert_successor_inventory(inner, semantic_evidence=evidence)
+
+
+def test_r7_o09_carrier_projection():
+    from tests.liss_0591_guard_support import historical_test_bytes
+
+    prior = git(ROOT, "show", f"{R7_PARENT}:{O09_PATH}")
+    candidate = (ROOT / O09_PATH).read_bytes()
+    assert hashlib.sha256(prior).hexdigest() == "7c7f57a747b7d93a6ae15e2269a905c85f5bedf6953d167c6b6414ac8403026f"
+    assert hashlib.sha256(candidate).hexdigest() == O09_SHA
+    assert history.prior_operator_test(O09_PATH, candidate) == prior
+    assert historical_test_bytes(ROOT, O09_PATH) == prior
+
+
+def test_r7_o09_no_partial_projection():
+    data = (ROOT / O09_PATH).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == O09_SHA
+    assert history.prior_operator_test("other/" + O09_PATH, data) == data
+    line = b"                target.write_bytes(historical_input(guard.ROOT, path))\n"
+    assert data.count(line) == 1
+    for bad in (data + b"# drift", data.replace(b"\n", b"\r\n"),
+                data.replace(line, line * 2), data.replace(line, b"")):
+        assert history.prior_operator_test(O09_PATH, bad) == bad
+
+
+@pytest.mark.parametrize("fault", ["missing", "changed"])
+def test_r7_o09_copy_rejects_drift(tmp_path, monkeypatch, fault):
+    from tests import test_liss_0590_operator_guard_migration_red as migration
+
+    shape = migration.guard.make_shape(tmp_path / "post", True)
+    migration.test_o09_real_readonly_carriers_with_inherited_copy_setup(shape, monkeypatch)
+    target = shape / model.LEGACY
+    check = migration.closed.test_c08_readonly_sources_adjacent_tests_and_prior_fixtures
+    if fault == "missing":
+        target.unlink()
+        with pytest.raises(FileNotFoundError) as rejected:
+            check()
+        assert rejected.value.filename == str(target)
+    else:
+        target.write_bytes(target.read_bytes() + b"\n")
+        with pytest.raises(AssertionError, match="unreviewed AST compatibility shim"):
+            check()

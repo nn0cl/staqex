@@ -414,11 +414,21 @@ def test_c06_live_successors_match_reviewed_tree(frozen):
     support.check_successors(ROOT, frozen)
 
 
+def check_complete_copy(root, frozen):
+    """A complete mutation fixture has no authority to omit files."""
+    from tests import liss_0606_history as history
+
+    with pytest.MonkeyPatch.context() as local:
+        local.delenv(history.REQUEST_ENV, raising=False)
+        local.delenv(history.HOST_ENV, raising=False)
+        support.check_successors(root, frozen)
+
+
 @pytest.mark.parametrize("kind", ["missing", "changed", "extra"])
 def test_c06_successor_mutations_are_detected(frozen, tmp_path, kind):
     shutil.copytree(frozen / COMPILER, tmp_path / COMPILER)
     target = tmp_path / COMPILER / "runtime/evaluation/when_binding.py"
-    support.check_successors(tmp_path, frozen)
+    check_complete_copy(tmp_path, frozen)
     if kind == "missing":
         target.unlink()
     elif kind == "changed":
@@ -427,7 +437,7 @@ def test_c06_successor_mutations_are_detected(frozen, tmp_path, kind):
         target = target.with_name("unexpected_owner.py")
         target.write_bytes(b"")
     with pytest.raises(AssertionError, match=kind) as caught:
-        support.check_successors(tmp_path, frozen)
+        check_complete_copy(tmp_path, frozen)
     assert target.name in str(caught.value)
 
 
@@ -486,14 +496,16 @@ def test_c06_legacy_presence_and_unrelated_edits(frozen, tmp_path):
     shutil.copytree(frozen / COMPILER, tmp_path / COMPILER)
     unrelated = tmp_path / COMPILER / "lexer.py"
     unrelated.write_bytes(unrelated.read_bytes() + b"\n# unrelated\n")
-    support.check_successors(tmp_path, frozen)
+    check_complete_copy(tmp_path, frozen)
     target = tmp_path / min(OLD_PATHS)
     target.write_bytes(b"def restored(): pass\n")
-    with pytest.raises(AssertionError, match="changed"):
-        support.check_successors(tmp_path, frozen)
+    with pytest.raises(AssertionError, match="changed") as changed:
+        check_complete_copy(tmp_path, frozen)
+    assert min(OLD_PATHS) in str(changed.value)
     target.unlink()
-    with pytest.raises(AssertionError, match="missing"):
-        support.check_successors(tmp_path, frozen)
+    with pytest.raises(AssertionError, match="missing") as missing:
+        check_complete_copy(tmp_path, frozen)
+    assert min(OLD_PATHS) in str(missing.value)
 
 
 def test_c01_indirect_and_unresolved_controls(tmp_path, frozen):

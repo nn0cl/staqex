@@ -293,10 +293,40 @@ def source_absences(root):
     return _validated_absences(root, request)
 
 
-def prior_operator_test(path, data):
-    """Undo only the approved O07 inventory edit for historical consumers."""
+def _prior_o09_test(data):
+    """Invert only the two reviewed edits in the O09 copy setup."""
     from hashlib import sha256
 
+    if sha256(data).hexdigest() != "d4cd5053e90c0da820e82e7bbba610b83787aebb12103dca945fa76189da1bdb":
+        return data
+    imports = b"""    from tests import liss_0604_ast_support as model
+    from tests.liss_0606_history import historical_input, source_absences
+
+"""
+    setup = b"""            source = guard.ROOT / path
+            assert not source.is_symlink(), path
+            if path == model.LEGACY and path in source_absences(guard.ROOT):
+                # The copied model needs its shim. The inherited reader projects the original.
+                original = model.historical_ast(guard.ROOT)
+                assert hashlib.sha256(original).hexdigest() == evidence["readonly_sha256"][path]
+                target.write_bytes(historical_input(guard.ROOT, path))
+            else:
+                shutil.copyfile(source, target)
+"""
+    assert data.count(imports) == data.count(setup) == 1
+    prior = data.replace(imports, b"", 1).replace(
+        setup, b"            shutil.copyfile(guard.ROOT / path, target)\n", 1
+    )
+    assert sha256(prior).hexdigest() == "7c7f57a747b7d93a6ae15e2269a905c85f5bedf6953d167c6b6414ac8403026f"
+    return prior
+
+
+def prior_operator_test(path, data):
+    """Undo the approved O07 or O09 edits for historical consumers."""
+    from hashlib import sha256
+
+    if path == "tests/test_liss_0590_operator_guard_migration_red.py":
+        return _prior_o09_test(data)
     if path != "tests/test_liss_0590_operator_ownership_red.py":
         return data
     if sha256(data).hexdigest() != "a3032b987da422886bb36251208189590473eb84e5c617bd78afac7c1440b3f6":

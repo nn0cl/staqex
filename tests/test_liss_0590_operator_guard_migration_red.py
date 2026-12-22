@@ -45,6 +45,9 @@ def test_o09_real_readonly_carriers_with_inherited_copy_setup(shape, monkeypatch
         "tests/fixtures/liss_0589/readonly-boundary.json",
     ]
     import json
+    from tests import liss_0604_ast_support as model
+    from tests.liss_0606_history import historical_input, source_absences
+
     for manifest in manifest_paths:
         evidence = json.loads((guard.ROOT / manifest).read_text())
         for path in evidence["readonly_sha256"]:
@@ -52,7 +55,15 @@ def test_o09_real_readonly_carriers_with_inherited_copy_setup(shape, monkeypatch
                 continue
             target = shape / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(guard.ROOT / path, target)
+            source = guard.ROOT / path
+            assert not source.is_symlink(), path
+            if path == model.LEGACY and path in source_absences(guard.ROOT):
+                # The copied model needs its shim. The inherited reader projects the original.
+                original = model.historical_ast(guard.ROOT)
+                assert hashlib.sha256(original).hexdigest() == evidence["readonly_sha256"][path]
+                target.write_bytes(historical_input(guard.ROOT, path))
+            else:
+                shutil.copyfile(source, target)
     monkeypatch.setattr(partial, "ROOT", shape)
     monkeypatch.setattr(closed.closed, "ROOT", shape)
     monkeypatch.setattr(capture.capture, "ROOT", shape)
