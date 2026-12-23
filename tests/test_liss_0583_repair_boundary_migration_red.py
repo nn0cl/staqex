@@ -31,10 +31,12 @@ def guarded_tree(tmp_path, monkeypatch):
     assert set(evidence["readonly_sha256"]) == {
         EVALUATOR, COMPATIBILITY, CONTEXT, *BYTE_PATHS,
     }
+    from tests.liss_0606_history import historical_input
+
     for name in evidence["readonly_sha256"]:
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / name).read_bytes())
+        target.write_bytes(historical_input(ROOT, name))
     for successor in (
         "compiler/staqex/runtime/evaluation/host_coefficients.py",
         "compiler/staqex/runtime/evaluation/partial_calls.py",

@@ -1203,3 +1203,21 @@ Record meta-level patterns only. No session transcripts.
   evidence; keep successor scope distinct from completed example migrations.
 - Source issue or work plan: LISS-0514 / WP-0131
 - Status: applied in design; implementation application remains per phase gate
+
+## Lesson
+
+- Date: 2026-12-18
+- Class: copied-root-inventory-isolation
+- Pattern: a test inventory assembled from the same declarations as its validator can pass while the real checkout fails.
+- What later design or implementation must do: compare tracked and untracked test paths against an independent baseline plus reviewed additions. Exercise same-count substitutions as well as missing and extra paths.
+- Source issue or work plan: LISS-0606
+- Status: applied in LISS-0606 R3, verified against the real checkout and six inventory mutations
+
+## Lesson
+
+- Date: 2026-12-22
+- Class: coverage-authority-boundary
+- Pattern: a restored environment and a broad exception match can both pass without checking the intended condition during the call.
+- What later design or implementation must do: observe scoped state inside the real call, pair negative cases with a valid input on the same route, and challenge rejection checks with an unrelated error.
+- Source issue or work plan: LISS-0606 R7
+- Status: applied in R7 Phase 1 R1/R2, verified with 18 negative controls

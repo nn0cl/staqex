@@ -14,19 +14,14 @@ import zipfile
 
 import pytest
 
+if __name__ != "__main__":
+    from tests import liss_0606_retirement_support as retirement
+    OWNERS = dict(zip(retirement.NAMES, retirement.PUBLIC, strict=True))
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "699ee028189ed1282a018d34733395e52b07bcd3"
-OWNERS = {
-    "ast_nodes_legacy": "ast_nodes",
-    "hir_legacy": "hir",
-    "finite_binder_legacy": "finite_binder",
-    "quantum_semantic_ir_legacy": "quantum_semantic_ir",
-    "scientific_semantic.legacy": "scientific_semantic_ir",
-    "backend.qasm.lowering.legacy": "backend.qasm.lower",
-    "pipeline_legacy": "pipeline",
-    "runtime.evaluation.legacy_control_binding": "runtime.evaluation.compatibility",
-}
+
 GATE = "tests/fixtures/semantic_consumer_migration/ordinary_gate.sqx"
 EVOLUTION = "tests/fixtures/semantic_core/hamiltonian_evolution.sqx"
 
@@ -58,46 +53,6 @@ def predecessor(tmp_path_factory):
 
 def load(name):
     return importlib.import_module("compiler.staqex." + name)
-
-
-def contract(old_first):
-    result = {}
-    for old, public in OWNERS.items():
-        for name in ((old, public) if old_first else (public, old)):
-            module = load(name)
-            names = sorted(key for key in vars(module) if not key.startswith("_"))
-            signatures = {}
-            for key in names:
-                value = getattr(module, key)
-                if inspect.isfunction(value) or inspect.isclass(value):
-                    try:
-                        signatures[key] = str(inspect.signature(value)).replace(
-                            repr(dataclasses.MISSING), "dataclasses.MISSING"
-                        )
-                    except (TypeError, ValueError):
-                        signatures[key] = None
-            result[name] = [names, signatures, getattr(module, "__all__", None)]
-    return result
-
-
-def pickle_samples(root):
-    classes = [
-        getattr(load(name), key)
-        for name in OWNERS
-        for key, node in definitions(root, name).items()
-        if isinstance(node, ast.ClassDef)
-    ]
-    assert len(classes) == 144
-    model = load("ast_nodes")
-    samples = [
-        model.LitInt(7, model.Span(1, 2)),
-        load("hir").HirSpan(2, 3),
-        load("finite_binder_legacy")._Context({"i": 2}, 3),
-        load("quantum_semantic_ir_legacy").SemanticId("node", "main", 1),
-        load("pipeline").CompileResult(None, []),
-        load("backend.qasm.lowering.legacy").EvolutionTargetProfile(),
-    ]
-    return pickle.dumps((classes, samples))
 
 
 def observable(root):
@@ -132,6 +87,14 @@ def observable(root):
     return result
 
 
+if __name__ == "__main__":
+    root = Path(sys.argv[1])
+    sys.path.insert(0, str(root))
+    assert sys.argv[2] == "behavior"
+    print(json.dumps(observable(root), sort_keys=True))
+    sys.exit(0)
+
+
 def probe(root, mode):
     return subprocess.check_output(
         [sys.executable, "-I", "-B", str(Path(__file__).resolve()), str(root), mode],
@@ -140,27 +103,12 @@ def probe(root, mode):
 
 
 @pytest.mark.parametrize("order", ["old-first", "public-first"])
-def test_m02_cold_import_contracts(predecessor, order):
-    assert json.loads(probe(ROOT, order)) == json.loads(probe(predecessor, order))
+def test_m02_cold_import_contracts(predecessor, order, tmp_path):
+    retirement.fixed_test(tmp_path, __file__, "test_m02_cold_import_contracts", predecessor, order)
 
 
-def test_m03_historical_class_references_and_values(predecessor):
-    classes, samples = pickle.loads(probe(predecessor, "pickle"))
-    expected = [
-        getattr(load(name), key)
-        for name in OWNERS
-        for key, node in definitions(predecessor, name).items()
-        if isinstance(node, ast.ClassDef)
-    ]
-    assert len(classes) == 144
-    assert all(a is b for a, b in zip(classes, expected, strict=True))
-    assert samples[0] == load("ast_nodes").LitInt(7, load("ast_nodes").Span(1, 2))
-    assert samples[1] == load("hir").HirSpan(2, 3)
-    assert samples[2].bindings == {"i": 2}
-    assert samples[3].scope == "main"
-    assert samples[4].unit is None and samples[4].diagnostics == []
-    assert samples[5].suzuki_order == 2
-    assert pickle.loads(pickle.dumps(samples)) == samples
+def test_m03_historical_class_references_and_values(predecessor, tmp_path):
+    retirement.fixed_test(tmp_path, __file__, "test_m03_historical_class_references_and_values", predecessor)
 
 
 def test_m04_compilation_and_runtime(predecessor):
@@ -168,44 +116,27 @@ def test_m04_compilation_and_runtime(predecessor):
 
 
 @pytest.mark.parametrize("name", OWNERS)
-def test_m01_m07_retained_paths_have_no_implementation(predecessor, name):
-    before = definitions(predecessor, name)
-    current = load(name)
-    for symbol in before:
-        assert hasattr(current, symbol), (name, symbol)
-    remaining = definitions(ROOT, name)
-    assert not remaining, f"{name}: {len(remaining)} definitions still owned"
+def test_m01_m07_retained_paths_have_no_implementation(predecessor, name, tmp_path):
+    retirement.fixed_test(tmp_path, __file__, "test_m01_m07_retained_paths_have_no_implementation", predecessor, name)
 
 
-def test_m05_binding_identity():
+def test_m05_binding_identity(tmp_path):
     evaluator = load("runtime.evaluator").Evaluator
     assert evaluator._bind_when is load("runtime.evaluation.compatibility").bind_when
-    assert evaluator._bind_when is load("runtime.evaluation.legacy_control_binding").bind_when
+    retirement.fixed_test(tmp_path, __file__, "test_m05_binding_identity")
     assert load("pipeline").Parser is load("parser").Parser
 
 
-if __name__ == "__main__":
-    root = Path(sys.argv[1])
-    sys.path.insert(0, str(root))
-    mode = sys.argv[2]
-    if mode == "pickle":
-        sys.stdout.buffer.write(pickle_samples(root))
-    elif mode == "behavior":
-        print(json.dumps(observable(root), sort_keys=True))
-    else:
-        print(json.dumps(contract(mode == "old-first"), sort_keys=True))
-
-
-def test_ast_identity_and_forward_annotations(predecessor):
+def test_ast_identity_and_forward_annotations(predecessor, tmp_path):
     import typing
 
     public = load("ast_nodes")
-    legacy = load("ast_nodes_legacy")
+    retirement.fixed_test(tmp_path, __file__, "test_ast_identity_and_forward_annotations", predecessor)
     model = load("ast_model")
     original = definitions(predecessor, "ast_nodes_legacy")
     assert len(original) == 103
     for key in (*original, "Expr", "OpExpr", "Stmt", "Visibility"):
-        assert getattr(model, key) is getattr(public, key) is getattr(legacy, key)
+        assert getattr(model, key) is getattr(public, key)
     for key in original:
         cls = getattr(model, key)
         assert cls.__module__.startswith("compiler.staqex.ast_model")
@@ -258,7 +189,7 @@ import sys
 import pickle
 import typing
 sys.path.insert(0, sys.argv[1])
-old = "compiler.staqex.ast_nodes_legacy"
+old = sys.argv[2]
 assert old not in sys.modules
 sys.modules[old] = None
 from compiler.staqex import ast_nodes as ast
@@ -274,7 +205,7 @@ except ModuleNotFoundError as error:
 else:
     raise AssertionError("legacy import control failed")
 '''
-    subprocess.run([sys.executable, "-I", "-B", "-c", script, str(ROOT)], check=True)
+    subprocess.run([sys.executable, "-I", "-B", "-c", script, str(ROOT), retirement.PREFIX + next(iter(OWNERS))], check=True)
 
 
 def test_m06_inherited_typechecker_copies_ast_model(tmp_path):
@@ -291,23 +222,8 @@ def test_m06_inherited_typechecker_copies_ast_model(tmp_path):
 
 
 @pytest.mark.parametrize("name", list(OWNERS)[1:])
-def test_remaining_owners_and_saved_globals(predecessor, name):
-    symbols = sorted(definitions(predecessor, name))
-    program = """
-import importlib, json, pickle, sys
-sys.path.insert(0, sys.argv[1])
-module = importlib.import_module("compiler.staqex." + sys.argv[2])
-sys.stdout.buffer.write(pickle.dumps([getattr(module, n) for n in json.loads(sys.argv[3])]))
-"""
-    data = subprocess.check_output(
-        [sys.executable, "-IB", "-c", program, str(predecessor), name, json.dumps(symbols)]
-    )
-    for key, value in zip(symbols, pickle.loads(data), strict=True):
-        assert getattr(load(name), key) is value
-        assert value.__module__ != "compiler.staqex." + name
-        assert vars(importlib.import_module(value.__module__))[key] is value
-        assert inspect.getsource(value)
-        assert pickle.loads(pickle.dumps(value)) is value
+def test_remaining_owners_and_saved_globals(predecessor, name, tmp_path):
+    retirement.fixed_test(tmp_path, __file__, "test_remaining_owners_and_saved_globals", predecessor, name)
 
 
 def test_successors_run_without_any_old_module():
@@ -334,11 +250,13 @@ for name in sys.argv[2:]:
 def test_remaining_history_requires_complete_migration(tmp_path, mutation):
     from tests import liss_0604_history as history
 
+    from tests.liss_0606_history import historical_input
+
     fingerprint = "compiler/staqex/scientific_semantic/fingerprint.py"
     for path in history.ADDED | history.CHANGED | {fingerprint}:
         target = tmp_path / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / path).read_bytes())
+        target.write_bytes(historical_input(ROOT, path))
     assert history.owner_paths(tmp_path) == history.ADDED
     path = sorted(history.ADDED)[0]
     if mutation == "missing":

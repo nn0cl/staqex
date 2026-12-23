@@ -78,8 +78,8 @@ def test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged():
 
 def test_r04_actual_public_exports_and_class_identity_stay_available():
     from compiler.staqex.parser import ParseError
-    from compiler.staqex import pipeline_legacy, modules
-    assert ParseError is pipeline_legacy.ParseError is modules.ParseError
+    from compiler.staqex import pipeline, modules
+    assert ParseError is pipeline.ParseError is modules.ParseError
     for name, expected in guard.baseline()["exports"].items():
         module = importlib.import_module(name)
         actual = set(module.__all__ if hasattr(module, "__all__") else (n for n in vars(module) if not n.startswith("_")))

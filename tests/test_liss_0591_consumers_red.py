@@ -48,7 +48,7 @@ def test_p08_all_original_public_exports_and_reexport_identity():
         assert set(names) == actual, name
         for symbol in names:
             assert hasattr(module, symbol)
-    for name in ("compiler.staqex.pipeline_legacy", "compiler.staqex.modules"):
+    for name in ("compiler.staqex.pipeline", "compiler.staqex.modules"):
         module = importlib.import_module(name)
         assert module.Parser is Parser and module.ParseError is ParseError
     assert facade.Token is importlib.import_module("compiler.staqex.tokens").Token
@@ -71,15 +71,15 @@ def test_p08_ast_and_actual_repaired_parseerror_roundtrip(protocol):
 
 
 @pytest.mark.parametrize("order", [
-    ["compiler.staqex.parser", "compiler.staqex.parsing.operators", "compiler.staqex.pipeline_legacy", "compiler.staqex.modules", "compiler.staqex.access"],
-    ["compiler.staqex.parsing.operators", "compiler.staqex.modules", "compiler.staqex.access", "compiler.staqex.pipeline_legacy", "compiler.staqex.parser"],
+    ["compiler.staqex.parser", "compiler.staqex.parsing.operators", "compiler.staqex.pipeline", "compiler.staqex.modules", "compiler.staqex.access"],
+    ["compiler.staqex.parsing.operators", "compiler.staqex.modules", "compiler.staqex.access", "compiler.staqex.pipeline", "compiler.staqex.parser"],
 ])
 def test_p08_two_requested_cold_import_orders(order):
     script = ('import importlib,pickle; '
               + '; '.join('importlib.import_module(%r)' % n for n in order)
               + '; from compiler.staqex.parser import Parser,ParseError; '
-              + 'from compiler.staqex import modules,pipeline_legacy; '
-              + 'assert modules.Parser is pipeline_legacy.Parser is Parser; '
+              + 'from compiler.staqex import modules,pipeline; '
+              + 'assert modules.Parser is pipeline.Parser is Parser; '
               + 'e=ParseError("cold",2,4); r=pickle.loads(pickle.dumps(e)); '
               + 'assert type(r) is ParseError and (r.line,r.col)==(2,4)')
     result = subprocess.run([sys.executable, '-c', script], cwd=guard.ROOT, capture_output=True, text=True)

@@ -113,7 +113,7 @@ def test_capture_preserves_complete_case_payload_and_hash(
     ("compiler.staqex.host", ("Evaluator", "EvalResult", "KernelError", "KernelDiagnosticError")),
     ("compiler.staqex.run", ("Evaluator", "EvalResult")),
     ("compiler.staqex.runtime", ("Evaluator", "EvalResult", "MeasureResult")),
-    ("compiler.staqex.scientific_semantic.legacy", ()),
+    ("compiler.staqex.scientific_semantic.assembly", ()),
 ))
 def test_actual_consumer_imports_in_fresh_process(
     consumer: str, symbols: tuple[str, ...],
@@ -137,14 +137,14 @@ def test_actual_consumer_imports_in_fresh_process(
 
 
 def test_legacy_rejection_keeps_evaluator_error_identity() -> None:
-    legacy = importlib.import_module("compiler.staqex.scientific_semantic.legacy")
+    assembly = importlib.import_module("compiler.staqex.scientific_semantic.assembly")
     evaluator = importlib.import_module(EVALUATOR)
-    semantic_ir = legacy.ScientificSemanticIR(
+    semantic_ir = assembly.ScientificSemanticIR(
         schema="scientific_semantic_ir.v1", authority="not-canonical",
         nodes=(), relations=(),
     )
     # Resolve both entrypoints before asserting the expected semantic rejection.
-    build_plan = legacy.build_runtime_execution_plan
+    build_plan = assembly.build_runtime_execution_plan
     error_type = evaluator.KernelDiagnosticError
     with pytest.raises(error_type, match="canonical semantic authority"):
         build_plan(semantic_ir)

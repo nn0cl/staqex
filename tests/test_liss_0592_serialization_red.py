@@ -145,9 +145,9 @@ def test_r04_invalid_constructor_calls_still_raise_typeerror(args):
 
 
 def test_r04_existing_ast_pickle_and_public_import_identities_survive():
-    from compiler.staqex import modules, pipeline_legacy
+    from compiler.staqex import modules, pipeline
     from compiler.staqex import parser as public
-    assert modules.ParseError is pipeline_legacy.ParseError is ParseError
+    assert modules.ParseError is pipeline.ParseError is ParseError
     value = OpLit(1.5, Span(2, 3))
     restored = pickle.loads(pickle.dumps(value))
     assert restored == value and type(restored) is OpLit

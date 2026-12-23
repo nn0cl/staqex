@@ -1,0 +1,33 @@
+# LISS-0606 R6 O07・F06と関連履歴検査の補足設計
+
+2026-12-21、Feature Path、Phase 0、host / same_context。人間の承認範囲は一括調査と設計。今回の判断依頼は[補足仕様I01–I10](../../specs/legacy-name-retirement.md)と最大14ファイルの受入れ。実装権限なし。Phase 1実行、修正後レビューと受入れ、Phase 2再開はそれぞれ別判断。
+
+## 原因と対策
+
+[前回の検証](2026-12-21-liss-0606-history-r6-phase2-verification.md)で重点285/287、全体3975/3977。両方で同じ2 IDが失敗。AST単独不在と全不在の隔離子は各342/344。今回は静的調査のみ。旧名の製品依存の有無は未確定。
+
+- O07（0590 ownership 46–64）は単独時に末尾の必須パス判定で失敗。全不在時は49行の読取で先に失敗。0590 guard 251–279から0596 with_predecessor_projectionに入り、semanticは通常の投影対象外で0593の判定前に欠損を開く。0596の分岐で該当する履歴入力だけを扱い、0593側の構成検証を保持する。0590 guard自体は変更しない。
+- F06（0593 pure families 315–365）は両構成とも353行のGit集合比較で停止。後続のdigest検査は未確認。実測値と履歴期待値の分離を共通化し、物理一覧とGit一覧の差も負例にする。
+- 静的に同じ旧8件を要求する0591 ownership 76–83と0592 boundary 20–31は共有補助285–332で扱う。0596 residual 1197–1221は元のGit一覧を合成先に渡すため呼出側で出所を分離する。これらは失敗を実測していない。0591 migrationと0594 unitarityの合成対照は変更せず回帰確認する。
+- copied-root-inventory-isolationの教訓に従い、隔離子のIDと実入力の出所を独立に照合する。Bは5faaec8c52b130a9619ef12736d4cf12027bae82。全体の読取置換や履歴期待値の一括更新を避ける。新規対照は0606 history試験に分離し、C01の自己再帰を防ぐ。
+
+## 変更上限と設計時SHA-256
+
+codex/liss-0606-legacy-retirement-audit、HEAD 1ccb75fd049f0e7223349fa3bd2b3876132b1297。先頭11件はA08の未コミット候補。追加3件は順にO07の実測条件、P10・R06の共通判定、0593の構成判定と履歴比較用。全件の編集を要求しない。Phase 1は試験・入力準備・固定比較の対照、Phase 2は補助実装に分ける。想定外の固定比較や範囲外依存が判明した場合は記録して停止する。
+
+~~~text
+150d3adbad7c050007cb3f03a3aa618c434dec6e660e23422789805c3c4025a4  tests/liss_0596_guard_support.py
+2793dd8a8103fe2357e9b1d60272328e1c173c40c931a588a68fd8f88bbc808e  tests/liss_0604_history.py
+26587d2266e20689f3e3024d944104f2f63c5545b05b7b10dd9b5d2c268b8acd  tests/liss_0606_history.py
+f4fbed368d73bd5a3517bb6c6adad2e154b8fc4f93724ac2de09ccdf381c983e  tests/liss_0606_retirement_support.py
+fc7805027e4d226a12f89c07f1d7c25e164ca2152c096a789d88e72b2cbe94b0  tests/test_liss_0592_guard_migration_red.py
+1d9bebe65b2600e840635cb45f4c2c3cc9b358afc21e38bab6144abb37757504  tests/test_liss_0593_guard_composition_red.py
+5d914e016f321bcfb4bb7412bd3a54aa552f95e3ee6227ba6bac83b8f8bca120  tests/test_liss_0593_pure_families_red.py
+f3e84ade41f6d86c4f865f69c83e50396cb2c0a3b863f6cd0879b7acc4c74e26  tests/test_liss_0596_residual_body_split_red.py
+2482a86224ab067414027449fcf7b9c89347c55a446ade898dfbd0d2c250068a  tests/test_liss_0604_legacy_migration.py
+5ff79f1dd8d962ebd04b528141db963c507f74236ff5a5a88f3c2c1408ef5b42  tests/test_liss_0606_history.py
+be11c23bc04b4bb6beb7ad0ccc3c7b6b909c809b6661d640336fd415e219223b  tests/test_liss_0606_legacy_retirement.py
+d431ff7a1a9a56777a16f227403a79edeb9ca51920275a77af817eb505bd4a56  tests/test_liss_0590_operator_ownership_red.py
+9137f807c6148153cdfdae7988fbadcb323c0c59f98fd4f716741b105acd96f1  tests/liss_0591_guard_support.py
+1f4d3db25a64bcddb52b7905971f7a34cfc12602e216049038e5156d55c04c68  tests/liss_0593_guard_support.py
+~~~

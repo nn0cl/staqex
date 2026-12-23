@@ -18,7 +18,7 @@ import sys
 
 import pytest
 
-from compiler.staqex import pipeline_legacy
+from compiler.staqex import pipeline
 from compiler.staqex.ast_nodes import CompilationUnit, Span
 from compiler.staqex.pipeline import compile_source
 from compiler.staqex.unitarity_check import check_unitarity
@@ -116,7 +116,7 @@ def _codes(diagnostics: list[dict[str, object]]) -> list[str]:
 
 def test_pipeline_keeps_the_public_unitarity_entrypoint() -> None:
     """The production pipeline and public facade retain the same callable."""
-    assert pipeline_legacy.check_unitarity is check_unitarity
+    assert pipeline.check_unitarity is check_unitarity
     compiled = compile_source(
         """
         package t

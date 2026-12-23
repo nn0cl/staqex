@@ -948,7 +948,7 @@ def test_c09_successor_inventory_rejects_unreviewed_source_shapes(
     tmp_path: Path, mutation: str
 ) -> None:
     root = tmp_path / "candidate"
-    shutil.copytree(guard.ROOT / "compiler/staqex", root / "compiler/staqex")
+    prepare_c09_history(root)
     if mutation == "missing":
         path = "compiler/staqex/typechecking/operators.py"
         (root / "compiler/staqex/typechecking/operators.py").unlink()
@@ -982,7 +982,7 @@ def test_c09_successor_inventory_rejects_unreviewed_source_shapes(
 
 def test_c09_historical_reader_rejects_altered_predecessor_bytes(tmp_path: Path) -> None:
     root = tmp_path / "predecessor"
-    shutil.copytree(guard.ROOT / "compiler/staqex", root / "compiler/staqex")
+    prepare_c09_history(root)
     path = "compiler/staqex/typechecking/context.py"
     target = root / path
     tree = ast.parse(target.read_bytes())
@@ -1002,7 +1002,7 @@ def test_c09_historical_reader_rejects_altered_predecessor_bytes(tmp_path: Path)
 
 def test_c09_historical_reader_rejects_missing_predecessor_artifact(tmp_path: Path) -> None:
     root = tmp_path / "predecessor"
-    shutil.copytree(guard.ROOT / "compiler/staqex", root / "compiler/staqex")
+    prepare_c09_history(root)
     path = "compiler/staqex/parsing/operators.py"
     (root / path).unlink()
     with pytest.raises(AssertionError, match="requested source artifact missing"):
@@ -1213,7 +1213,7 @@ def test_operator_helper_copied_root_roundtrip(tmp_path):
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "compiler"],
         cwd=guard.ROOT, text=True,
     ).splitlines()) | guard.operator_helper_paths(root)
-    paths -= guard.six_owner_paths(guard.ROOT)
+    paths = historical_operator_paths(root, paths - guard.six_owner_paths(guard.ROOT))
     assert inherited.production_paths(root, paths) == set(inherited.baseline()["production_paths"])
     for invalid in (paths - {"compiler/staqex/typechecking/operator_values.py"},
                     paths | {"compiler/staqex/unexpected.py"}):
@@ -1283,3 +1283,29 @@ def test_r06_reads_verified_predecessor_even_after_commit(monkeypatch):
     with pytest.raises(AssertionError, match="behavior-test baseline digest"):
         boundary.test_r06_only_two_reviewed_carrier_substitutions_and_old_tests_unchanged()
     assert requests == [expected]
+
+
+def prepare_c09_history(root: Path) -> None:
+    """Build the initial complete history fixture before any C09 mutation."""
+    from tests.liss_0606_history import authorized_absences, historical_input
+
+    package = root / "compiler/staqex"
+    package.mkdir(parents=True)
+    for path in authorized_absences(guard.ROOT):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(historical_input(guard.ROOT, path))
+    shutil.copytree(guard.ROOT / "compiler/staqex", package, dirs_exist_ok=True)
+
+
+def historical_operator_paths(root, live):
+    from tests.liss_0606_history import historical_input, source_absences
+
+    missing = source_absences(guard.ROOT)
+    assert not missing.intersection(live)
+    assert not source_absences(root)
+    for path in missing:
+        target = root / path
+        assert not target.is_symlink()
+        assert target.read_bytes() == historical_input(guard.ROOT, path)
+    return live | missing
