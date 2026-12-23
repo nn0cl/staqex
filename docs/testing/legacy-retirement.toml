@@ -1,0 +1,13 @@
+version = 1
+issue = "LISS-0606"
+baseline = "72475fac3b5f8eba0d693e97213717cab942995a"
+paths = [
+    "compiler/staqex/ast_nodes_legacy.py",
+    "compiler/staqex/backend/qasm/lowering/legacy.py",
+    "compiler/staqex/finite_binder_legacy.py",
+    "compiler/staqex/hir_legacy.py",
+    "compiler/staqex/pipeline_legacy.py",
+    "compiler/staqex/quantum_semantic_ir_legacy.py",
+    "compiler/staqex/runtime/evaluation/legacy_control_binding.py",
+    "compiler/staqex/scientific_semantic/legacy.py",
+]

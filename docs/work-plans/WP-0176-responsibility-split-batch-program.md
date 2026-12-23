@@ -3,11 +3,11 @@
 | Field | Value |
 |---|---|
 | Status | Batch C merged (#631). Batch D merged (#633). LISS-0606 retirement blocked by history checks |
-| Phase | LISS-0606 R8 Phase 3 review passed, final verification approved |
+| Phase | LISS-0606 C08 retirement of all eight legacy modules approved, verification pending |
 | Initial / current size | XL / XL |
 | Related | [LISS-0606](../issues/LISS-0606-legacy-retirement-audit.md), WP-0175, [LISS-0604](../issues/LISS-0604-legacy-owner-migration.md), [LISS-0605](../issues/LISS-0605-top-ten-responsibility-split.md) |
 | Scope approval | 2026-12-18 LISS-0606 Option C, eight historical names |
-| Implementation allowed | R8 Phase 3 review complete. No deletion or delivery. |
+| Implementation allowed | Retire the eight C08 modules and add the declaration. No remote delivery. |
 | Branch | `codex/liss-0606-legacy-retirement-audit` from `fc468cbf` |
 
 ## Goal
@@ -707,7 +707,7 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 
 2026-12-22 LISS-0606 [R7最終レビュー受入れ](../collaboration/reviews/2026-12-22-liss-0606-history-r7-phase3-absence-review.md)。人間が72475facの最終結果を受入れ。全4042件、仕様161件、sanity 14項目、5構成の重点150件が成功。旧8件保持。通常検査の移行設計は範囲承認待ち。削除・配送は未承認。
 
-2026-12-22 LISS-0606 [R8通常検査の移行設計](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase0.md)。人間承認の範囲は調査・Phase 0設計開始。72475facの検査経路を静的確認。同日、人間がR8-01–11と既存4ファイルを上限とする修正方針をPhase 0で受入れ。Phase 1 Red実行は別途承認待ち。廃止宣言の実配置・旧8件の削除は未承認。
+2026-12-22 LISS-0606 [R8通常検査の移行設計](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase0.md)。人間承認の範囲は調査・Phase 0設計開始。72475facの検査経路を静的確認。同日、人間がR8-01–11と既存4ファイルを上限とする修正方針をPhase 0で受入れ。Phase 1 Red実行は別途承認待ち。廃止宣言の実配置・その後、人間が旧8件の一括削除と宣言の同時配置を承認。
 
 2026-12-22 LISS-0606 [R8 Phase 1 Red実行記録](../collaboration/reviews/2026-12-22-liss-0606-history-r8-phase1-red.md)。人間の実行承認に基づき既存テスト2ファイルを変更。既存95成功、新規5成功・37失敗（うち8件は前段停止）。隔離廃止後の既存49件で準備エラー2件あり。テストレビュー実施承認待ち。実装・削除なし。
 
@@ -724,3 +724,7 @@ LISS-0605 Phase 2 verification pending local commit. Host implementation / same_
 2026-12-23 LISS-0606 [R8 Phase 3と全9構成の予行](../collaboration/reviews/2026-12-23-liss-0606-history-r8-phase3-absence-review.md)。e492f762で廃止前・正規宣言後の実SHA検証成功。申告付き9構成は各4092成功、仕様161・sanity 14成功。外部利用不明、旧8件保持。最終検証承認待ち。
 
 2026-12-23 LISS-0606 R8。人間が最終検証とレビュー記録のコミットを承認。親 e492f762 の申告付き9構成の検証記録を再照合、全36828件成功。文書のみのコミット後、実SHAと隔離廃止後の両構成で全blockingを再実行する。旧8件は保持。ローカル一時証跡 /private/tmp/r8final.QWqSccPz 。
+
+2026-12-23 LISS-0606 [R8最終レビュー受入れ](../collaboration/reviews/2026-12-23-liss-0606-history-r8-phase3-absence-review.md)。人間が c3f53519 の最終結果を受入れ。実SHA・隔離廃止後とも全4092件、仕様161件、sanity 14件成功。外部利用不明。旧8件を保持し、削除判断待ち。
+
+2026-12-23 LISS-0606 C08・R8-11。人間が旧8件すべての物理削除、docs/testing/legacy-retirement.toml の同時配置、全blocking再検証を承認。親 c3f53519 で検証済みの隔離子 0dfb7d34 と同じ8削除・1追加を適用。旧名の外部importと旧pickleの復元は保証対象外。切戻しは同じ8件を親から復元して宣言を同時に撤回し、全件再検証する。実SHAの検証証跡は /private/tmp/liss0606-retire.m8F5hcvV 。外部配送は未承認。

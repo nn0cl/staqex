@@ -40,3 +40,11 @@ Phase 3は親から一時複製を9件作り、展開前に指定旧パスだけ
 一時証跡 /private/tmp/r8absence.OKt0gFW0 の matrix.log、verify.log、references.json、各番号の root.xml、root.result、request.json、anchor.json、ordinary.log、probes.json、spec.log、sanity.log。人間が最終検証・レビュー記録コミット・実SHA全blocking再検証を承認。削除・配送は含まない。
 
 2026-12-23 LISS-0606 R8。人間が最終検証とレビュー記録のコミットを承認。親 e492f762 の申告付き9構成の検証記録を再照合、全36828件成功。文書のみのコミット後、実SHAと隔離廃止後の両構成で全blockingを再実行する。旧8件は保持。ローカル一時証跡 /private/tmp/r8final.QWqSccPz 。
+
+## 2026-12-23 最終レビュー受入れ
+
+人間が R8 の最終レビュー結果を受入れ。実SHA c3f535195a2eb96bbd9d07a59a4d61b5d8a91a99 と隔離廃止後 0dfb7d347e7f0a78ba5cb794eb305f8806dca2db の保存結果を照合。両構成とも全4092件成功（重点403、隣接41、R8の50件を含む）。仕様161/161、sanity 14/14、固定比較成功。各62群が終了0、失敗・準備エラー・skip・除外なし。受入れ時に実SHAとテスト・補助4件のSHA-256一致を確認。9構成の予行は親 e492f762 の結果。
+
+内部の移行検証は完了。外部の旧名import・モック・旧pickleの利用は不明。実作業ツリーでは旧8件を保持し、廃止宣言は未配置。LISS-0606は対象を明示した人間の削除判断待ち。今回の受入れに削除や配送は含まない。
+
+2026-12-23 LISS-0606 C08・R8-11。人間が旧8件すべての物理削除、docs/testing/legacy-retirement.toml の同時配置、全blocking再検証を承認。親 c3f53519 で検証済みの隔離子 0dfb7d34 と同じ8削除・1追加を適用。旧名の外部importと旧pickleの復元は保証対象外。切戻しは同じ8件を親から復元して宣言を同時に撤回し、全件再検証する。実SHAの検証証跡は /private/tmp/liss0606-retire.m8F5hcvV 。外部配送は未承認。
