@@ -16,6 +16,7 @@ import tempfile
 from tests import liss_0604_ast_support as ast_history
 from tests import liss_0604_history as owners
 from tests import liss_0605_history as batch
+from tests import liss_0607_history as iteration
 from tests import liss_0606_history as history
 
 
@@ -1894,7 +1895,20 @@ def with_predecessor_projection(
     root = Path(root)
     if args and source_path is None:
         requested_path = args[0]
-        if requested_path in batch.CHANGED_SHA or requested_path in batch.CALLER_SHA:
+        if requested_path in iteration.CHANGED:
+            data = (root / requested_path).read_bytes()
+            if (root.resolve() != ROOT.resolve()
+                    and not iteration.has_r1_paths(root)
+                    and hashlib.sha256(data).hexdigest() == iteration.CHANGED[requested_path]
+                    and iteration.owner_paths(ROOT)
+                    and _is_known_partial_consumer_root(root)):
+                # Inherited readers may copy just this approved artifact.
+                # Recognizing it does not authorize the partial root as a full R1 tree.
+                assert not (root / requested_path).is_symlink(), requested_path
+                return iteration.released_bytes(requested_path)
+            return batch.historical_bytes(root, requested_path)
+        if (requested_path in batch.CHANGED_SHA or requested_path in batch.CALLER_SHA
+                or requested_path in iteration.TEST_CHANGED):
             return batch.historical_bytes(root, requested_path)
         if requested_path in owners.SEMANTIC and not (root / requested_path).exists():
             from tests import liss_0593_guard_support as semantic

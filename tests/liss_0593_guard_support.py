@@ -154,6 +154,12 @@ def _readonly_bytes_before_liss0596(directory, path):
     return data
 
 
+def project_r1_test_paths(paths):
+    from tests.liss_0596_guard_support import iteration
+
+    return iteration.prior_test_paths(paths)
+
+
 def new_test_paths():
     paths = NEW_TESTS | NEW_FIXTURES | FOLLOW_ON_TESTS | _liss0596_tests | _liss0596_fixtures
     assert all((ROOT / p).is_file() for p in paths), "composed test artifact missing"
@@ -244,7 +250,13 @@ def carrier_after(path, *, include_liss0596=True):
 
 
 def prior_inventory_reader(path, data):
-    if path != CARRIERS[1] or sha(data) != "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9":
+    if path != CARRIERS[1]:
+        return data
+    from tests.liss_0596_guard_support import iteration
+
+    if sha(data) == iteration.TEST_CHANGED[path]:
+        data = iteration.released_bytes(path)
+    if sha(data) != "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9":
         return data
     current = (
         b"    missing = _residual.history.source_absences(directory)\n"
@@ -259,7 +271,14 @@ def prior_inventory_reader(path, data):
 def historical_carrier_bytes(directory, path, data, *, rejection_message="unauthorized carrier edit"):
     requested = Path(directory) / path
     assert requested.read_bytes() == data, "requested carrier missing/changed"
-    from tests.liss_0596_guard_support import history, owners
+    from tests.liss_0596_guard_support import batch, history, iteration, owners
+
+    if path in iteration.TEST_CHANGED and path != CARRIERS[1] and not (
+        path in batch.CALLER_SHA and data == batch.original(path)
+    ):
+        data = iteration.prior_test_bytes(path, data)
+        if path in batch.CALLER_SHA and sha(data) == batch.CALLER_SHA[path]:
+            data = batch.original(path)
     data = prior_inventory_reader(path, data)
     data = history.prior_operator_test(path, data)
     if path in owners.TESTS:

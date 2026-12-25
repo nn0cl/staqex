@@ -287,16 +287,17 @@ def inventory_predecessor(path, data):
 @pytest.mark.parametrize("path", sorted(INVENTORY_EDITS))
 def test_r6_i07_inventory_only_exact_candidate(path):
     data = (ROOT / path).read_bytes()
-    prior = inventory_predecessor(path, data)
+    prior = inventory_predecessor(path, r1_reader_prior(path, data))
     assert prior != data
     assert inventory_predecessor("other/" + path, data) == data
     for changed in (data[:-1], data + b"# drift", data + data,
                     data.replace(b"\n", b"\r\n"), prior, data[:-1] + b"!"):
         with pytest.raises(AssertionError, match="test_liss_"):
-            inventory_predecessor(path, changed)
+            inventory_predecessor(path, r1_reader_prior(path, changed))
 
 
 def r6_dynamic_input(path, data):
+    data = r1_reader_prior(path, data)
     data = inventory_predecessor(path, data)
     if path in R6_DYNAMIC:
         assert hashlib.sha256(data).hexdigest() == R6_DYNAMIC[path], path
@@ -314,12 +315,92 @@ def test_r6_07_dynamic_projection_requires_exact_path_and_bytes(path):
             r6_dynamic_input(path, changed)
 
 
+
+# J05: reconstruct reviewed edits on pinned published inputs.
+R1_READER_EDITS = {
+    'tests/liss_0591_guard_support.py': (
+        (447, b'',
+         b'    from tests.liss_0593_guard_support import new_test_paths, project_r1_test_paths\n\n    actual = project_r1_test_paths(actual)\n'),
+        (449, b'    from tests.liss_0593_guard_support import new_test_paths\n',
+         b''),
+    ),
+    'tests/test_liss_0593_guard_composition_red.py': (
+        (181, b'',
+         b'    from tests import liss_0607_history as iteration\n'),
+        (183, b'',
+         b'    paths = [path for path in paths if path not in iteration.TEST_ADDED\n             and path not in iteration.ADDED]\n'),
+        (187, b'        target.write_bytes(historical_input(guard.ROOT, relative))\n',
+         b'        data = historical_input(guard.ROOT, relative)\n        data = iteration.prior_source_bytes(guard.ROOT, relative, data)\n        target.write_bytes(iteration.prior_test_bytes(relative, data))\n'),
+        (533, b'',
+         b'        from tests import liss_0607_history as iteration\n\n'),
+        (541, b'            shutil.copyfile(guard.ROOT / path, target)\n',
+         b'            target.write_bytes(iteration.prior_test_bytes(path, (guard.ROOT / path).read_bytes()))\n'),
+        (542, b'',
+         b'        # J03: the staged helpers load the R1 history layer and its one dependency.\n        for name in ("tests/liss_0607_history.py", "tests/liss_0606_retirement_support.py"):\n            shutil.copyfile(guard.ROOT / name, root / name)\n'),
+        (694, b'    installed = (guard.ROOT / path).read_bytes()\n',
+         b'    from tests import liss_0607_history as iteration\n\n    current = (guard.ROOT / path).read_bytes()\n    assert guard.sha(current) == "143b08007bf1f87bdcfff75b12b8e76db9ba5d41cd10b5abd636655dbf36df92"\n    assert guard.sha(guard.prior_inventory_reader(path, current)) == guard.LISS_0596_LIVE_CARRIER_SHA256[path]\n    installed = iteration.released_bytes(path)\n'),
+        (942, b'    prefix = b"".join(data.splitlines(keepends=True)[:235])\n',
+         b'    prefix = b"".join(data.splitlines(keepends=True)[:240])\n'),
+        (951, b'        b"    from tests.liss_0606_history import authorized_absences, historical_input\\n\\n"\n        b"    # This complete historical fixture includes compiler and tests only.\\n"\n',
+         b'        b"    from tests.liss_0606_history import authorized_absences, historical_input\\n"\n        b"    from tests import liss_0607_history as iteration\\n\\n"\n        b"    # This complete historical fixture includes compiler and tests only.\\n"\n        b"    paths = [path for path in paths if path not in iteration.TEST_ADDED\\n"\n        b"             and path not in iteration.ADDED]\\n"\n'),
+        (955, b'    read = b"        target.write_bytes(historical_input(guard.ROOT, relative))\\n"\n',
+         b'    read = (\n        b"        data = historical_input(guard.ROOT, relative)\\n"\n        b"        data = iteration.prior_source_bytes(guard.ROOT, relative, data)\\n"\n        b"        target.write_bytes(iteration.prior_test_bytes(relative, data))\\n"\n    )\n'),
+    ),
+}
+
+
+def r1_reader_prior(path, data):
+    if path not in R1_READER_EDITS:
+        return data
+    published = git("show", f"f10f9dfd719b39cb3eca34fbb1e4c80f413ff488:{path}")
+    expected_sha = {
+        "tests/liss_0591_guard_support.py":
+            "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9",
+        "tests/test_liss_0593_guard_composition_red.py":
+            "93b1abe2d400608c1d150942c61d47bf0ec336295e22ed64bde36987c583d6ad",
+    }[path]
+    assert hashlib.sha256(published).hexdigest() == expected_sha, path
+    lines = published.splitlines(keepends=True)
+    for index, before, after in reversed(R1_READER_EDITS[path]):
+        count = len(before.splitlines(keepends=True))
+        assert b"".join(lines[index:index + count]) == before, path
+        lines[index:index + count] = after.splitlines(keepends=True)
+    candidate = b"".join(lines)
+    if path == "tests/liss_0591_guard_support.py":
+        assert hashlib.sha256(candidate).hexdigest() == (
+            "143b08007bf1f87bdcfff75b12b8e76db9ba5d41cd10b5abd636655dbf36df92"
+        ), path
+    return published if data == candidate else data
+
+
+@pytest.mark.parametrize("path", sorted(R1_READER_EDITS))
+def test_j05_r1_reader_requires_complete_exact_input(path):
+    candidate = (ROOT / path).read_bytes()
+    published = git("show", f"f10f9dfd719b39cb3eca34fbb1e4c80f413ff488:{path}")
+    assert r1_reader_prior(path, candidate) == published
+    assert r1_reader_prior("other/" + path, candidate) == candidate
+    assert r1_reader_prior(path, published) == published
+    for changed in (candidate[:-1], candidate + b"# drift\n",
+                    candidate.replace(b"\n", b"\r\n"), candidate + candidate):
+        assert changed != candidate
+        assert r1_reader_prior(path, changed) == changed
+        with pytest.raises(AssertionError):
+            verify_inputs_for_reader(path, changed)
+
+
+def verify_inputs_for_reader(path, data):
+    projected = r1_reader_prior(path, data)
+    assert projected == git("show", f"f10f9dfd719b39cb3eca34fbb1e4c80f413ff488:{path}")
+
+
 def verify_inputs(root, paths, expected):
     inputs = []
     for path in sorted(paths):
         data = (root / path).read_bytes()
         if expected == DYNAMIC_INPUTS:
             data = r6_dynamic_input(path, data)
+        if expected == READER_INPUTS:
+            data = r1_reader_prior(path, data)
         if expected == READER_INPUTS and path == INVENTORY_READER:
             data = inventory_reader_input(path, data)
         if expected == READER_INPUTS and path in REVIEWED_READERS:
@@ -357,6 +438,49 @@ def verify_observations(rows, sites):
     assert digest(rows) == DYNAMIC_TARGETS, "unexpected import resolution"
 
 
+R1_AUDIT_PATH = "tests/test_liss_0607_history_boundary_red.py"
+R1_AUDIT_SHA = "9d7605dc822524f7a32f7135ca1433d39d3999fe3af12a755bf7de1f165fbdbe"
+R1_AUDIT_SITE = (R1_AUDIT_PATH, 47)
+R1_AUDIT_TARGET = "tests.liss_0607_history"
+R1_AUDIT_NODES = {
+    *(f"{R1_AUDIT_PATH}::test_historical_test_inventory_uses_exact_paths[{variant}]"
+      for variant in ("baseline", "r1", "extra", "missing-original", "missing-r1")),
+    f"{R1_AUDIT_PATH}::test_r1_projection_rejects_invalid_copy[restored-{COMPILER}/ast_nodes_legacy.py-retired]",
+}
+
+
+def verify_r1_audit_input(path, data, kinds):
+    assert path == R1_AUDIT_PATH, path
+    assert hashlib.sha256(data).hexdigest() == R1_AUDIT_SHA, path
+    assert kinds == ["path", "unresolved"], (path, kinds)
+
+
+def verify_r1_audit_observation(rows):
+    assert rows == [[*R1_AUDIT_SITE, [R1_AUDIT_TARGET]]], rows
+
+
+def test_c01_r1_audit_rejects_unreviewed_input_and_observations():
+    path = ROOT / R1_AUDIT_PATH
+    data = path.read_bytes()
+    kinds = sorted(python_references(R1_AUDIT_PATH, data))
+    verify_r1_audit_input(R1_AUDIT_PATH, data, kinds)
+    for candidate, content, classification in (
+        ("other/" + R1_AUDIT_PATH, data, kinds),
+        (R1_AUDIT_PATH, data + b"# drift", kinds),
+        (R1_AUDIT_PATH, data, kinds + ["dynamic"]),
+    ):
+        with pytest.raises(AssertionError):
+            verify_r1_audit_input(candidate, content, classification)
+    for rows in (
+        [],
+        [[R1_AUDIT_PATH, 46, [R1_AUDIT_TARGET]]],
+        [[*R1_AUDIT_SITE, [min(support.RETIRED)]]],
+        [[*R1_AUDIT_SITE, [R1_AUDIT_TARGET, "unreviewed"]]],
+    ):
+        with pytest.raises(AssertionError):
+            verify_r1_audit_observation(rows)
+
+
 def test_c01_no_remaining_current_consumers(inventories, frozen, tmp_path):
     _, after = inventories
     references = outstanding(after, ROOT, frozen)
@@ -366,6 +490,14 @@ def test_c01_no_remaining_current_consumers(inventories, frozen, tmp_path):
     dynamic = sorted(p for p, kinds in references.items()
                      if "unresolved" in kinds and set(kinds) <= {"literal", "unresolved"})
     verify_inputs(ROOT, dynamic, DYNAMIC_INPUTS)
+    reader = "tests/liss_0591_guard_support.py"
+    reader_bytes = (ROOT / reader).read_bytes()
+    r1 = r1_reader_prior(reader, reader_bytes) != reader_bytes
+    if r1:
+        path = ROOT / R1_AUDIT_PATH
+        assert path.is_file() and not path.is_symlink(), path
+        verify_r1_audit_input(R1_AUDIT_PATH, path.read_bytes(), references.get(R1_AUDIT_PATH))
+    audited = [*dynamic, R1_AUDIT_PATH] if r1 else dynamic
     output = tmp_path / "imports.json"
     script = """
 import json, sys
@@ -373,12 +505,15 @@ sys.path.insert(0, sys.argv[1])
 from tests.test_liss_0606_legacy_retirement import audit_dynamic
 audit_dynamic(json.loads(sys.argv[2]), sys.argv[3])
 """
-    subprocess.run([sys.executable, "-IB", "-c", script, str(ROOT), json.dumps(dynamic),
+    subprocess.run([sys.executable, "-IB", "-c", script, str(ROOT), json.dumps(audited),
                     str(output)], cwd=ROOT, check=True)
     rows = json.loads(output.read_bytes())
-    sites = dynamic_sites(dynamic)
+    sites = {historical_site(path, line) for path, line in dynamic_sites(dynamic)}
+    if r1:
+        verify_r1_audit_observation([row for row in rows if row[0] == R1_AUDIT_PATH])
+        rows = [row for row in rows if row[0] != R1_AUDIT_PATH]
     verify_observations(rows, sites)
-    references = {p: kinds for p, kinds in references.items() if p not in readers | set(dynamic)}
+    references = {p: kinds for p, kinds in references.items() if p not in readers | set(audited)}
     details = []
     for path, kinds in references.items():
         status = "pending dynamic resolution" if kinds == ["unresolved"] else "reference"
@@ -467,6 +602,7 @@ def test_c06_indirect_consumers_in_copy(tmp_path, template, kind):
 
 def test_r3_exact_test_inventory(monkeypatch):
     from tests import liss_0591_guard_support as guard
+    from tests import liss_0607_history as iteration
 
     before = set(git("ls-tree", "-r", "--name-only", support.BASE, "tests").decode().splitlines())
     additions = {"tests/liss_0606_retirement_support.py", "tests/test_liss_0606_legacy_retirement.py"}
@@ -478,15 +614,24 @@ def test_r3_exact_test_inventory(monkeypatch):
     expected = accepted | history
     actual = set(git("ls-files", "--cached", "--others", "--exclude-standard", "tests").decode().splitlines())
     assert len(expected) == 758
-    assert actual == expected
-    assert all((ROOT / path).is_file() for path in expected)
+    additions_r1 = set(iteration.TEST_ADDED)
+    assert len(additions_r1) == 3
+    assert iteration.owner_paths(ROOT) == iteration.ADDED.keys()
+    assert actual == expected | additions_r1
+    assert all((ROOT / path).is_file() and not (ROOT / path).is_symlink() for path in actual)
     old = set(guard.baseline()["test_paths"])
     assert set(guard.historical_test_paths(sorted(actual))) == old
+    with monkeypatch.context() as patch:
+        patch.setattr(guard.subprocess, "check_output", lambda *a, **kw: "\n".join(sorted(expected)))
+        assert set(guard.historical_test_paths(sorted(expected))) == old
 
     extra = {"tests/unexpected_0606.py"}
-    cases = [expected | extra, expected - {min(old)}]
+    current = expected | additions_r1
+    cases = [current | extra, current - {min(old)}]
     for path in additions | history:
-        cases.extend([expected - {path}, (expected - {path}) | extra])
+        cases.extend([current - {path}, (current - {path}) | extra])
+    for path in additions_r1:
+        cases.extend([current - {path}, (current - {path}) | extra])
     for listing in cases:
         with monkeypatch.context() as patch:
             patch.setattr(guard.subprocess, "check_output", lambda *a, **kw: "\n".join(sorted(listing)))
@@ -559,6 +704,28 @@ def dynamic_sites(paths):
     return sites
 
 
+def historical_site(path, line):
+    """Translate only unchanged lines of the independently reconstructed reader."""
+    if path not in R1_READER_EDITS:
+        return path, line
+    data = (ROOT / path).read_bytes()
+    published = r1_reader_prior(path, data)
+    if published == data:
+        return path, line
+    offset = 0
+    for index, before, after in R1_READER_EDITS[path]:
+        old_count = len(before.splitlines(keepends=True))
+        new_count = len(after.splitlines(keepends=True))
+        start = index + offset
+        assert not start < line <= start + new_count, (path, line, "edited site")
+        if line <= start:
+            break
+        offset += new_count - old_count
+    old_line = line - offset
+    assert data.splitlines()[line - 1] == published.splitlines()[old_line - 1], (path, line)
+    return path, old_line
+
+
 def audit_dynamic(paths, output):
     """Called only in an isolated interpreter, with the retired modules blocked."""
     import importlib
@@ -566,6 +733,9 @@ def audit_dynamic(paths, output):
     from tests import test_liss_0605_responsibilities as snapshot
 
     sites = dynamic_sites(paths)
+    r1 = R1_AUDIT_PATH in paths
+    if r1:
+        assert {site for site in sites if site[0] == R1_AUDIT_PATH} == {R1_AUDIT_SITE}
     events = defaultdict(set)
     guard = support.DenyOld()
     assert not support.RETIRED.intersection(sys.modules)
@@ -589,7 +759,9 @@ def audit_dynamic(paths, output):
     for path in paths:
         if not path.startswith("tests/"):
             continue
-        if "0593_guard" in path:
+        if path == R1_AUDIT_PATH:
+            args.extend(sorted(R1_AUDIT_NODES))
+        elif "0593_guard" in path:
             args.append(path + "::test_f09_actual_unmodified_reader_accepts_future_shape")
         elif "0596_residual" in path:
             args.extend(path + "::" + test for test in (
@@ -609,11 +781,19 @@ def audit_dynamic(paths, output):
 
     selection = CompletedSelection()
     assert pytest.main(["-q", "--tb=line", *args], plugins=[selection]) == 0
+    if r1:
+        assert not selection.excluded, selection.excluded
+        for ids in (selection.selected, *selection.passed.values()):
+            observed = [node for node in ids if node.startswith(R1_AUDIT_PATH + "::")]
+            assert sorted(observed) == sorted(R1_AUDIT_NODES), observed
+            ids[:] = [node for node in ids if node not in R1_AUDIT_NODES]
     selection.verify()
     assert not guard.attempts and not support.RETIRED.intersection(sys.modules)
     assert set(events) == sites, sites - events.keys()
+    historical = {historical_site(path, line): names for (path, line), names in events.items()}
+    assert len(historical) == len(events)
     Path(output).write_text(json.dumps(
-        [[path, line, sorted(names)] for (path, line), names in sorted(events.items())]
+        [[path, line, sorted(names)] for (path, line), names in sorted(historical.items())]
     ))
 
 
@@ -752,7 +932,7 @@ def inventory_reader_input(path, data):
 def test_r6_i07_live_inventory_reader(path):
     target = ROOT / path
     assert not target.is_symlink()
-    assert target.read_bytes() == inventory_reader_pair(path)[1], path
+    assert r1_reader_prior(path, target.read_bytes()) == inventory_reader_pair(path)[1], path
 
 
 @pytest.mark.parametrize("path", [INVENTORY_READER, R5_READER])

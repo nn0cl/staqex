@@ -179,13 +179,18 @@ def full_guard_root(destination, shape):
         cwd=guard.ROOT, text=True,
     ).splitlines()
     from tests.liss_0606_history import authorized_absences, historical_input
+    from tests import liss_0607_history as iteration
 
     # This complete historical fixture includes compiler and tests only.
+    paths = [path for path in paths if path not in iteration.TEST_ADDED
+             and path not in iteration.ADDED]
     paths.extend(sorted(authorized_absences(guard.ROOT)))
     for relative in paths:
         target = destination / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(historical_input(guard.ROOT, relative))
+        data = historical_input(guard.ROOT, relative)
+        data = iteration.prior_source_bytes(guard.ROOT, relative, data)
+        target.write_bytes(iteration.prior_test_bytes(relative, data))
     make_shape(destination, shape)
     for path in guard.CARRIERS:
         carrier = guard.carrier_after(path)
@@ -531,6 +536,8 @@ def g_stage(root, monkeypatch, shape="post", full=False):
             assert data == history.original(path), path
             (root / path).write_bytes(data)
     else:
+        from tests import liss_0607_history as iteration
+
         paths = {*guard.NEW_TESTS, *guard.NEW_FIXTURES}
         paths.add(FOLLOW_ON_TEST_PATH)
         from tests.liss_0596_guard_support import NEW_TESTS as liss0596_tests, NEW_FIXTURES as liss0596_fixtures
@@ -539,7 +546,10 @@ def g_stage(root, monkeypatch, shape="post", full=False):
         for path in paths:
             target = root / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(guard.ROOT / path, target)
+            target.write_bytes(iteration.prior_test_bytes(path, (guard.ROOT / path).read_bytes()))
+        # J03: the staged helpers load the R1 history layer and its one dependency.
+        for name in ("tests/liss_0607_history.py", "tests/liss_0606_retirement_support.py"):
+            shutil.copyfile(guard.ROOT / name, root / name)
         make_shape(root, shape)
     carriers = g_repaired_carriers()
     carriers[guard.CARRIERS[0]] = guard.carrier_after(guard.CARRIERS[0])
@@ -692,7 +702,12 @@ def test_g05_live_generator_and_installed_caller_match_exact_repaired_bytes():
     # The independent 0593/0595/0596 generator layers stay pinned separately.
     assert guard.sha(expected_0596) == "3b7c3f8c132410aaeeea27b2101645fdb9b3ec43b016927b51250a7093f480e9"
     assert guard.sha(guard.carrier_after(path)) == "dc150dad94dce3e473dc952a3dcb817840449dfef93754bd1a4a4bd416369257"
-    installed = (guard.ROOT / path).read_bytes()
+    from tests import liss_0607_history as iteration
+
+    current = (guard.ROOT / path).read_bytes()
+    assert guard.sha(current) == "143b08007bf1f87bdcfff75b12b8e76db9ba5d41cd10b5abd636655dbf36df92"
+    assert guard.sha(guard.prior_inventory_reader(path, current)) == guard.LISS_0596_LIVE_CARRIER_SHA256[path]
+    installed = iteration.released_bytes(path)
     assert guard.sha(installed) == "d881d729c87e980fe67ee312330604266b64780ddeecdfc5a93dcff141ece6e9"
     actual_0596 = guard.prior_inventory_reader(path, installed)
     assert guard.sha(actual_0596) == guard.LISS_0596_LIVE_CARRIER_SHA256[path]
@@ -940,7 +955,7 @@ def g_original_consumer_mutations(root, checks, old92, primary):
 
 def r6_reviewed_prefix(data):
     """Undo exactly the four inserted lines and one replaced F09 copy."""
-    prefix = b"".join(data.splitlines(keepends=True)[:235])
+    prefix = b"".join(data.splitlines(keepends=True)[:240])
     before = b"    ).splitlines()\n"
     after = b"    make_shape(destination, shape)\n"
     loop = (
@@ -949,11 +964,18 @@ def r6_reviewed_prefix(data):
         b"        target.parent.mkdir(parents=True, exist_ok=True)\n"
     )
     extra = (
-        b"    from tests.liss_0606_history import authorized_absences, historical_input\n\n"
+        b"    from tests.liss_0606_history import authorized_absences, historical_input\n"
+        b"    from tests import liss_0607_history as iteration\n\n"
         b"    # This complete historical fixture includes compiler and tests only.\n"
+        b"    paths = [path for path in paths if path not in iteration.TEST_ADDED\n"
+        b"             and path not in iteration.ADDED]\n"
         b"    paths.extend(sorted(authorized_absences(guard.ROOT)))\n"
     )
-    read = b"        target.write_bytes(historical_input(guard.ROOT, relative))\n"
+    read = (
+        b"        data = historical_input(guard.ROOT, relative)\n"
+        b"        data = iteration.prior_source_bytes(guard.ROOT, relative, data)\n"
+        b"        target.write_bytes(iteration.prior_test_bytes(relative, data))\n"
+    )
     copy = b"        shutil.copyfile(guard.ROOT / relative, target)\n"
     reviewed = before + extra + loop + read + after
     assert prefix.count(reviewed) == 1, "unexpected full_guard_root layout"
