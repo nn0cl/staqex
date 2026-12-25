@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **in_progress — technology selection approved; Phase 1 Red pending** |
+| Status | **in_progress — technology selection and Open Plan Phase 0 supplement accepted; Phase 1 Red pending** |
 | Phase | phase-0-design |
 | Type | provider technology selection |
 | Priority | P0 |
@@ -19,6 +19,8 @@
 Recommended route: `qiskit-ibm-runtime` with `QiskitRuntimeService` and
 Sampler V2; use OpenQASM 3 as Host input and defer backend/device selection
 until account access is verified. See the [provider technology-selection review](../collaboration/reviews/2026-09-10-provider-technology-selection-review.md).
+
+On 2026-12-23 the human approved Phase 0 acceptance of the [R2 Open Plan supplementary specification](../specs/staqex-ibm-open-plan-pilot.md).
 
 ## Objective
 
@@ -50,3 +52,5 @@ device contract required before tests can be written.
 
 - All technology claims have official source URLs and capture dates.
 - `git diff --check` and documentation-link check pass.
+
+2026-12-23. Added public specifications and pinned-version candidates. [R2 additional confirmation](../specs/staqex-ibm-open-plan-pilot.md). Verification of the SDK combination and authenticated device and quota queries are not done.

@@ -33,6 +33,27 @@ Template sync must not overwrite an adopting project's live file.
 - The source must preserve the physicist's blackboard meaning; machine
   convenience must not create a second language semantics.
 
+## Responsibility boundaries in feature work
+
+- During implementation, place each responsibility with its existing owner.
+  Keep language semantics in the Kernel, experiment orchestration in the Host,
+  and provider or persistence details behind their boundaries. Consider
+  cohesion, dependency direction, and actual consumers when choosing a home.
+- During the existing Phase 3 review, inspect the changed implementations and
+  their direct neighbors for mixed responsibilities, long functions, and
+  indirection through facades. Where a behavior-preserving split makes a
+  typical change easier to understand, make it within the approved scope.
+  Apply the approximately 300 physical-line goal and record why cohesive
+  exceptions are retained. Cohesion also guides splits below that size.
+  See [source-code quality](source-code-quality.md).
+- Before moving a responsibility, identify public and private imports,
+  re-exports, execution entry points, and applicable historical readers.
+  Compare against the Green baseline using consumer smoke checks, adjacent
+  regressions, and all blocking verification. Preserve the observed results,
+  diagnostics, and persisted-data compatibility that callers rely on. Use
+  the existing scope rules for changes that affect behavior or contracts.
+  See the [verification policy](verification-policy.md).
+
 ## Current non-decisions
 
 - Rust implementation details and the timing of the Rust migration

@@ -1221,3 +1221,21 @@ Record meta-level patterns only. No session transcripts.
 - What later design or implementation must do: observe scoped state inside the real call, pair negative cases with a valid input on the same route, and challenge rejection checks with an unrelated error.
 - Source issue or work plan: LISS-0606 R7
 - Status: applied in R7 Phase 1 R1/R2, verified with 18 negative controls
+
+## Lesson
+
+- Date: 2026-12-24
+- Class: historical-audit-input-generations
+- Pattern: adding legitimate files to a live source or test tree can block an inherited audit at its fixed inventory or copy setup before it reaches the behavior it protects. Copying live files indiscriminately into an old parent mixes generations.
+- What later design or implementation must do: inventory the live delta against a fixed Git tree before changing an inherited audit. Classify each read as live, historical, or an explicitly staged copy. Validate live bytes before using fixed historical evidence, and exercise both the old and live positive cases and unknown, missing, and mutated inputs. Keep the audited child selection and observed behavior visible.
+- Source issue or work plan: LISS-0607 / WP-0177
+- Status: applied in the J01–J08 design; execution evidence pending.
+
+## Lesson
+
+- Date: 2026-12-25
+- Class: shared-fixture-consumer-coverage
+- Pattern: a correction to one test's staged tree was verified only on the files being edited; another file using the same staging function failed, and was found only by the full suite.
+- What later design or implementation must do: when a shared staging or fixture function (or the helpers it copies) changes, search every consumer of that function, fix at the shared function, and include all consuming files in the focused run.
+- Source issue or work plan: LISS-0607 / WP-0177
+- Status: applied (copy moved into the shared function; full suite passed)

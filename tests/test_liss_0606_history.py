@@ -534,6 +534,44 @@ def fixture_commit(root, parent):
     return head
 
 
+# J07: the R1 test delta on the published release. The old rehearsal parent is
+# built from released bytes only. This fixture cannot pin its own digest; its
+# bytes are fixed by the review record instead.
+R1_SELF = "tests/test_liss_0606_history.py"
+R1_TEST_PINS = {
+    "tests/liss_0593_guard_support.py":
+        "2cd8987f44abdd24c06fc7c5c112aa5c9f0429af1a6927518f237c5079142c21",
+    "tests/liss_0596_guard_support.py":
+        "12adc2775f3b48f1310a38651b1be2c12972ce3455ffaa744b579a61547be0dd",
+    "tests/liss_0605_history.py":
+        "c820df998caad844ba10160047b2bb04a7cd2539e8f02ddbb8682f004a626a50",
+    "tests/test_liss_0593_guard_composition_red.py":
+        "6c3da8ad39af1e45367dbb076bae740e05a172d5ed657b1538d829ce8c488672",
+    "tests/test_liss_0606_legacy_retirement.py":
+        "587426fa9d796783ffc443276f91a59a53e6cda2821c4b594d27c5104c9e7a74",
+}
+
+
+def released_rehearsal_inputs(allowed):
+    """Return the bytes and the R5 diff range for the old rehearsal parent."""
+    if not (ROOT / "tests/liss_0607_history.py").is_file():
+        # A checkout from before R1, such as the R8 rehearsal, keeps its own bytes.
+        assert not (ROOT / "compiler/staqex/local_iteration.py").exists()
+        return {relative: (ROOT / relative).read_bytes() for relative in allowed}, (R5_SHA,)
+    from tests import liss_0607_history as iteration
+
+    pins = {**iteration.TEST_CHANGED, **R1_TEST_PINS}
+    released_tests = set(git(ROOT, "ls-tree", "-r", "--name-only", iteration.BASE, "tests").decode().splitlines())
+    listed = set(git(ROOT, "ls-files", "--cached", "--others", "--exclude-standard", "tests").decode().splitlines())
+    modified = set(git(ROOT, "diff", "--name-only", iteration.BASE, "--", "tests").decode().splitlines())
+    assert listed - released_tests == iteration.TEST_ADDED
+    assert modified - iteration.TEST_ADDED == set(pins) | {R1_SELF}
+    for relative, digest in pins.items():
+        assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest, relative
+    released = {relative: git(ROOT, "show", f"{iteration.BASE}:{relative}") for relative in allowed}
+    return released, (R5_SHA, iteration.BASE)
+
+
 @pytest.fixture(scope="module")
 def protected_parent(tmp_path_factory):
     parent = tmp_path_factory.mktemp("r6-host") / "host"
@@ -557,15 +595,16 @@ def protected_parent(tmp_path_factory):
     assert hashlib.sha256((ROOT / O09_PATH).read_bytes()).hexdigest() == O09_SHA
     allowed.add(O09_PATH)
     tracked = git(ROOT, "ls-tree", "-r", "--name-only", R5_SHA, "tests").decode().splitlines()
-    changed = set(git(ROOT, "diff", "--name-only", R5_SHA, "--", "tests").decode().splitlines())
+    released, span = released_rehearsal_inputs(allowed)
+    changed = set(git(ROOT, "diff", "--name-only", *span, "--", "tests").decode().splitlines())
     assert changed <= allowed <= set(tracked)
     for relative in sorted(allowed):
-        shutil.copyfile(ROOT / relative, parent / relative)
+        (parent / relative).write_bytes(released[relative])
         git(parent, "add", "--", relative)
     head = fixture_commit(parent, R5_SHA)
     assert set(git(parent, "diff", "--name-only", R5_SHA, head).decode().splitlines()) == changed
     for path in allowed:
-        assert git(parent, "show", f"{head}:{path}") == (ROOT / path).read_bytes()
+        assert git(parent, "show", f"{head}:{path}") == released[path]
     return parent, head
 
 

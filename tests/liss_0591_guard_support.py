@@ -445,9 +445,11 @@ def historical_test_bytes(directory, path):
 
 def historical_test_paths(paths):
     actual = set(subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'tests'], cwd=ROOT, text=True).splitlines())
+    from tests.liss_0593_guard_support import new_test_paths, project_r1_test_paths
+
+    actual = project_r1_test_paths(actual)
     old = set(baseline()["test_paths"])
     assert old <= actual, "original test deleted"
-    from tests.liss_0593_guard_support import new_test_paths
     assert actual - old == NEW_TESTS | NEW_FIXTURES | new_test_paths(), "unexpected/missing new test path"
     return [p for p in paths if p in old]
 

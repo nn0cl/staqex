@@ -96,8 +96,15 @@ def test_context_and_adjacent_owners_remain_preserved():
     # the two specifically typed protocol declarations, not implementations.
     directory = ROOT / "compiler/staqex/runtime/evaluation"
     expected = baseline()["adjacent_sha256"]
+    execution_path = "compiler/staqex/runtime/evaluation/execution.py"
+    assert expected["execution.py"] == "1e109cebe54a0d79e0004121b650a2df29956e40f89f123e675f05ae1589a43e"
+    from tests import liss_0607_history
+
     for name, value in expected.items():
-        assert hashlib.sha256((directory / name).read_bytes()).hexdigest() == value
+        data = (directory / name).read_bytes()
+        if name == "execution.py":
+            data = liss_0607_history.historical_bytes(ROOT, execution_path)
+        assert hashlib.sha256(data).hexdigest() == value, name
     assert digest(context_projection((directory / "context.py").read_text())) == baseline()["context_ast"]
 
 

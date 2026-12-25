@@ -7,11 +7,12 @@ owned by the ``Evaluator`` context passed into its callbacks.
 from __future__ import annotations
 
 from fractions import Fraction
-from typing import Any, TextIO
+from math import isfinite
+from typing import Any, Protocol, TextIO, cast
 
 from ...ast_nodes import (
     AssignStmt, Call, ClassDecl, CompilationUnit, DynamicQpuStmt, EnumDecl,
-    ExprStmt, ForEachStmt, FunDecl, KetLit, Measure, ReturnStmt, Snapshot,
+    ExprStmt, ForEachStmt, FunDecl, KetLit, LitString, Measure, ReturnStmt, Snapshot,
     StateBind, StructDecl, TupleExpr, Var,
 )
 from ...continuous_lowering import GridHamiltonianRef
@@ -19,6 +20,7 @@ from ...finite_binder import lower_finite_binder_operators, operator_declared_sp
 from ...kernel_literals import SECOND_QUANTIZED_FAMILIES as _SECOND_QUANTIZED_FAMILIES
 from ...stdlib.io_ops import format_snapshot_csv
 from ...stdlib.prelude import PRELUDE_CONSTANTS
+from ...host_input_port import HostInputPort
 from ...measure_sink_port import MeasureSinkPort, TextIOMeasureSinkAdapter
 from .calls import bind_call
 from .context import EvaluatorContext
@@ -26,6 +28,30 @@ from .errors import KernelError
 from ..joint import Joint
 from .operators import resolve_operator
 from .values import evaluate_value
+
+
+class ExecutionContext(EvaluatorContext, Protocol):
+    """Runtime state and the Host input needed to bind typed angles."""
+
+    host_input: HostInputPort | None
+
+
+def _bind_angle_parameter(context: ExecutionContext, statement: StateBind) -> None:
+    expression = statement.expr
+    if (
+        len(statement.names) != 1
+        or not isinstance(expression, Call)
+        or not isinstance(expression.callee, Var)
+        or expression.callee.name != "parameter"
+        or len(expression.args) != 1
+        or not isinstance(expression.args[0], LitString)
+    ):
+        raise KernelError("local angle parameters require parameter(\"name\")")
+    key = expression.args[0].value
+    value = context.host_input.get(key) if context.host_input is not None else None
+    if type(value) not in (int, float) or not isfinite(value):
+        raise KernelError(f"local parameter {key!r} requires a finite angle in radians")
+    context.scalars[statement.names[0]] = float(value)
 
 
 def _prepare_execution_context(
@@ -195,6 +221,11 @@ def execute_legacy_ast_body(
                 continue
             raise KernelError("unsupported expression statement")
         if isinstance(stmt, StateBind):
+            if stmt.ty is not None and stmt.ty.name == "Param" and (
+                len(stmt.ty.args) == 1 and stmt.ty.args[0].name == "Angle"
+            ):
+                _bind_angle_parameter(cast(ExecutionContext, context), stmt)
+                continue
             if stmt.ty is not None and stmt.ty.name == "POVM":
                 context._bind_povm(stmt)
                 continue

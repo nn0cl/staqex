@@ -160,7 +160,13 @@ TEST_SHA = {"tests/liss_0583_guard_support.py": "9198927a0ad8cda2b7339b910381a41
 
 
 def historical_bytes(root, path):
+    from tests import liss_0607_history as iteration
+
     data = (Path(root) / path).read_bytes()
+    data = iteration.prior_source_bytes(root, path, data)
+    if path in iteration.TEST_CHANGED and path in CALLER_SHA and data == original(path):
+        return data
+    data = iteration.prior_test_bytes(path, data)
     expected = CHANGED_SHA.get(path) or TEST_SHA.get(path) or CALLER_SHA.get(path)
     if expected and sha256(data).hexdigest() == expected:
         return original(path)
@@ -178,7 +184,9 @@ def owner_paths(root):
     for path, digest in (ADDED_SHA | CHANGED_SHA).items():
         target = root / path
         assert target.is_file() and sha256(target.read_bytes()).hexdigest() == digest, path
-    return set(ADDED_SHA)
+    from tests import liss_0607_history as iteration
+
+    return set(ADDED_SHA) | iteration.owner_paths(root)
 
 
 @lru_cache(maxsize=1)
@@ -189,6 +197,9 @@ def predecessor_paths():
 
 
 def project_files(root, files):
+    from tests import liss_0607_history as iteration
+
+    iteration.project_r1_layer(root, files)
     if owner_paths(root):
         extra = set(files) - predecessor_paths() - set(ADDED_SHA)
         assert not extra, sorted(extra)
@@ -201,7 +212,7 @@ def project_files(root, files):
 
 
 def copy_owners(destination):
-    for path in owner_paths(ROOT):
+    for path in owner_paths(ROOT) & ADDED_SHA.keys():
         target = destination / path
         data = (ROOT / path).read_bytes()
         if target.exists():

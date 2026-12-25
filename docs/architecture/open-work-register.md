@@ -1,5 +1,9 @@
 # Staqex open-work register
 
+## Release order for experiments (approved 2026-12-23)
+
+[WP-0177](../work-plans/WP-0177-experiment-releases.md) organizes the release conditions for practical iteration and statistics, IBM Open Plan, H₂ VQE, real-device iteration and mitigation, multiple devices and large-scale execution, and error correction. It does not change the approval state of existing specifications or implementation.
+
 ## Scientific Workflow program — design proposal (2026-09-08)
 
 | Area | Current status | Tracking | Boundary / acceptance note |

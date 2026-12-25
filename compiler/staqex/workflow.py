@@ -177,3 +177,10 @@ class WorkflowPlan:
             marginal=MappingProxyType(dict(envelope.marginal)),
             metadata=MappingProxyType(dict(result.metadata)),
         )
+
+
+def run_local_iteration(**options):
+    """Run a bounded local angle sweep and feedback experiment."""
+    from .local_iteration import run_local_iteration as execute
+
+    return execute(**options)

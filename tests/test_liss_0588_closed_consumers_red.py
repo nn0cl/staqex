@@ -1,6 +1,9 @@
 """C06 actual execution, Dirac binding and Operator factory consumers."""
 
+import ast
+from functools import lru_cache
 import io
+from pathlib import Path
 import sys
 import types
 
@@ -48,8 +51,70 @@ pub fn main() -> Unit {
     result = execute_legacy_ast_body(owner, compiled.unit, stdout=io.StringIO())
     assert result.measure.value == 9.0
     assert {name: owner.scalars[name] for name in ('a', 'b', 'c')} == {'a': 2.0, 'b': 3.0, 'c': 4.0}
-    assert {313, 342} <= {line for path, line, _ in calls if path.endswith('/evaluation/execution.py')}
-    assert any(path.endswith('/evaluation/binding.py') and line == 168 for path, line, _ in calls)
+    assert_r1_execution_witness(compiled.unit, calls)
+    for skipped in (("execution.py", 0), ("execution.py", 1), ("binding.py", 0)):
+        assert_r1_missing_witness_rejected(compiled.unit, calls, skipped)
+
+
+@lru_cache(maxsize=3)
+def closed_call_site(owner, argument, *, comprehension=False):
+    path = Path(owner.__code__.co_filename).resolve()
+    module = ast.parse(path.read_bytes())
+    function = next(node for node in module.body
+                    if isinstance(node, ast.FunctionDef) and node.name == owner.__name__)
+    nodes = (node.elt for node in ast.walk(function) if isinstance(node, ast.GeneratorExp)
+             ) if comprehension else ast.walk(function)
+    sites = [
+        node.lineno for node in nodes
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute) and node.func.attr == "_is_closed"
+        and len(node.args) == 1 and ast.unparse(node.args[0]) == argument
+    ]
+    assert len(sites) == 1, (owner.__name__, argument, sites)
+    return path, sites[0]
+
+
+def execution_witness_groups(unit, calls):
+    single, pair, state = unit.main.body.stmts[:3]
+    sites = {
+        ("execution.py", 0): (closed_call_site(execute_legacy_ast_body, "stmt.expr"), (single.expr,)),
+        ("execution.py", 1): (
+            closed_call_site(execute_legacy_ast_body, "it", comprehension=True), pair.expr.items,
+        ),
+        ("binding.py", 0): (closed_call_site(bind, "expr.arg"), (state.expr.arg,)),
+    }
+    return {
+        group: [call for call in calls
+                if (Path(call[0]).resolve(), call[1]) == site
+                and any(call[2] is expression for expression in expressions)]
+        for group, (site, expressions) in sites.items()
+    }
+
+
+def assert_r1_execution_witness(unit, calls):
+    groups = execution_witness_groups(unit, calls)
+    assert len(groups["execution.py", 0]) == 1, "single capture"
+    assert [id(call[2]) for call in groups["execution.py", 1]] == [
+        id(item) for item in unit.main.body.stmts[1].expr.items
+    ], "tuple capture"
+    assert len(groups["binding.py", 0]) == 1, "Dirac capture"
+
+
+def assert_r1_missing_witness_rejected(unit, calls, skipped):
+    missing = execution_witness_groups(unit, calls)[skipped]
+    remaining = [call for call in calls if not any(call is item for item in missing)]
+    diagnostic = {("execution.py", 0): "single capture",
+                  ("execution.py", 1): "tuple capture",
+                  ("binding.py", 0): "Dirac capture"}[skipped]
+    path, line, _ = missing[0]
+    wrong_expression = [(path, line, Var("unrelated", S))]
+    other_function = next(node for node in ast.parse(Path(path).read_bytes()).body
+                          if isinstance(node, ast.FunctionDef) and node.lineno != line
+                          and node.name not in {execute_legacy_ast_body.__name__, bind.__name__})
+    wrong_site = [(path, other_function.lineno, expression) for _, _, expression in missing]
+    for replacement in (wrong_expression, wrong_site):
+        with pytest.raises(AssertionError, match=diagnostic):
+            assert_r1_execution_witness(unit, remaining + replacement)
 
 
 @pytest.mark.parametrize('closed', [False, True])
