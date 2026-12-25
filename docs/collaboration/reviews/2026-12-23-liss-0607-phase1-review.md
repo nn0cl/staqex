@@ -1,22 +1,22 @@
-# LISS-0607 Phase 1 Red テストレビュー
+# LISS-0607 Phase 1 Red Test Review
 
-2026-12-23。判定は要補正、受入れ保留。Feature Path。人間の承認範囲はレビュー実施。実効経路は same_context で、別コンテキストより独立性は低い。large_changeの上書き設定はない。
+2026-12-23. Verdict: corrections required, acceptance withheld. Feature Path. The human approved performing the review. The effective route is same_context, which is less independent than a separate context. No large_change override is set.
 
-[R1受入仕様](../../specs/staqex-r1-reproducible-local-iteration.md)の6項目、[テスト](../../tests/test_liss_0607_local_iteration_red.py)、[実行記録](2026-12-23-liss-0607-phase1-red.md)、[Host入口](../../compiler/staqex/host.py)、[既存反復](../../compiler/staqex/workflow.py)を照合。
+Compared the six items of the [R1 acceptance specification](../../specs/staqex-r1-reproducible-local-iteration.md), the [tests](../../../tests/test_liss_0607_local_iteration_red.py), the [execution record](2026-12-23-liss-0607-phase1-red.md), the [Host entry point](../../../compiler/staqex/host.py) and the [existing iteration](../../../compiler/staqex/workflow.py).
 
-## 受入れ前の指摘
+## Findings before acceptance
 
-|指摘|観察した不足|補正の方針|
+|Finding|Observed gap|Correction approach|
 |---|---|---|
-|R1 フィードバックと停止（条件2・4）|正常系では実測値に従った角度を検査するが、同じ開始状態で結果だけを変える対照がない。上限検査は戻り値だけを見ており、無駄な更新や隠れた追加投入に気づかない|受理できる観測を差し替え、次点が両方向に変わることを確認。比較・更新と実投入を観測し、最終回に次点を計算せず、残量が1ショット不足する場合は次の試行を開始しないことを確認|
-|R2 観測・実行の照合（条件4）|負例は広いエラーメッセージで判定し、同じ経路に正しい入力を通す対照がない。実行ID違いと複数観測の順序入替が未検査|正常・順序入替を同じ経路で成功させ、欠落、重複、不整合、実行ID違い、非終端を個別の診断と対象IDで照合。実際に注入箇所へ到達したことを確認|
-|R3 再開と再現性（条件3・5）|完了点3件での中断だけを扱う。再開時は呼出し数のみで、同じ数の誤ったショットを実行しても検出できない。破損とseed不一致だけでは他の条件変更を見抜けない|次点が未確定の位置で中断。試行IDとショット番号ごとの角度・seedの再開前後の記録を照合し、完了点の再送と二重計上を検出。ソース、計画、観測IDの不一致・破損も対照で検査|
-|R4 実測の追跡と実装制約（条件1・3）|正常テストが1ショット1ジョブと一意なジョブIDを固定。現行submit_sourceは呼出しごとに再コンパイルするため、最大159,744ショットで同数のコンパイルを要求する。仕様は実測ショットを要求するが発行ジョブ数を固定していない。ログからは各ショットの投入角度やseedも照合できない|測定値・束縛・seed・試行IDを実Hostで追跡。単発でもバッチでも由来を照合できる検査にしつつ、型付き同一ソースの実行Redとリテラル成功対照を保持|
+|R1 Feedback and stopping (conditions 2 and 4)|The normal path checks that angles follow measured values, but there is no control that changes only the result from the same starting state. The limit check looks only at the return value and misses useless updates or hidden extra submissions|Replace the accepted observation and confirm the next point moves in both directions. Observe comparison, update and actual submissions; confirm no next point is computed on the last iteration and no new trial starts when the budget is one shot short|
+|R2 Observation and execution matching (condition 4)|Negative cases match on a broad error message and there is no control passing valid input through the same route. Execution ID mismatch and reordering of multiple observations are untested|Make the normal and reordered cases succeed on the same route, and match missing, duplicate, inconsistent, execution ID mismatch and non-terminal cases by individual diagnostic and target ID. Confirm the injection point was actually reached|
+|R3 Resume and reproducibility (conditions 3 and 5)|Only interruption after 3 completed points is covered. Resume checks only the call count, so running the same number of wrong shots goes undetected. Corruption and seed mismatch alone do not catch other condition changes|Interrupt while the next point is unconfirmed. Compare the angle and seed records per trial ID and shot number before and after resume, and detect resubmission and double counting of completed points. Also control for mismatched or corrupted source, plan and observation ID|
+|R4 Measurement traceability and implementation constraints (conditions 1 and 3)|The normal test fixes one job per shot and unique job IDs. The current submit_source recompiles on every call, so up to 159,744 shots require as many compilations. The specification requires measured shots but does not fix the number of issued jobs. The logs also cannot match the submitted angle or seed of each shot|Trace measured value, binding, seed and trial ID on the real Host. Make the check able to match origin for both single and batched execution, while keeping the typed same-source execution Red and the literal success control|
 
-配布物での再現（条件6）は既存の公開判定として維持。インストール済みの入口と同梱実験が対象で、今回のRed結果では公開可否を判定しない。補正は既存のRedテスト1ファイルで扱い、受入仕様にないSDK・データ型の固定が必要になればレビューに戻す。
+Reproduction from a distribution (condition 6) stays as the existing release criterion. It targets the installed entry point and bundled experiment; this Red result does not decide release readiness. Corrections are confined to the one existing Red test file; if pinning an SDK or data type absent from the specification becomes necessary, return to review.
 
-## 再実行
+## Rerun
 
-基準 f10f9dfd の未コミット候補。SHA-256 82928bca6d4219f36a73cf5ff8631a06d4d71370413d556c10ec3f457183b758 は実行記録と一致。Python 3.12.6で前回と同じ5ファイルを実行し、JUnitで37件を確認。既存20件成功、新規2件成功、同じ2件が型付きパラメータ実行で失敗、同じ13件が入口未実装で停止。収集エラー・スキップなし。全blockingは今回のレビュー対象外。テスト・製品ファイルの変更なし。
+Uncommitted candidate on baseline f10f9dfd. SHA-256 82928bca6d4219f36a73cf5ff8631a06d4d71370413d556c10ec3f457183b758 matches the execution record. Ran the same five files with Python 3.12.6 and confirmed 37 cases in JUnit. 20 existing passed, 2 new passed, the same 2 failed on typed parameter execution, the same 13 stopped on the missing entry point. No collection errors or skips. All-blocking is outside this review. No test or product files changed.
 
-次は人間によるR1–R4のテスト補正・再実行・再レビュー承認。R2 IBM対応の承認とは独立。
+Next is the human approval for correcting, rerunning and re-reviewing the tests for R1–R4. It is independent of the approval for R2 IBM support.

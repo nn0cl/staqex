@@ -17,7 +17,7 @@ Recheck current SDK, plan and device constraints before Red. A real run with
 retained evidence is required for an IBM hardware release. This planning link
 does not authorize installation, account access or submission.
 
-2026-12-23に人間が[R2 Open Plan補足仕様](../specs/staqex-ibm-open-plan-pilot.md)のPhase 0受入れを承認。
+On 2026-12-23 the human approved Phase 0 acceptance of the [R2 Open Plan supplementary specification](../specs/staqex-ibm-open-plan-pilot.md).
 
 ## Goal
 

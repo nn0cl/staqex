@@ -20,7 +20,7 @@ Recommended route: `qiskit-ibm-runtime` with `QiskitRuntimeService` and
 Sampler V2; use OpenQASM 3 as Host input and defer backend/device selection
 until account access is verified. See the [provider technology-selection review](../collaboration/reviews/2026-09-10-provider-technology-selection-review.md).
 
-2026-12-23に人間が[R2 Open Plan補足仕様](../specs/staqex-ibm-open-plan-pilot.md)のPhase 0受入れを承認。
+On 2026-12-23 the human approved Phase 0 acceptance of the [R2 Open Plan supplementary specification](../specs/staqex-ibm-open-plan-pilot.md).
 
 ## Objective
 
@@ -53,4 +53,4 @@ device contract required before tests can be written.
 - All technology claims have official source URLs and capture dates.
 - `git diff --check` and documentation-link check pass.
 
-2026-12-23。公開仕様と固定版候補を追記。[R2追加確認](../specs/staqex-ibm-open-plan-pilot.md)。SDK組み合わせの検証と、認証済みの機器・残枠照会は未実施。
+2026-12-23. Added public specifications and pinned-version candidates. [R2 additional confirmation](../specs/staqex-ibm-open-plan-pilot.md). Verification of the SDK combination and authenticated device and quota queries are not done.

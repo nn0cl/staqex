@@ -1,20 +1,20 @@
-# LISS-0607 履歴検査補正 Phase 1 Red テストレビュー
+# LISS-0607 History-Check Correction Phase 1 Red Test Review
 
-2026-12-23。Feature Path。判定は要補正・受入れ保留。人間はレビュー実施を承認。実効経路は same_context。別コンテキストより独立性は低く、大規模変更時の上書き設定はない。
+2026-12-23. Feature Path. Verdict: corrections required, acceptance withheld. The human approved performing the review. The effective route is same_context. It is less independent than a separate context, and no large-change override is set.
 
-[補足仕様](2026-12-23-liss-0607-history-phase0.md)、[実行記録](2026-12-23-liss-0607-history-phase1-red.md)、テスト3件、元のR1受入テスト、歴史上のパス集合を扱う liss_0591_guard_support.py と liss_0605_history.py を確認。
+Checked the [supplementary specification](2026-12-23-liss-0607-history-phase0.md), the [execution record](2026-12-23-liss-0607-history-phase1-red.md), the 3 tests, the original R1 acceptance test, and liss_0591_guard_support.py and liss_0605_history.py, which handle the historical path sets.
 
-|指摘|不備と根拠|補正方針|
+|Finding|Defect and evidence|Correction approach|
 |---|---|---|
-|H1 旧版と複製の同一性|旧版の比較で、投影に渡した辞書が期待値と同じオブジェクト。辞書を破壊的に変えて返す実装も等値になり得る。複製の正常対照と異なる元の対照はあるが、元を指定しない場合を検査していない。|期待値を固定Gitオブジェクトまたは独立した読取りから構築。元未指定、別の元、正しい元を同じ複製で比較。R1を含む元と複製を同じように改変しても一致だけで許可しない。|
-|H2 単一ファイルの履歴読取り|0583は historical_bytes を直接呼ぶ。候補bytesを認証せず固定の旧bytesを返すだけでもこのテストを通せる。現行の改変拒否は project_files にしか作用していない。|実際のhistorical_bytes経路で旧版・正規R1を通し、変更対象の改変、別root、欠落を対象パスと診断まで照合。固定の実行モジュールSHAと他の隣接比較を維持。|
-|H3 世代ごとのテスト一覧|全件検査でテスト一覧の拒否が6件あったが、今回の新規Redは製品一覧だけを扱う。新しいR1テストを広い接頭辞で除外しても検出できない。|既存の履歴テスト一覧の入口に、固定した旧一覧、審査対象の追加だけを含む現行一覧、余分な新規テストと既存の欠落を持つ一覧を渡して対照する。今回の変更済みテストが元の履歴証拠に混入しないことも照合する。|
-|H4 実際の呼出し箇所|C06はファイルパスと式の同一性のみ。レビューで正しいファイル・式に無関係な行番号1を付けた合成記録がすべて受理された。例えば同じファイル内の別関数が同じ式を渡しても所有箇所の取り違えを見逃す。|実行時の呼出しフレームと、ソース上の単一束縛・タプル束縛・Diracの該当ノードを照合し、別関数または別箇所から同じ式を渡す対照を追加。固定行番号を導入せず、測定値9とスカラーの検査を保持。|
+|H1 Identity of old version and copy|In the old-version comparison, the dictionary passed to the projection is the same object as the expected value. An implementation that mutates and returns the dictionary would still compare equal. There are normal and different-source controls for copies, but the case with no source given is not checked.|Build the expected value from fixed Git objects or an independent read. Compare no source, another source and the correct source on the same copy. Modifying both a source containing R1 and the copy identically must not be allowed just because they match.|
+|H2 Single-file history read|0583 calls historical_bytes directly. The test can pass even if the candidate bytes are returned as fixed old bytes without authentication. Rejection of current modification acts only on project_files.|Pass the old version and canonical R1 through the real historical_bytes path, and match modification of changed files, another root and absence down to target path and diagnostic. Keep the fixed execution-module SHA and other adjacent comparisons.|
+|H3 Per-generation test list|There were 6 test-list rejections in the whole-suite check, but this new Red covers only the product list. Excluding new R1 tests by a broad prefix would not be detected.|Pass to the existing history test-list entry point a fixed old list, a current list containing only the reviewed additions, and lists with an extra new test and a missing existing one, as controls. Also confirm that the tests changed this time do not leak into the original history evidence.|
+|H4 Actual call sites|C06 uses only the file path and identity of the expression. In review, synthetic records with the unrelated line number 1 on the correct file and expression were all accepted. For example, another function in the same file passing the same expression would hide a mistaken owner.|Match the runtime call frame against the corresponding node of single binding, tuple binding and Dirac in the source, and add a control passing the same expression from another function or place. Keep the measured value 9 and scalar checks without introducing fixed line numbers.|
 
-補正候補は tests/test_liss_0607_history_boundary_red.py と tests/test_liss_0588_closed_consumers_red.py の2件。0583の既存assertion、元のR1受入条件、製品コードを据え置く。全子ID・固定bytes・対象の診断まで照合する教訓を、旧版・現行・複製の同一性と負例到達性に適用する。
+The correction candidates are tests/test_liss_0607_history_boundary_red.py and tests/test_liss_0588_closed_consumers_red.py. The existing 0583 assertions, the original R1 acceptance conditions and product code stay as they are. The lesson of matching every child ID, fixed bytes and target diagnostic applies to identity of old, current and copy and to reachability of negative cases.
 
-## 再検証
+## Re-verification
 
-macOS arm64、Python 3.12.6。基準 f10f9dfd 上の作業候補。[実行記録](2026-12-23-liss-0607-history-phase1-red.md)の4ファイルのSHA-256と一致。前回と同じ4ファイルをJUnit付きで実行。54件中43件成功、11件失敗。補助未実装による前段停止10件、共有Contextの固定比較の失敗1件。元のR1受入23件成功。収集エラー・スキップなし。全blockingは補助実装後に行う。今回のレビューでテスト・製品の変更なし。
+macOS arm64, Python 3.12.6. Working candidate on baseline f10f9dfd. SHA-256 of the 4 files matches the [execution record](2026-12-23-liss-0607-history-phase1-red.md). Ran the same 4 files with JUnit. 43 of 54 passed, 11 failed. 10 early stops from the unimplemented helper and 1 failure in the fixed comparison of the shared Context. The original 23 R1 acceptance cases passed. No collection errors or skips. All-blocking follows helper implementation. No test or product changes in this review.
 
-次はH1〜H4の2テストファイル補正・再実行・再レビューの承認。製品実装と履歴補助の変更は別判断。
+Next is approval to correct the 2 test files for H1–H4, rerun and re-review. Changes to product implementation and history helpers are a separate decision.

@@ -1,37 +1,37 @@
-# LISS-0607 履歴検査の補正 Phase 2 進捗と残条件
+# LISS-0607 History-Check Correction Phase 2 Progress and Remaining Conditions
 
-2026-12-24。人間が[履歴補正Phase 2](2026-12-23-liss-0607-history-phase0.md)の実装と全blocking検証を承認。基準 v0.2.0 / f10f9dfd、macOS arm64、Python 3.12.6。対象は未コミット候補。[受入済み4テスト](2026-12-23-liss-0607-history-phase1-h1-h4-review.md)のSHA-256は維持。
+2026-12-24. The human approved implementation of the [history correction Phase 2](2026-12-23-liss-0607-history-phase0.md) and all-blocking verification. Baseline v0.2.0 / f10f9dfd, macOS arm64, Python 3.12.6. Subject is the uncommitted candidate. SHA-256 of the [4 accepted tests](2026-12-23-liss-0607-history-phase1-h1-h4-review.md) is preserved.
 
-## 実装と責務
+## Implementation and responsibilities
 
-共有のEvaluatorContextを基準と同じbytesへ戻し、角度束縛には実行モジュール内の入力プロトコルを使用する。既存の実行入口のシグネチャは保持。反復、測定、保存の責務は従来のR1モジュールに維持。履歴照合はテスト側で担当する。
+The shared EvaluatorContext is returned to the same bytes as the baseline, and angle binding uses an input protocol inside the execution module. The signature of the existing execution entry point is kept. Iteration, measurement and storage responsibilities stay in the earlier R1 modules. History matching is handled on the test side.
 
-[新規補助](../../../tests/liss_0607_history.py)は現行R1の追加・変更を固定bytesで検証し、旧比較にだけ公開版Gitオブジェクトを供給。複製は明示した元と固定内容の両方を検証する。既存の部分複製向け単独読取りは、既知の部分構成で、検査対象ファイルが承認済み現行bytesに一致し、実行元のR1構成も検証済みの場合に限定。製品の起動・配布は現行ファイルを使う。新規補助は163物理行。
+The [new helper](../../../tests/liss_0607_history.py) verifies current R1 additions and changes against fixed bytes and supplies published Git objects to old comparisons only. Copies are verified against both the explicit source and the fixed content. The existing single read for partial copies is limited to a known partial layout where the inspected file matches approved current bytes and the R1 layout of the execution source is also verified. Product startup and distribution use current files. The new helper is 163 physical lines.
 
-既存の履歴補助4件に接続。LISS-0591の一覧入口は補足仕様の候補リストに列挙されなかったが、受入済みH3がその実入口を指定しているため、既存の全件比較手前に明示されたR1追加3パスの投影を接続した。固定ハッシュと旧履歴の読取りは維持。
+Connected to 4 existing history helpers. The LISS-0591 list entry point was not in the candidate list of the supplementary specification, but accepted H3 designates that real entry point, so a projection of the 3 explicit R1 added paths was connected before the existing whole comparison. Fixed hashes and old history reads are kept.
 
-## 全体Greenを妨げる変更点
+## Changes blocking whole Green
 
-|対象|再現した失敗|変更範囲の案|
+|Subject|Reproduced failure|Proposed change scope|
 |---|---|---|
-|tests/test_liss_0607_history_boundary_red.py|H3の `actual = valid` が正常対照と負例を同じsetにするため、3負例が正常対照で止まる。隔離複製で `actual = set(valid)` に変え、一覧5件が全成功した。|対象1行のみ。既存の正常・異常判定をそのまま維持。|
-|tests/test_liss_0593_guard_composition_red.py|G05が変更後の実物を旧R8のSHAと直に照合し拒否。|現行候補と固定R8比較を段階別に検証。前段でR1差分を照合してから旧SHAを比較し、固定値を上書きしない。ステージした複製が履歴層の依存ファイルを全て持つかも再確認。|
-|tests/test_liss_0606_legacy_retirement.py|R3の旧一覧はR1追加3パスを拒否。C01は旧読取モジュールの固定digestで停止する。|現行の追加3パスと旧一覧を同時に厳密照合。現行の監査対象を再棚卸しし、旧世代の読取り・子ID・観測対象を固定したまま新経路を検証する。|
-|tests/test_liss_0606_history.py|保護された親の複製が、R1で変更した0583・0588テスト、0605補助の3パスを許可集合外として準備段階で拒否。|既存のR5/R7親とR1を区別し、追加の投入物と固定内容を列挙。元の削除予行、旧名を戻した場合の拒否、固定B、継承した子IDを保持。|
+|tests/test_liss_0607_history_boundary_red.py|H3's `actual = valid` makes the positive control and negative case the same set, so 3 negative cases stop at the positive control. Changing it to `actual = set(valid)` on an isolated copy made all 5 list cases succeed.|Only the 1 target line. Keep the existing normal and abnormal verdicts as they are.|
+|tests/test_liss_0593_guard_composition_red.py|G05 compares the changed live file directly with the old R8 SHA and rejects it.|Verify the current candidate and the fixed R8 comparison in stages. Match the R1 delta first, then compare the old SHA, without overwriting fixed values. Also reconfirm that the staged copy holds all dependency files of the history layer.|
+|tests/test_liss_0606_legacy_retirement.py|The R3 old list rejects the 3 R1 added paths. C01 stops on the fixed digest of the old read module.|Strictly match the 3 current additions and the old list together. Re-inventory the current audit targets and verify the new path while pinning old-generation reads, child IDs and observation targets.|
+|tests/test_liss_0606_history.py|The copy of the protected parent rejects, at preparation, 3 paths outside the allowed set: the 0583 and 0588 tests and the 0605 helper changed in R1.|Distinguish the existing R5/R7 parents from R1 and enumerate the additional inputs and fixed content. Keep the original deletion rehearsal, rejection when an old name is restored, fixed B and inherited child IDs.|
 
-既存の受入れ済みテスト本体を変更する範囲は上記4件で再提示する。LISS-0593とLISS-0606の複製で他の固定条件に到達後、新しい問題が見つかれば結果と必要範囲を記録する。既存テストの除外、期待値を現行ファイルから作る処理、旧名監査の短絡は行わない。
+The scope for changing accepted test bodies is re-presented as the 4 files above. If new problems are found after the LISS-0593 and LISS-0606 copies reach other fixed conditions, the result and required scope will be recorded. No exclusion of existing tests, no building expected values from current files, and no short-circuiting of the old-name audit.
 
-## 検証証跡
+## Verification evidence
 
-前回の全体実行は4,140件分のJUnitを回収し、4,017成功、51失敗、準備エラー72。実行中に補助実装が更新されたため診断資料としてのみ扱う。現行候補の全blocking合格証跡には使わない。前回の隔離候補でsanity 14/14、現行候補で仕様161/161、文書・テストライフサイクル検査成功。Gitの差分検査成功。
+The previous whole run collected JUnit for 4,140 cases: 4,017 passed, 51 failed, 72 setup errors. The helper implementation was updated during the run, so it is treated as diagnostic material only. It is not used as all-blocking pass evidence for the current candidate. Sanity 14/14 on the previous isolated candidate, specification 161/161 on the current candidate, document and test lifecycle checks passed. Git diff check passed.
 
-現行候補の代表確認で、LISS-0593の純粋な依存閉包検査は成功。G05、LISS-0606 R3、C01は再現。LISS-0606の保護親準備も代表1件で再現。作業ブランチでは受入済みテストと既存保護テストの内容を変更していない。ローカル証跡は /tmp/liss0607-continue-dir の参照先。
+In representative checks of the current candidate, the LISS-0593 pure dependency closure check passed. G05, LISS-0606 R3 and C01 reproduce. The LISS-0606 protected-parent preparation also reproduces in 1 representative case. Accepted tests and existing protection tests are unchanged on the working branch. Local evidence is at the location referenced by /tmp/liss0607-continue-dir.
 
-現行候補の重点検査は87件中84件成功。R1機能受入23件、0583・0588および旧実行インターフェースの回帰検査を含む。失敗3件はすべてH3の共有setによる。隔離複製で1行のみ補正した一覧検査は5/5成功。別実行の継承検査は10/10成功。LISS-0591 B06、LISS-0593 F10、B03/B07の8複製構成を含む。
+In focused checks of the current candidate, 84 of 87 passed, including the 23 R1 feature acceptance cases and regression checks of 0583, 0588 and the old execution interface. All 3 failures are due to the shared set in H3. The list check corrected by only 1 line on an isolated copy passed 5/5. A separate run of inherited checks passed 10/10, including LISS-0591 B06, LISS-0593 F10 and the 8 copy layouts of B03/B07.
 
-## 判断依頼と再開条件
+## Decision request and resume conditions
 
-- 現在はFeature Pathの履歴検査補正Phase 2。承認済み範囲は履歴補助の接続、限定された製品コード修正、既存検査を含む全blocking検証。
-- 今回求める判断は、上表4テストファイルを対象とした追加補正の範囲とPhase 0補足設計の開始。テスト本体の編集と製品実装はこの判断に含めない。仕様の受入れとテスト実行の承認は別に記録する。
-- 作業ブランチは `codex/wp-0177-experiment-releases`。製品側候補は `host.py`、`workflow.py`、`runtime/evaluation/execution.py` と反復・測定・保存の新規3モジュール。履歴補助とルートへの接続は `tests/liss_0607_history.py`、`tests/liss_0605_history.py`、`tests/liss_0596_guard_support.py`、`tests/liss_0593_guard_support.py`、`tests/liss_0591_guard_support.py`。実装をコミットしていない。
-- レビュー方式は `same_context`、実装方式は `host`。large-change上書きとモデル指定は設定にない。今回の診断をPhase 3レビューの代替に使わない。
+- Currently Phase 2 of the history-check correction on the Feature Path. The approved scope is connecting history helpers, limited product code corrections and all-blocking verification including existing checks.
+- The decision requested now is the additional correction scope covering the 4 test files in the table above and the start of a Phase 0 supplementary design. Editing test bodies and product implementation are not included in this decision. Acceptance of the specification and approval to run tests are recorded separately.
+- The working branch is `codex/wp-0177-experiment-releases`. Product candidates are `host.py`, `workflow.py`, `runtime/evaluation/execution.py` and the 3 new iteration, measurement and storage modules. History helpers and root connections are `tests/liss_0607_history.py`, `tests/liss_0605_history.py`, `tests/liss_0596_guard_support.py`, `tests/liss_0593_guard_support.py`, `tests/liss_0591_guard_support.py`. The implementation is not committed.
+- Review mode is `same_context`, implementation mode is `host`. No large-change override or model is configured. This diagnosis is not used as a substitute for Phase 3 review.

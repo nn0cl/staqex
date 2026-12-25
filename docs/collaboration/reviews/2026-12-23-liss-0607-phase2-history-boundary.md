@@ -1,32 +1,33 @@
-# LISS-0607 Phase 2 実装結果と履歴検査の境界
+# LISS-0607 Phase 2 Implementation Result and History-Check Boundary
 
-Feature PathのPhase 2。人間が[R1実装・検証](../../specs/staqex-r1-reproducible-local-iteration.md)を承認。基準 f10f9dfd、候補は未コミット。macOS arm64、Python 3.12.6。受入れ済み[Redテスト](../../tests/test_liss_0607_local_iteration_red.py)のSHA-256は `3505426a9f3743673dfc48be972a9e7cf2652afc3aee08ace5a3b5396112ab3a`。
+Feature Path Phase 2. The human approved [R1 implementation and verification](../../specs/staqex-r1-reproducible-local-iteration.md). Baseline f10f9dfd; the candidate is uncommitted. macOS arm64, Python 3.12.6. SHA-256 of the accepted [Red tests](../../../tests/test_liss_0607_local_iteration_red.py): `3505426a9f3743673dfc48be972a9e7cf2652afc3aee08ace5a3b5396112ab3a`.
 
-## 実装
+## Implementation
 
-- [Host](../../compiler/staqex/host.py)の正規コンパイル・評価経路に型付き角度を渡す。1回コンパイルし、各ショットを独立したEvaluatorと決定的に導出したseedで実行する。R1の単一Z観測では、無名の終端計算基底測定に観測IDを対応させる。複数結果の先頭へのフォールバックを使わない。
-- [反復](../../compiler/staqex/local_iteration.py)は有限ショットの結果で次の角度を決め、収束、判定不能、上限、中断を区別。実行・観測IDの検査と標本集約、チェックポイント保存を別モジュールに置いた。チェックポイントは入力と計画を照合し、確定試行を原子的に記録する。1チェックポイントは単一書き手で使用する。
-- 実行入口を既存workflowモジュールから公開。[例](../../examples/host/local_iteration/README.md)には再現手順と生の測定値を保存するコマンドを含む。別ディレクトリのソース配布相当の複製で、中断時12,288ショット、再開後36,864ショット、最終角0.9817477042468103 radと収束を確認。インストール済み正式配布物での検証は公開時に残る。
-- 新規3モジュールは各300行以下。既存Hostと実行順制御には既存の責務に沿った接続だけを追加。今回の400行超の2ファイルをさらに分割する判断は別途扱う。
+- Typed angles are passed through the canonical compile and evaluate path of the [Host](../../../compiler/staqex/host.py). Compile once, and run each shot with an independent Evaluator and a deterministically derived seed. For R1's single Z observation, the unnamed terminal computational-basis measurement is bound to the observation ID. There is no fallback to the first of multiple results.
+- [Iteration](../../../compiler/staqex/local_iteration.py) decides the next angle from finite-shot results and distinguishes convergence, inconclusive, limits and interruption. Execution and observation ID checks, sample aggregation and checkpoint storage are in separate modules. Checkpoints match inputs and plan and record committed trials atomically. One checkpoint is used by a single writer.
+- The entry point is exposed from the existing workflow module. The [example](../../../examples/host/local_iteration/README.md) includes reproduction steps and a command that saves raw measured values. On a copy in a separate directory, equivalent to source distribution, confirmed 12,288 shots at interruption, 36,864 after resume, final angle 0.9817477042468103 rad and convergence. Verification with an installed official distribution remains for release.
+- Each of the 3 new modules is at most 300 lines. The existing Host and execution-order control received only connections along their existing responsibilities. Whether to split the 2 files now over 400 lines further is handled separately.
 
-## 検証と判定
+## Verification and judgement
 
-候補の受入23/23、隣接27/27、仕様161/161。Phase 1の2件の型付き実行Redと19件の前段停止をR1テストでは解消。全4,115件を収集し、履歴系の除外なしで全体検査を開始した。配布を含むCI sanity相当は隔離スナップショット 66ccae2767e040a902b29a6a7adb483a3c2cb0c2 で14/14成功。代表3件は基準コミットの隔離複製ではすべて成功し、候補で失敗する。
+Candidate: acceptance 23/23, adjacent 27/27, specification 161/161. The 2 typed-execution Reds and 19 early stops of Phase 1 are resolved in the R1 tests. Collected all 4,115 cases and started a whole-suite check without excluding history tests. The CI-sanity equivalent including distribution passed 14/14 on the isolated snapshot 66ccae2767e040a902b29a6a7adb483a3c2cb0c2. Three representative failures all pass on an isolated copy of the baseline commit and fail on the candidate.
 
-1. LISS-0605の全生産パス検査はR1の新規3件を余分なパスと判定する。呼出し側のLISS-0591・0592・0593・0596・0604・0606などにも波及。
-2. LISS-0591系のテスト集合は新規Redテスト1件を拒否する。旧比較に必要なテストパス集合と現在のリポジトリの集合を区別する設計が必要。
-3. LISS-0583・0584・0585のコンテキスト固定比較と、LISS-0588の実行元の行番号固定も失敗する。呼出しは実測で確認でき、行番号は313・342から337・366へ移動した。基準での追加の代表検査は5件成功。
-4. 新規パス確認の先に固定bytes・コピー比較がある。Host、workflow、Evaluatorの実行順とコンテキストの4変更も、正しい世代で照合する必要がある。前段停止を解消してから確定する追加指摘は別に集計する。
+1. The LISS-0605 all-production-paths check judges the 3 new R1 files as extra paths. This spreads to its callers in LISS-0591, 0592, 0593, 0596, 0604, 0606 and others.
+2. The LISS-0591 family test set rejects the 1 new Red test. A design is needed that separates the test path set required for old comparisons from the current repository set.
+3. The fixed context comparisons of LISS-0583, 0584 and 0585 and the fixed caller line numbers of LISS-0588 also fail. The calls were confirmed by measurement; line numbers moved from 313 and 342 to 337 and 366. 5 additional representative checks on the baseline passed.
+4. Fixed bytes and copy comparisons run before the new-path check. The 4 changes to Host, workflow, Evaluator execution order and context also need to be matched against the correct generation. Additional findings that are confirmed only after clearing the early stops are tallied separately.
 
-このため全blockingのGreenは保留。既存の歴史比較と受入れ済みR1テストの変更は、今回の実装範囲に含めていない。
+All-blocking Green is therefore withheld. Changes to existing history comparisons and accepted R1 tests are not included in this implementation scope.
 
-## 履歴検査の補足設計を始める場合の範囲
+## Scope if a supplementary design for history checks starts
 
-過去の比較を所有する helper と、コピー・テスト一覧・固定行参照の利用者を一括棚卸しする。候補は tests/liss_0605_history.py、tests/liss_0596_guard_support.py、tests/liss_0591_guard_support.py と、実測で必要性が確認された世代別利用者。変更ファイル数は棚卸し後に提示する。
+Inventory together the helpers that own past comparisons and the consumers of copies, test lists and fixed line references. Candidates are tests/liss_0605_history.py, tests/liss_0596_guard_support.py, tests/liss_0591_guard_support.py and the per-generation consumers shown necessary by measurement. The number of changed files is presented after the inventory.
 
-- 現行R1の変更4件・追加3件を固定の事前・事後証拠で検証した上で、旧比較に限って基準 f10f9dfd の4件へ戻し、追加3件を旧世代の投影から除く。現行の起動やコピーでR1機能を取り除かない。
-- 新テスト1件を世代別の明示パスとして扱う。広いパス除外、現物を期待値にする比較、履歴ハッシュの上書きは使わない。現行・過去・複製の根は、同じパス名称で判定せず個別に確認する。
-- 未承認の追加、R1ファイルの部分欠落、既存ファイルの改変、旧8件の復活を引き続き検出。先行エラーを除いた状態でそれぞれが目的の診断まで届くことを確認する。
-- 次の承認は履歴検査の影響範囲調査とPhase 0補足設計。受入れ済みのテスト／補助を補正する範囲はそこで提示する。
+- After verifying the current 4 R1 changes and 3 additions against fixed before and after evidence, restore the 4 to baseline f10f9dfd and drop the 3 additions from the old-generation projection, for old comparisons only. Current startup and copies keep the R1 features.
+- Treat the 1 new test as an explicit per-generation path. Do not use broad path exclusions, comparisons that take the live file as the expected value, or overwriting of history hashes.
+- Check current, past and copied roots individually instead of judging them by identical path names.
+- Keep detecting unapproved additions, partial absence of R1 files, modification of existing files and revival of the retired 8. Confirm each reaches its intended diagnostic once earlier errors are removed.
+- The next approval is the impact investigation of history checks and the Phase 0 supplementary design. The scope for correcting accepted tests and helpers is presented there.
 
-集計時点で全4,115件のうち3,672件のJUnitが確定。成功3,472、失敗91、準備エラー109。残りの検査は未集計。候補のCI合格判定は保留。ローカル証跡 /private/tmp/liss0607-green.W5cWW99G。
+At tally time, JUnit was final for 3,672 of 4,115 cases: 3,472 passed, 91 failed, 109 setup errors. The remainder is not tallied. The CI pass verdict for the candidate is withheld. Local evidence /private/tmp/liss0607-green.W5cWW99G.

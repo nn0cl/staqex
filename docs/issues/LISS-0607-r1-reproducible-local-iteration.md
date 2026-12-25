@@ -1,39 +1,39 @@
-# LISS-0607 R1 ローカル量子実験の走査と反復
+# LISS-0607 R1 Sweep and iteration of local quantum experiments
 
-- 状態はPhase 1 Red R1〜R4補正済みテスト受入れ済み、Phase 2実装済み、履歴検査のPhase 0補足仕様受入れ済み、補正Phase 1 Red H1〜H4受入れ済み、補正Phase 2実装済み、全blocking未通過、追加補正4ファイルの範囲承認済み、J01–J08のPhase 0補足仕様受入れ済み、追加補正Phase 1受入れ済み、Phase 3実施済み、全blocking検証pass（未コミット候補、4,143/4,143）。commit・CIは未実施。2026-12-23に人間がR1受入仕様を承認した。
-- 優先度P0、初期・現在L。実装はFeature Path。今の作業ブランチは `codex/wp-0177-experiment-releases`。
-- 親は[WP-0177](../work-plans/WP-0177-experiment-releases.md)。[LISS-0035](LISS-0035-hybrid-scientific-workflow.md) のレビュー済みHost反復契約を継承する。LISS-0521のライフサイクルは関連契約。R3 VQEは本件の実測・反復・再現記録に依存する。
-- 受入れ対象は[R1受入仕様](../specs/staqex-r1-reproducible-local-iteration.md)。2026-12-23にPhase 1 Redの作成・実行を承認。結果は[実行記録](../collaboration/reviews/2026-12-23-liss-0607-phase1-red.md)。
+- Status: Phase 1 Red R1–R4 corrected tests accepted, Phase 2 implemented, history-check Phase 0 supplementary specification accepted, correction Phase 1 Red H1–H4 accepted, correction Phase 2 implemented, all-blocking not passed, additional correction scope of 4 files approved, J01–J08 Phase 0 supplementary specification accepted, additional correction Phase 1 accepted, Phase 3 done, all-blocking verification pass (uncommitted candidate, 4,143/4,143). Commit and CI not done. The human approved the R1 acceptance specification on 2026-12-23.
+- Priority P0, initial and current size L. Implementation is Feature Path. The current working branch is `codex/wp-0177-experiment-releases`.
+- Parent is [WP-0177](../work-plans/WP-0177-experiment-releases.md). Inherits the reviewed Host iteration contract of [LISS-0035](LISS-0035-hybrid-scientific-workflow.md). The LISS-0521 lifecycle is a related contract. R3 VQE depends on the measurement, iteration and reproduction records of this issue.
+- The acceptance subject is the [R1 acceptance specification](../specs/staqex-r1-reproducible-local-iteration.md). Writing and running Phase 1 Red was approved on 2026-12-23. The result is in the [execution record](../collaboration/reviews/2026-12-23-liss-0607-phase1-red.md).
 
-- [Phase 1 Redテストレビュー](../collaboration/reviews/2026-12-23-liss-0607-phase1-review.md)の判定は受入れ保留。指摘R1–R4のテスト補正・再実行・再レビューが次の対象。
+- The verdict of the [Phase 1 Red test review](../collaboration/reviews/2026-12-23-liss-0607-phase1-review.md) is acceptance withheld. Test correction, rerun and re-review for findings R1–R4 are next.
 
-- 2026-12-23 人間がR1–R4のテスト1ファイル補正・再実行・再レビューを承認。[補正と再レビュー](../collaboration/reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md)を完了。同日、人間が補正済みRedを受入れ。
+- 2026-12-23 The human approved correction, rerun and re-review of 1 test file for R1–R4. Completed the [correction and re-review](../collaboration/reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md). The same day the human accepted the corrected Red.
 
-2026-12-23。人間がPhase 2の実装と検証を承認。[R1実装・履歴検査の境界](../collaboration/reviews/2026-12-23-liss-0607-phase2-history-boundary.md)。受入23件、隣接27件、仕様161件成功。履歴検査は未解決のため全体Greenを保留。
+2026-12-23. The human approved Phase 2 implementation and verification. [R1 implementation and history-check boundary](../collaboration/reviews/2026-12-23-liss-0607-phase2-history-boundary.md). Acceptance 23, adjacent 27 and specification 161 passed. Whole Green withheld because history checks are unresolved.
 
-- [履歴検査のPhase 0補足設計](../collaboration/reviews/2026-12-23-liss-0607-history-phase0.md)。全4,115件の集計完了。狭いHost入力境界を隔離複製で確認。
+- [Phase 0 supplementary design of the history check](../collaboration/reviews/2026-12-23-liss-0607-history-phase0.md). All 4,115 cases tallied. Confirmed the narrow Host input boundary on an isolated copy.
 
-## Green後の責務分割レビュー
+## Post-Green responsibility-split review
 
-2026-12-23。人間の指示により、R1と履歴検査の補正が全blockingで通過した後、Phase 3のレビューで今回の変更範囲の分割可否を評価する。[前回の分割方針](../specs/top-ten-responsibility-split.md)と[ソース品質基準](../collaboration/source-code-quality.md)を適用する。約300物理行を目安とし、300行以下でも責務を分けると読みやすくなる箇所を候補にする。一緒に読んだ方が分かりやすい責務はまとめ、目安を超えて保持する場合は実測行数と理由を記録する。
+2026-12-23. On the human's instruction, after R1 and the history-check corrections pass all-blocking, the Phase 3 review evaluates whether the scope of this change can be split. Apply the [previous split policy](../specs/top-ten-responsibility-split.md) and the [source quality standard](../collaboration/source-code-quality.md). With about 300 physical lines as a goal, places that become easier to read by separating responsibilities are candidates even at 300 lines or less. Responsibilities that are easier to understand read together stay together; when retained above the goal, record the measured line count and the reason.
 
-- [Hostのローカル準備](../../compiler/staqex/host.py)で、コンパイル済みソースを再利用する汎用処理とR1専用の終端Z観測への名前付けを別々に理解できるか確認する。[実行の入口](../../compiler/staqex/runtime/evaluation/execution.py)では角度束縛の責務が既存の実行順制御や共通コンテキストに広がっていないか確認する。
-- [反復](../../compiler/staqex/local_iteration.py)、[ショットと観測](../../compiler/staqex/local_iteration_sampling.py)、[保存と復旧](../../compiler/staqex/local_iteration_checkpoint.py)の境界を維持し、追加分割で理解に必要な移動先が減るかを評価する。R3が再利用する入出力の境界も確認する。履歴投影の処理はテスト側に保持する。
-- Green時点を比較基準として、旧ファイルと移動先の公開・private import、再公開、Hostとサンプルの起動入口、履歴検査・複製の読取先を棚卸しする。分割案では実装本体の行数、変更する利用者、依存方向を示す。観測ID、乱数とショットの対応、停止理由、既存チェックポイントの再開互換性を確認する。
-- 分割を行う場合は、同一入力・seedの実行結果、利用者のimportと実行、R1重点・隣接回帰、履歴検査、全blockingをGreen時点と照合する。追加のファイル移動や互換性変更が承認済みの作業範囲を越える場合は、その範囲と影響を示して別判断とする。[検証方針](../collaboration/verification-policy.md)
+- In the [Host local preparation](../../compiler/staqex/host.py), check whether the generic reuse of compiled source and the R1-specific naming of the terminal Z observation can be understood separately. At the [execution entry point](../../compiler/staqex/runtime/evaluation/execution.py), check that the angle-binding responsibility has not spread into existing execution-order control or the shared context.
+- Keep the boundaries of [iteration](../../compiler/staqex/local_iteration.py), [shots and observation](../../compiler/staqex/local_iteration_sampling.py) and [storage and recovery](../../compiler/staqex/local_iteration_checkpoint.py), and evaluate whether further splitting reduces the places needed for understanding. Also check the input and output boundary R3 reuses. Keep history projection on the test side.
+- With the Green point as the comparison baseline, inventory public and private imports and re-exports of old files and destinations, Host and example entry points, and read targets of history checks and copies. A split proposal shows implementation body line counts, consumers to change and dependency direction. Check observation IDs, the correspondence of random numbers and shots, stop reasons and resume compatibility of existing checkpoints.
+- If splitting, compare execution results for the same input and seed, consumer imports and execution, R1 focused and adjacent regression, history checks and all-blocking against the Green point. If additional file moves or compatibility changes exceed the approved work scope, show the scope and impact as a separate decision. [Verification policy](../collaboration/verification-policy.md)
 
-2026-12-23。[履歴検査の補正Phase 1 Red実行記録](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-red.md)。54件中43件成功、補助未実装による前段停止10件、共有Contextの固定比較失敗1件。
+2026-12-23. [History-check correction Phase 1 Red execution record](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-red.md). 43 of 54 passed, 10 early stops from the unimplemented helper, 1 fixed comparison failure of the shared Context.
 
-2026-12-23。[履歴検査の補正Phase 1 Redテストレビュー](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-review.md)を実施。受入れ保留、テスト2ファイルのH1〜H4補正承認待ち。
+2026-12-23. Performed the [history-check correction Phase 1 Red test review](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-review.md). Acceptance withheld, awaiting approval of the H1–H4 correction of 2 test files.
 
-2026-12-23。[履歴検査補正Red H1〜H4再レビュー](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md)を実施。70件中44成功、26失敗。同日、人間が補正済みRedを受入れ。
+2026-12-23. Performed the [history-check correction Red H1–H4 re-review](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md). Of 70 cases, 44 passed and 26 failed. The same day the human accepted the corrected Red.
 
-2026-12-24。人間が履歴補助の実装と全blocking検証を承認。[履歴検査補正 Phase 2の実装・検証結果と追加範囲](../collaboration/reviews/2026-12-24-liss-0607-history-phase2-blockers.md)を記録。受入済みテストのSHA-256は一致。全体Green判定は追加テスト補正後に行う。
+2026-12-24. The human approved history helper implementation and all-blocking verification. Recorded the [history-check correction Phase 2 implementation, verification results and additional scope](../collaboration/reviews/2026-12-24-liss-0607-history-phase2-blockers.md). SHA-256 of the accepted tests matches. The whole Green verdict is made after the additional test correction.
 
-2026-12-24。人間がテスト4ファイルの追加補正範囲とPhase 0設計開始を承認。[J01–J08の補足仕様](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md)を作成。規模M、Phase 0 acceptance待ち。
+2026-12-24. The human approved the additional correction scope of 4 test files and the start of the Phase 0 design. Wrote the [J01–J08 supplementary specification](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md). Size M, awaiting Phase 0 acceptance.
 
-人間が[J01–J08のPhase 0 acceptance](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0受入れとphase-1実行依頼)を承認。対象4ファイルの補正前SHA-256を再照合。次は追加補正Phase 1 Red実行承認。
+The human approved [Phase 0 acceptance of J01–J08](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0-acceptance-and-phase-1-execution-request). Rematched the pre-correction SHA-256 of the 4 subject files. Next is approval to execute the additional correction Phase 1 Red.
 
-2026-12-24。[追加補正Phase 1実行記録](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase1-red.md)。5ファイル581件成功。J07の自己参照の扱いを含め受入れ待ち。全blockingは未実行。
+2026-12-24. [Additional correction Phase 1 execution record](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase1-red.md). 581 cases in 5 files passed. Awaiting acceptance including the treatment of J07 self-reference. All-blocking not run.
 
-2026-12-25。人間がPhase 3を承認。[責務分割の評価と全blocking結果](../collaboration/reviews/2026-12-25-liss-0607-phase3-review.md)。`execution.py` の分割は保持の理由とフォローアップを記録。
+2026-12-25. The human approved Phase 3. [Responsibility-split evaluation and all-blocking result](../collaboration/reviews/2026-12-25-liss-0607-phase3-review.md). The split of `execution.py` records the reason for retention and a follow-up.

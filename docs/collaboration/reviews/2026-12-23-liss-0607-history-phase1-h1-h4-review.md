@@ -1,19 +1,19 @@
-# LISS-0607 履歴検査補正 Phase 1 Red H1〜H4 再レビュー
+# LISS-0607 History-Check Correction Phase 1 Red H1–H4 Re-review
 
-2026-12-23。人間が[指摘H1〜H4](2026-12-23-liss-0607-history-phase1-review.md)の2テストファイル補正・再実行・再レビューを承認。Feature Path。host / same_context。別コンテキストより独立性は低い。基準 f10f9dfd、macOS arm64、Python 3.12.6。
+2026-12-23. The human approved correcting, rerunning and re-reviewing the 2 test files for [findings H1–H4](2026-12-23-liss-0607-history-phase1-review.md). Feature Path. host / same_context. Less independent than a separate context. Baseline f10f9dfd, macOS arm64, Python 3.12.6.
 
-|指摘|補正と再レビュー結果|
+|Finding|Correction and re-review result|
 |---|---|
-|H1 複製の証拠|公開版の期待一覧・bytesを固定Gitから独立取得。複製は正しい元・指定なし・別世代の元を同じ条件で比較。元と複製の両方を同じbytesに改変する対照は、先に正常な投影を要求する。補助実装待ち。|
-|H2 直接読取り|実行モジュールの単独読取りで公開版・現行・複製を固定blobに照合。改変・欠落・誤った元を理由と対象パスまで判定する。補助実装待ち。0583の既存固定比較とテストSHAを維持。|
-|H3 世代別テスト一覧|固定された公開版一覧とR1追加3パスだけを使い、実際の既存一覧入口で検査。余分・先行テスト欠落・R1テスト欠落は現行R1の肯定対照が通ってから試す。公開版のみ成功、現行R1と後続負例は前段停止。変更済み2テストの読取りは古い0591マニフェストの固定digestへ戻ることを要求。公開版の正規読取りが両方のdigestと一致することを隔離複製で確認した。|
-|H4 実行箇所|読み込んだ実装の関数内ASTから呼出し位置を求め、実記録のファイル・動的な行・式と照合。正しい位置で無関係な式を渡す対照と、別関数に同じ式を置いた対照を両方拒否。既存の測定値・スカラーを維持。0588の5件すべて成功。|
+|H1 Copy evidence|Expected list and bytes of the published version are obtained independently from fixed Git. Copies compare correct source, no source and another-generation source under the same conditions. The control modifying both source and copy to identical bytes first requires a normal projection. Awaits helper implementation.|
+|H2 Direct read|A single read of the execution module matches published, current and copy against fixed blobs. Modification, absence and wrong source are judged down to reason and target path. Awaits helper implementation. Keeps the existing 0583 fixed comparison and test SHA.|
+|H3 Per-generation test list|Checks through the real existing list entry point using only the fixed published list and the 3 R1 added paths. Extra, missing prior test and missing R1 test are tried only after the positive control with current R1 passes. Only the published version succeeds; current R1 and later negative cases stop early. Reads of the 2 changed tests must return the fixed digests of the old 0591 manifest. Confirmed on an isolated copy that the canonical read of the published version matches both digests.|
+|H4 Execution site|Obtains call positions from the AST inside functions of the loaded implementation and matches file, dynamic line and expression of the actual record. Rejects both a control passing an unrelated expression at the correct position and a control placing the same expression in another function. Keeps the existing measured values and scalars. All 5 cases of 0588 passed.|
 
-## 再実行
+## Rerun
 
-前回と同じ4テストファイルを再実行。JUnitの70件は成功44・失敗26、収集エラー・スキップなし。内訳は補助未実装による前段停止19、R1の一覧を現行検査が拒否4（うち3件は肯定対照で停止して負例の判定まで未到達）、変更テストの旧bytes照合失敗2、共有Contextの固定比較失敗1。元のR1受入23件は成功。全blockingは後続のGreen検証。証跡は /tmp/liss0607-h1-h4-dir が示す focused.xml。
+Reran the same 4 test files as before. Of 70 cases in JUnit, 44 passed and 26 failed, no collection errors or skips. Breakdown: 19 early stops from the unimplemented helper, 4 where the current check rejects the R1 list (3 of which stop at the positive control and do not reach the negative verdict), 2 failed old-bytes matches of changed tests, 1 failure in the fixed comparison of the shared Context. The original 23 R1 acceptance cases passed. All-blocking belongs to later Green verification. Evidence is focused.xml in the directory indicated by /tmp/liss0607-h1-h4-dir.
 
-H1〜H4の補正は受入れ推奨。Greenで補助実装後に目的の拒否まで再確認する。元と複製が同じ状態であることに加えて、固定済みの現行bytesへの照合が必要。実装、履歴補助、規則案には変更なし。次は人間による補正済みRedの受入れ。
+Recommend accepting the H1–H4 corrections. Reconfirm up to the intended rejection after implementing the helper in Green. Besides source and copy being in the same state, matching against the pinned current bytes is required. No changes to implementation, history helpers or rule proposals. Next is human acceptance of the corrected Red.
 
 ## SHA-256
 
@@ -22,6 +22,6 @@ H1〜H4の補正は受入れ推奨。Greenで補助実装後に目的の拒否�
     aac2ba492e5654cfb91b79ac7e50a9b912833c32c27c53053c6d2d03f3300226  tests/test_liss_0583_guard_migration_red.py
     3505426a9f3743673dfc48be972a9e7cf2652afc3aee08ace5a3b5396112ab3a  tests/test_liss_0607_local_iteration_red.py
 
-## 2026-12-23 人間による受入れ
+## 2026-12-23 Human acceptance
 
-人間が履歴検査補正Phase 1 RedのH1〜H4補正済みテストレビューを受入れ。上記4テストのSHA-256が現物と一致した。70件の実行結果と、履歴補助・一覧検査・固定比較に残る26件の失敗を引き継ぐ。次は補足仕様の範囲に沿ったPhase 2実装と検証の承認。受入れ済みのテストを基準とし、補助実装・製品側の接続のほかに新たな変更が必要になった場合はその根拠を提示する。
+The human accepted the review of the H1–H4 corrected tests of the history-check correction Phase 1 Red. SHA-256 of the 4 tests above matched the files. The 70-case results and the 26 failures remaining in history helpers, list check and fixed comparison carry over. Next is approval of Phase 2 implementation and verification within the scope of the supplementary specification. The accepted tests are the baseline; if further changes beyond helper implementation and product connection become necessary, the grounds will be presented.

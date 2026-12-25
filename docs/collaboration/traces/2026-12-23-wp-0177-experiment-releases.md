@@ -1,63 +1,63 @@
-# WP-0177 公開順の設計記録
+# WP-0177 Release-Order Design Record
 
-2026-12-23。人間がIBM無料枠、実用反復、VQE完成と8機能群を実験品質で早く公開する計画を依頼。[WP-0177](../../work-plans/WP-0177-experiment-releases.md) AIP-WP-0177-001。Architecture Path、計画のみ。基準 main f10f9dfd。Codex host、レビュー設定 same_context。モデル設定・実トークン量は未計測。
+2026-12-23. The human requested a plan to release early, at experimental quality, the IBM free tier, practical iteration, VQE completion and 8 feature groups. [WP-0177](../../work-plans/WP-0177-experiment-releases.md) AIP-WP-0177-001. Architecture Path, planning only. Baseline main f10f9dfd. Codex host, review setting same_context. Model settings and actual token counts not measured.
 
-WP-0025、実機WP-0119・0131・0132、Host workflow、観測・測定計画、A03・A05を照合。既存の境界を再利用し、反復を先に完成、実機準備を並行、VQE単独の公開を可能にした。過去の教訓から、実際の呼出しと負例の到達点、模擬検査と本番証拠、部分完了と全体完了を区別した。アカウント、認証情報、実機、依存追加、製品・テスト変更は対象外。次はR1実験の範囲とIBM補足調査の確認。計画の整合性は相対リンク・文書ライフサイクル・差分で検証する。
+Cross-checked WP-0025, real-device WP-0119, 0131 and 0132, Host workflow, observation and measurement plans, A03 and A05. Reused existing boundaries, completed iteration first, ran real-device preparation in parallel, and made a VQE-only release possible. From past lessons, distinguished actual calls from reach points of negative cases, mock checks from production evidence, and partial from whole completion. Accounts, credentials, real devices, dependency additions and product or test changes are out of scope. Next is confirming the scope of the R1 experiment and the IBM supplementary investigation. Plan consistency is verified by relative links, document lifecycle and diff.
 
-2026-12-23 [Sol引継ぎ](../handoffs/2026-12-23-wp-0177-sol.md)。人間の依頼は着手準備。既存のIBM選定承認をレビュー記録と照合し、WP-0132の古い承認待ち記述を修正。観測値の選択と反復上限時の束縛を設計上の確認事項に追加。Phase 0開始・実装・実機利用は未承認。
+2026-12-23 [Handoff to Sol](../handoffs/2026-12-23-wp-0177-sol.md). The human's request is preparation to start. Matched the existing IBM selection approval against the review record and fixed the stale approval-pending wording in WP-0132. Added selection of observed values and binding at the iteration limit as design confirmation items. Starting Phase 0, implementation and real-device use are not approved.
 
-2026-12-23 Sol。人間が計画とR1・R2の設計開始を承認。静的に正規Host入口・模擬観測供給・同名ライフサイクル型を照合。coverage-authority-boundaryの教訓を、実サンプルによる反復と目的箇所まで到達する負例に適用。R1を [LISS-0607](../../issues/LISS-0607-r1-reproducible-local-iteration.md) として起票。R2の [IBM補足案](../../specs/staqex-ibm-open-plan-pilot.md) の公式資料を同日確認。科学的条件、R3への依存、実機未確認項目を明示。次はR1とR2のPhase 0受入れ。製品コードとテストの編集はなし。
+2026-12-23 Sol. The human approved the plan and the start of R1 and R2 design. Statically matched the canonical Host entry point, mock observation supply and the same-named lifecycle type. Applied the coverage-authority-boundary lesson to iteration by real samples and negative cases that reach the intended point. Opened R1 as [LISS-0607](../../issues/LISS-0607-r1-reproducible-local-iteration.md). Checked the official material for the R2 [IBM supplement proposal](../../specs/staqex-ibm-open-plan-pilot.md) the same day. Stated scientific conditions, the dependency on R3 and unconfirmed real-device items. Next is Phase 0 acceptance of R1 and R2. No product code or test edits.
 
-同一コンテキストで既存契約と候補仕様を照合。R1は観測の取り違えと実行済み束縛のずれを独立した条件にし、実測値の由来とフィードバックの因果を別々に検証する。R2はSDK・利用量・実機結果の証拠を分け、Open Planの未確認事項を残した。R3は実測・再開契約を継承し、エネルギー誤差と参照曲線を独立判断する。既存の反復、ローカル観測、workflow構文、QPU観測結果の4テストファイルは20件成功。相対リンク、文書ライフサイクル、git diff --check 成功。試行数と閾値は未実測の受入案。
+Matched existing contracts and candidate specifications in the same context. R1 makes observation mix-up and drift of executed bindings independent conditions, and verifies separately the origin of measured values and the causality of feedback. R2 separates evidence for SDK, usage and real-device results, and leaves the unconfirmed Open Plan items. R3 inherits the measurement and resume contracts and judges energy error and reference curve independently. The 4 test files of existing iteration, local observation, workflow syntax and QPU observation results passed 20 cases. Relative links, document lifecycle and git diff --check passed. Trial counts and thresholds are unmeasured acceptance proposals.
 
-2026-12-23。人間がLISS-0607 R1受入仕様とLISS-0515 IBM版R2補足仕様のPhase 0を受入れ。仕様の状態欄、Issue、WPを同期。受入条件・機器・SDK固定値の変更なし。Phase 1実行、実機投入は個別承認。
+2026-12-23. The human accepted Phase 0 of the LISS-0607 R1 acceptance specification and the LISS-0515 IBM R2 supplementary specification. Synced the status fields of the specifications, Issues and WPs. No change to acceptance conditions, devices or pinned SDK values. Phase 1 execution and real-device submission are approved individually.
 
-2026-12-23 Sol。人間がLISS-0607のRed作成・実行と、並行するR2確認を承認。[R1実行記録](../reviews/2026-12-23-liss-0607-phase1-red.md)と[R2追加確認](../../specs/staqex-ibm-open-plan-pilot.md)を更新。対照22成功、実Hostの束縛失敗2、入口未実装13。教訓に沿って模擬結果と実Hostを区別。次はRedテストレビューとIBMアカウント側の読取証拠。
+2026-12-23 Sol. The human approved writing and running the LISS-0607 Red and the parallel R2 confirmation. Updated the [R1 execution record](../reviews/2026-12-23-liss-0607-phase1-red.md) and the [R2 additional confirmation](../../specs/staqex-ibm-open-plan-pilot.md). 22 controls passed, 2 binding failures on the real Host, 13 entry point not implemented. Following the lesson, distinguished mock results from the real Host. Next is Red test review and read evidence from the IBM account side.
 
-2026-12-23 Sol。人間の承認で[LISS-0607 Phase 1テストレビュー](../reviews/2026-12-23-liss-0607-phase1-review.md)を実施。37件の結果と対象SHAが前回と一致。実経路と負例の到達条件を照合し、4指摘の補正まで受入れを保留。
+2026-12-23 Sol. With human approval, performed the [LISS-0607 Phase 1 test review](../reviews/2026-12-23-liss-0607-phase1-review.md). The 37-case result and subject SHA matched the previous run. Matched the reach conditions of the real route and negative cases, and withheld acceptance until the 4 findings are corrected.
 
-2026-12-23 Sol。人間の承認で[LISS-0607 R1–R4の補正と再レビュー](../reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md)を実施。関連43件で22成功、型付き束縛のRed 2、反復入口の未実装による前段停止19。観測の正対照、未確定試行と再開時の同一性、実測の論理ショット照合を明示。補正済みRed受入れ待ち。
+2026-12-23 Sol. With human approval, performed the [LISS-0607 R1–R4 correction and re-review](../reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md). Of 43 related cases, 22 passed, 2 Red on typed binding, 19 stopped early on the unimplemented iteration entry point. Made explicit the positive observation control, identity of the unconfirmed trial on resume, and logical-shot matching of measurements. Awaiting acceptance of the corrected Red.
 
-2026-12-23。人間が[LISS-0607 Phase 1 RedのR1〜R4補正済みテスト](../reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md)を受入れ。対象テストのSHA-256一致を確認。次はPhase 2実装承認。
+2026-12-23. The human accepted the [R1–R4 corrected tests of LISS-0607 Phase 1 Red](../reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md). Confirmed the SHA-256 match of the subject tests. Next is Phase 2 implementation approval.
 
-2026-12-23。人間がLISS-0607 Phase 2実装・検証を承認。[実装・履歴検査の境界](../reviews/2026-12-23-liss-0607-phase2-history-boundary.md)を記録。R1本体は受入23・隣接27・仕様161成功。基準で成功する履歴検査が候補で失敗。人間がリファクタ完了版のタグ・公開を指示し、f10f9dfdをv0.2.0として公開。R1候補は作業ブランチ上。
+2026-12-23. The human approved LISS-0607 Phase 2 implementation and verification. Recorded the [implementation and history-check boundary](../reviews/2026-12-23-liss-0607-phase2-history-boundary.md). R1 itself passed acceptance 23, adjacent 27 and specification 161. History checks that succeed on the baseline fail on the candidate. The human instructed tagging and releasing the refactor-complete version, and f10f9dfd was released as v0.2.0. The R1 candidate is on the working branch.
 
-2026-12-23 Sol。作業継続に伴い[LISS-0607の履歴検査の補足設計](../reviews/2026-12-23-liss-0607-history-phase0.md)を作成。4,115件のJUnitの結論と隔離実験を記録。履歴比較では誤った根、未承認の追加、変更を検出し続ける。受入れ待ち。
+2026-12-23 Sol. Continuing the work, wrote the [supplementary design of the LISS-0607 history check](../reviews/2026-12-23-liss-0607-history-phase0.md). Recorded the conclusion of JUnit for 4,115 cases and the isolated experiments. History comparison keeps detecting wrong roots, unapproved additions and changes. Awaiting acceptance.
 
-2026-12-23。人間が[LISS-0607の履歴検査Phase 0補足仕様](../reviews/2026-12-23-liss-0607-history-phase0.md)を受入れ。新規1件と既存2件に絞った補正Redテスト案を同記録に追記。次はPhase 1 Red実行承認。
+2026-12-23. The human accepted the [LISS-0607 history-check Phase 0 supplementary specification](../reviews/2026-12-23-liss-0607-history-phase0.md). Appended to the same record a corrected Red test proposal narrowed to 1 new and 2 existing files. Next is approval to execute Phase 1 Red.
 
-2026-12-23。人間の指示により、[LISS-0607のGreen後レビュー](../../issues/LISS-0607-r1-reproducible-local-iteration.md#green後の責務分割レビュー)に前回の責務分割方針と回帰確認を記録。HostとR1専用の観測対応、実行入口の角度束縛を候補とし、分割可否はGreen時点の実測と利用者の影響を確認して判断する。
+2026-12-23. On the human's instruction, recorded the previous responsibility-split policy and regression checks in the [post-Green review of LISS-0607](../../issues/LISS-0607-r1-reproducible-local-iteration.md#post-green-responsibility-split-review). The candidates are the Host and R1-specific observation mapping and the angle binding at the execution entry point; whether to split is judged after confirming measurements at Green and the impact on consumers.
 
-2026-12-23。人間の指示により、[Staqexのプロジェクト規則の追記案](../project-conventions.md#responsibility-boundaries-in-feature-work)に、実装時の責務配置と既存Phase 3での再評価を明文化。既存の300物理行目安、直接・間接利用者の棚卸し、Green基準との比較を適用。新しいフェーズ、承認ゲート、委任範囲は追加しない。上流テンプレートは変更対象外。プロジェクト規則の差分は [契約変更管理](../prompt-instruction-change-control.md) に沿って人間のレビュー対象。
+2026-12-23. On the human's instruction, stated in the [proposed addition to the Staqex project rules](../project-conventions.md#responsibility-boundaries-in-feature-work) the placement of responsibilities during implementation and their re-evaluation in the existing Phase 3. Applies the existing 300 physical-line goal, inventory of direct and indirect consumers and comparison with the Green baseline. Adds no new phase, approval gate or delegation scope. The upstream template is not changed. The project rule delta is subject to human review under [contract change control](../prompt-instruction-change-control.md).
 
-2026-12-23。継続指示を受け、[LISS-0607履歴検査の補正Phase 1 Red](../reviews/2026-12-23-liss-0607-history-phase1-red.md)を既定のテスト3件で実行。旧実物と負例の準備、実行ファイルと式の照合、元受入テストのSHA一致を確認。テストレビュー実施待ち。
+2026-12-23. On an instruction to continue, ran the [LISS-0607 history-check correction Phase 1 Red](../reviews/2026-12-23-liss-0607-history-phase1-red.md) with the 3 planned tests. Confirmed preparation of old evidence and negative cases, matching of execution file and expression, and SHA match of the original acceptance tests. Awaiting test review.
 
-2026-12-23。人間の承認で[LISS-0607の履歴補正Redレビュー](../reviews/2026-12-23-liss-0607-history-phase1-review.md)を実施。54件の結果・テストSHAを再確認。複製の根、単一ファイル読取り、テスト一覧、実際の呼出し箇所を独立した対照で検査する補正を提示。
+2026-12-23. With human approval, performed the [LISS-0607 history-correction Red review](../reviews/2026-12-23-liss-0607-history-phase1-review.md). Reconfirmed the 54-case result and test SHAs. Presented corrections that check copy root, single-file read, test list and actual call sites with independent controls.
 
-2026-12-23。人間が承認した[H1〜H4のテスト2件補正と再レビュー](../reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md)を完了。固定Gitの独立期待値、実読取の正負対照、実行箇所の識別を記録。受入れ待ち。
+2026-12-23. Completed the human-approved [correction and re-review of 2 tests for H1–H4](../reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md). Recorded independent expected values from fixed Git, positive and negative controls for real reads and identification of execution sites. Awaiting acceptance.
 
-2026-12-23。人間が[LISS-0607履歴検査補正のH1〜H4 Red](../reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md)を受入れ。4テストのSHA-256一致を確認。補正Phase 2実装・検証の承認待ち。
+2026-12-23. The human accepted the [LISS-0607 history-check correction H1–H4 Red](../reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md). Confirmed SHA-256 match of the 4 tests. Awaiting approval of correction Phase 2 implementation and verification.
 
-2026-12-24。人間が履歴検査補正Phase 2実装・全blocking検証を承認。履歴補助の実装を接続し、受入4テストのSHA-256を照合。次は[追加補正4ファイルの範囲判断](../reviews/2026-12-24-liss-0607-history-phase2-blockers.md)。全体GreenとPhase 3は保留。
+2026-12-24. The human approved history-check correction Phase 2 implementation and all-blocking verification. Connected the history helper implementation and matched the SHA-256 of the 4 accepted tests. Next is the [scope decision on the additional correction of 4 files](../reviews/2026-12-24-liss-0607-history-phase2-blockers.md). Whole Green and Phase 3 are withheld.
 
-2026-12-24。人間がテスト4ファイルの追加補正範囲とPhase 0設計開始を承認。[J01–J08の補足仕様](../reviews/2026-12-24-liss-0607-history-four-test-phase0.md)に公開版と現行の一覧・固定値を記録。規模M。Phase 0 acceptance待ち。既存テストと製品候補の内容は維持。
+2026-12-24. The human approved the additional correction scope of 4 test files and the start of the Phase 0 design. Recorded the published and current lists and fixed values in the [J01–J08 supplementary specification](../reviews/2026-12-24-liss-0607-history-four-test-phase0.md). Size M. Awaiting Phase 0 acceptance. Contents of existing tests and the product candidate are kept.
 
-人間が[J01–J08のPhase 0 acceptance](../reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0受入れとphase-1実行依頼)を承認。対象4テストのSHA-256一致を確認。Phase 1 Red実行承認待ち。
+The human approved [Phase 0 acceptance of J01–J08](../reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0-acceptance-and-phase-1-execution-request). Confirmed SHA-256 match of the 4 subject tests. Awaiting approval to execute Phase 1 Red.
 
-2026-12-24。人間がJ01–J08の追加補正Phase 1 Red実行と今回のモデル割当を承認。GPT-6 Luna（低）に会話履歴なしで承認済み4テストファイルを委任。C01と保護親で判断を要する場合だけGPT-6.2 Sol（低）に引き継ぐ。モデル設定ファイルの変更はない。
+2026-12-24. The human approved executing the J01–J08 additional correction Phase 1 Red and this model assignment. Delegated the 4 approved test files to GPT-6 Luna (low) without conversation history. Hand over to GPT-6.2 Sol (low) only where C01 and the protected parent need judgement. No change to the model settings file.
 
-2026-12-24。CodexのPhase 1実行は利用上限で停止し、Claude Sonnet 5.6が引き継いだ。[実行記録](../reviews/2026-12-24-liss-0607-history-four-test-phase1-red.md)を作成。
+2026-12-24. Codex's Phase 1 execution stopped on a usage limit and Claude Sonnet 5.6 took over. Wrote the [execution record](../reviews/2026-12-24-liss-0607-history-four-test-phase1-red.md).
 
-2026-12-24。人間が追加補正 Phase 1 を受入れ、全 blocking 検証を承認。
+2026-12-24. The human accepted the additional correction Phase 1 and approved all-blocking verification.
 
-## 2026-12-24 全 blocking 検証
+## 2026-12-24 All-blocking verification
 
-13 手順・仕様検証 161/161 は pass。pytest は 4,141 pass / 2 fail（baseline では pass）。原因は複製ツリーへのヘルパー複製漏れ。記録: `docs/collaboration/reviews/2026-12-24-liss-0607-full-blocking-verification.md`。修正は未実施（承認待ち）。
+13 steps and specification 161/161 pass. pytest 4,141 pass / 2 fail (pass on the baseline). The cause is a helper missing from the copied tree. Record: `docs/collaboration/reviews/2026-12-24-liss-0607-full-blocking-verification.md`. Fix not done (awaiting approval).
 
-## 2026-12-24 再検証
+## 2026-12-24 Re-verification
 
-ヘルパー複製を `g_stage` へ移し固定値を追従。全 blocking pass（pytest 4,143/4,143、仕様検証 161/161、13 手順 exit 0）。未コミットの暫定結果。
+Moved the helper copy into `g_stage` and followed the pinned values. All-blocking pass (pytest 4,143/4,143, specification 161/161, 13 steps exit 0). Provisional uncommitted result.
 
 ## 2026-12-25 Phase 3
 
-Z観測の名前付けを sampling へ分離。サンプル出力と再開結果は変更前と一致、全 blocking pass（4,143/4,143、仕様161/161）。same_context レビュー済み。commit・CI未実施。
+Separated the Z observation naming into sampling. Example output and resume result match the pre-change ones; all-blocking pass (4,143/4,143, specification 161/161). same_context reviewed. Commit and CI not done.

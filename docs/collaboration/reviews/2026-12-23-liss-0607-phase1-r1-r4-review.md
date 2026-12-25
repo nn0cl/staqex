@@ -1,21 +1,21 @@
-# LISS-0607 Phase 1 Red R1–R4 補正と再レビュー
+# LISS-0607 Phase 1 Red R1–R4 Corrections and Re-review
 
-2026-12-23。Feature Path。人間が[レビューの4指摘](2026-12-23-liss-0607-phase1-review.md)のテスト1ファイル補正・再実行・再レビューを承認。実効経路は同一コンテキスト。別コンテキストより独立性は低い。基準 f10f9dfd 上の未コミット候補。製品実装は別の承認が必要。
+2026-12-23. Feature Path. The human approved correcting one test file, rerunning and re-reviewing for the [four review findings](2026-12-23-liss-0607-phase1-review.md). The effective route is the same context, which is less independent than a separate context. Uncommitted candidate on baseline f10f9dfd. Product implementation needs a separate approval.
 
-|指摘|補正と再確認|
+|Finding|Correction and reconfirmation|
 |---|---|
-|R1 フィードバックと停止|同じ初期角度に対する0・1の観測から反対方向への次点を照合。最終反復と、次の試行に1ショット分足りない予算で、ショット記録と次点の通知を検査する。|
-|R2 観測・実行の照合|正順と逆順の観測を同じ経路で受け入れる対照を追加。欠落、重複、矛盾、実行ID違い、失敗、非終端について診断と観測・実行IDを照合し、次点に進まないことを検査する。|
-|R3 再開と再現性|4番目の試行の測定直後・確定直前に中断。継続結果と比較し、完了3点の再送、論理ショットのseed違い、履歴や予算の二重計上を検出する。破損、seed、ソース、計画、観測IDの不一致で投入前に拒否する。|
-|R4 実測の追跡|実Hostでのショット記録を試行IDとショット番号で比較。1ジョブあたりのショット数を固定しない。比較関数を独立確認し、同一ジョブの並べ替えを許容し、欠落・重複・値差・角度差を拒否した。|
+|R1 Feedback and stopping|From observations 0 and 1 at the same initial angle, check next points in opposite directions. On the final iteration, and with a budget one shot short of the next trial, check shot records and next-point notifications.|
+|R2 Observation and execution matching|Added a control accepting forward and reversed observation order on the same route. For missing, duplicate, contradictory, execution ID mismatch, failed and non-terminal cases, check the diagnostic and observation and execution IDs, and that no next point is reached.|
+|R3 Resume and reproducibility|Interrupt right after measurement of the 4th trial and before it is committed. Compare with a continuous run to detect resubmission of the 3 completed points, differing seeds for logical shots, and double counting in history or budget. Corruption and mismatched seed, source, plan or observation ID are rejected before submission.|
+|R4 Measurement traceability|Compare real-Host shot records by trial ID and shot number. Do not fix the number of shots per job. The comparison function was checked independently: it accepts reordering within one job and rejects missing, duplicate, value and angle differences.|
 
-## 再実行と判断
+## Rerun and judgement
 
-[受入仕様](../../specs/staqex-r1-reproducible-local-iteration.md)、[補正テスト](../../tests/test_liss_0607_local_iteration_red.py)、[初回実行記録](2026-12-23-liss-0607-phase1-red.md)、現行Hostと反復契約を照合。Python 3.12.6で前回と同じ5ファイルをJUnit付きで実行。43件収集、22成功（既存20、実Host対照2）、21失敗、収集エラー・スキップなし。2件は正規Hostの型付き束縛で従前と同じ失敗。19件は新しい反復入口が未実装で、対象の挙動には未到達。入替・負例の結果を成功に算入していない。変更ソースのコンパイルとショット比較関数の対照は別途成功。全blockingと配布物からの実行はGreen以降。
+Compared the [acceptance specification](../../specs/staqex-r1-reproducible-local-iteration.md), the [corrected tests](../../../tests/test_liss_0607_local_iteration_red.py), the [first execution record](2026-12-23-liss-0607-phase1-red.md), the current Host and the iteration contract. Ran the same five files as before with Python 3.12.6 and JUnit. 43 collected, 22 passed (20 existing, 2 real-Host controls), 21 failed, no collection errors or skips. 2 fail as before on typed binding with the real Host. 19 stop because the new iteration entry point is not implemented and do not reach the behaviour under test. Reordering and negative-case results are not counted as successes. Compilation of the changed source and the shot comparison control passed separately. All-blocking and execution from a distribution come after Green.
 
-4指摘の補正を受入れ推奨。テストで使うショット観測、次点観測、確定前中断の接続点と診断の形は、補正案で選んだ検証用の境界。Greenではショット観測が実際のHost測定を通過した位置から発行されることも確認する。次は人間の補正済みRed受入れ。その後の実装承認は別。
+Recommend accepting the corrections for the four findings. The shot observation, next-point observation, pre-commit interruption hooks and diagnostic shapes used by the tests are verification boundaries chosen in this correction. Green must also confirm that shot observations are emitted from a position that passed through real Host measurement. Next is human acceptance of the corrected Red. Implementation approval after that is separate.
     3505426a9f3743673dfc48be972a9e7cf2652afc3aee08ace5a3b5396112ab3a  tests/test_liss_0607_local_iteration_red.py
 
-## 人間による受入れ
+## Human acceptance
 
-2026-12-23。人間がR1〜R4補正済みテストレビューを承認。上記SHA-256とテスト現物の一致を確認。43件の実行記録（成功22、型付き束縛のRed 2、反復入口未実装による前段停止19）を引き継ぐ。Phase 2実装は別途承認。
+2026-12-23. The human approved the review of the R1–R4 corrected tests. Confirmed the SHA-256 above matches the test file. The 43-case execution record carries over (22 passed, 2 Red on typed binding, 19 stopped early on the missing iteration entry point). Phase 2 implementation is approved separately.

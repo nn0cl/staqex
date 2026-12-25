@@ -1,38 +1,38 @@
-# R1 ローカル量子実験の走査と反復
+# R1 Sweep and iteration of local quantum experiments
 
-2026-12-23。main f10f9dfd を基準とするPhase 0受入仕様。2026-12-23に人間が受入れ、Phase 1 Red作成・実行承認済み。[LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md) が担当する。
+2026-12-23. Phase 0 acceptance specification based on main f10f9dfd. Accepted by the human on 2026-12-23; writing and running Phase 1 Red approved. Owned by [LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md).
 
-## 現行経路と不足
+## Current route and gaps
 
-|箇所|確認した証拠|R1で必要な接続|
+|Place|Confirmed evidence|Connection needed in R1|
 |---|---|---|
-|[WorkflowPlan](../../compiler/staqex/workflow.py)|束縛から不変のJobRequestを作り、注入されたsubmitの結果で反復する。[反復テスト](../../tests/test_hybrid_workflow_red.py)は模擬Jobを供給|実ローカル実行をsubmitにつなぎ、観測ID、実行済み束縛、予算と履歴を検証|
-|[Hostローカル実行](../../compiler/staqex/host.py)|submit_source/submit_pathはコンパイル後にEvaluatorを実行し、seed・Host入力を渡して終端測定を得る。Workflowの束縛からこの入口へ接続する計数実験の証拠は未確認|入力角度の型付き束縛とショット単位の試行を既存の正規経路で照合。marginalと実サンプル計数は区別|
-|[LocalObservationAdapter](../../compiler/staqex/observation_execution.py)|値は注入元から得る。[既存テスト](../../tests/test_local_observation_plan_execution_red.py)の値は専用のfake|値の出所を実際の終端測定と試行IDまで追跡|
-|[Workflowライフサイクル](../../compiler/staqex/workflow_lifecycle.py)|同名のWorkflowPlanは別型。イベント・照合と反復への接続を追える証拠は未確認|既存の識別原則を利用し、永続化や復帰を暗黙に提供済みと扱わない|
+|[WorkflowPlan](../../compiler/staqex/workflow.py)|Creates an immutable JobRequest from bindings and iterates on the result of the injected submit. The [iteration test](../../tests/test_hybrid_workflow_red.py) supplies mock Jobs|Connect real local execution to submit and verify observation ID, executed binding, budget and history|
+|[Host local execution](../../compiler/staqex/host.py)|submit_source/submit_path run the Evaluator after compilation and obtain terminal measurement given seed and Host input. Evidence of a counting experiment connecting Workflow bindings to this entry point is unconfirmed|Match typed binding of the input angle and per-shot trials on the existing canonical route. Distinguish marginal from actual sample counts|
+|[LocalObservationAdapter](../../compiler/staqex/observation_execution.py)|Values come from the injected source. The values of the [existing test](../../tests/test_local_observation_plan_execution_red.py) are a dedicated fake|Trace the source of values to actual terminal measurement and trial ID|
+|[Workflow lifecycle](../../compiler/staqex/workflow_lifecycle.py)|The same-named WorkflowPlan is a different type. Evidence of connection from events and matching to iteration is unconfirmed|Reuse the existing identification principles; do not treat persistence or recovery as implicitly provided|
 
-[既存反復契約](staqex-hybrid-workflow.md)の観測と不変性を維持。新しい公開経路で観測結果を厳密に選ぶ。旧呼出しが使う単一無名測定の扱いは、既存利用者と互換条件を確定してから変更する。Kernelの終端測定、Semantic IRの意味、Hostの制御境界を維持する。
+Keep the observation and immutability of the [existing iteration contract](staqex-hybrid-workflow.md). The new public route selects observation results strictly. The handling of the single unnamed measurement used by old callers is changed only after existing consumers and compatibility conditions are settled. Keep the Kernel's terminal measurement, the meaning of Semantic IR and the Host control boundary.
 
-## 受入条件案
+## Proposed acceptance conditions
 
-1. **実入力と実測定**　|0⟩に RY(θ) を適用し、Zを終端測定する。同一のStaqexソースに角度をラジアンで束縛する。正規のコンパイル・ローカル実行経路を通す。実サンプルが n₀+n₁=4,096 を満たし、推定値は (n₀−n₁)/4,096。理論値 cos(θ) は検証器だけで使用。cos(θ) を実行結果に注入しない。
-2. **スイープと反復**　スイープは 0, π/4, π/2, 3π/4, π を順に測定。反復は区間 [0,π] の中点から目標 ⟨Z⟩=0.5 を探索し、推定区間が目標より上なら角度を増やし、下なら減らす。受入判定は |推定値−0.5|+半幅 ≤0.12。区間が重なり受入条件を満たさなければ判定不能。実経路で測った結果を記録し、その値から次点が再計算できることを検査する。同じ開始束縛・状態に対して受理可能な測定結果だけを差し替える負例でも、選ばれる次点が変わることを確認する。
-3. **統計と予算**　5点と最大8反復を一つの試行群とし、マスターseed 17、41、103の3群を実行。試行IDとショット番号から安定した規則で種を導出し再開時も維持する。二値ZにHoeffdingの両側半幅 sqrt(2 ln(2×39/0.05)/4096) を使い、3群で最大39比較の同時信頼水準を95%以上とする。固定点の理論値と、適応点の条件付き理論値を区間に照合する。各群は最大53,248ショット。予算不足の場合は次の試行を開始せず、上限到達を収束や科学的な否定と区別する。統計判定の前提は独立ショットと実験条件の同一性。
-4. **結果の同一性**　宣言済みの観測IDと実行IDに一致する終端結果だけで更新する。複数観測の順序入替で出力は不変。欠落、重複、sinkとmetadataの矛盾、部分・失敗結果は次点生成の前に拒否。上限1回の例で、最終測定パラメータと未実行の次点を混同しない。完了点の確定が最終回なら次点計算を呼ばない。
-5. **中断再開**　ソース・計画・版・実行条件・観測定義の同一性を検証し、試行ID、束縛、生データ、区間、状態、停止理由を保存する。完了済み試行は再送せず、予算と集計に一度だけ反映する。未確定の試行は完了済みと断定せず、同じ論理試行として復旧する手順と例を用意。破損・異なる設定のチェックポイントを拒否する。
-6. **公開品質**　インストールした配布物と同梱実験から第三者が全経路を再現。閉じた実験条件で参照値、最終パラメータ、履歴、停止理由、seedと不確かさを確認。二重計上、無関係な観測、誤った種と固定応答を負例で発見できること。数値閾値を結果確認後に調整しない。リリース候補の実SHAで全blockingと仕様・配布・CIを実行する。
+1. **Real input and real measurement**　Apply RY(θ) to |0⟩ and terminally measure Z. Bind the angle in radians to the same Staqex source. Pass through the canonical compile and local execution route. Actual samples satisfy n₀+n₁=4,096 and the estimate is (n₀−n₁)/4,096. The theoretical value cos(θ) is used only by the verifier. Do not inject cos(θ) into execution results.
+2. **Sweep and iteration**　The sweep measures 0, π/4, π/2, 3π/4 and π in order. The iteration searches from the midpoint of the interval [0,π] for the target ⟨Z⟩=0.5, increasing the angle if the estimate interval is above the target and decreasing it if below. The acceptance judgement is |estimate−0.5|+half-width ≤0.12. Inconclusive if the interval overlaps without meeting the acceptance condition. Record the results measured on the real route and check that the next point can be recomputed from them. Also check, with a negative case that replaces only the acceptable measurement result for the same starting binding and state, that the selected next point changes.
+3. **Statistics and budget**　5 points and at most 8 iterations form one trial group; run 3 groups with master seeds 17, 41 and 103. Derive seeds from trial ID and shot number by a stable rule and keep them on resume. For binary Z use the Hoeffding two-sided half-width sqrt(2 ln(2×39/0.05)/4096), giving at least 95% simultaneous confidence over at most 39 comparisons in 3 groups. Match theoretical values of fixed points and conditional theoretical values of adaptive points against the intervals. Each group has at most 53,248 shots. If the budget is short, do not start the next trial, and distinguish reaching the limit from convergence or scientific refutation. The premise of the statistical judgement is independent shots and identical experimental conditions.
+4. **Identity of results**　Update only from terminal results matching the declared observation ID and execution ID. Reordering multiple observations does not change the output. Reject missing, duplicate, sink-metadata contradiction and partial or failed results before producing the next point. With the example of limit 1, do not confuse the final measured parameter with the unexecuted next point. If the commit of a completed point is the final round, do not call the next-point computation.
+5. **Interrupt and resume**　Verify identity of source, plan, version, execution conditions and observation definition, and store trial ID, binding, raw data, interval, state and stop reason. Completed trials are not resubmitted and are reflected once in budget and aggregation. Unconfirmed trials are not asserted as complete; provide steps and an example for recovering them as the same logical trial. Reject corrupted checkpoints and checkpoints of different settings.
+6. **Release quality**　A third party reproduces the whole route from the installed distribution and bundled experiment. Under closed experimental conditions, confirm reference values, final parameters, history, stop reason, seed and uncertainty. Negative cases must detect double counting, unrelated observations, wrong seeds and fixed responses. Do not adjust numeric thresholds after seeing results. Run all-blocking, specification, distribution and CI on the actual SHA of the release candidate.
 
-## 実装候補と検証入口
+## Implementation candidates and verification entry
 
-候補は `compiler/staqex/workflow.py`、`host.py`、`observation_execution.py` と、再開の責務に必要なHost側の補助モジュール。Red候補は `tests/test_liss_0607_local_iteration_red.py`。重点実行案は `python3 -m pytest tests/test_liss_0607_local_iteration_red.py tests/test_hybrid_workflow_red.py tests/test_local_observation_plan_execution_red.py tests/test_workflow_surface_red.py -q`。配布物向けのコマンドと正規ソースで角度束縛を示す最小表現はPhase 0レビュー項目。現時点のパスとコマンドは作成案。
+Candidates are `compiler/staqex/workflow.py`, `host.py`, `observation_execution.py` and Host-side helper modules needed for the resume responsibility. Red candidate is `tests/test_liss_0607_local_iteration_red.py`. The focused run proposal is `python3 -m pytest tests/test_liss_0607_local_iteration_red.py tests/test_hybrid_workflow_red.py tests/test_local_observation_plan_execution_red.py tests/test_workflow_surface_red.py -q`. The command for the distribution and the minimal expression showing angle binding in canonical source are Phase 0 review items. Paths and commands at this point are drafts.
 
-## R3への依存
+## Dependency to R3
 
-|R1から再利用|R3で追加|
+|Reused from R1|Added in R3|
 |---|---|
-|型付き束縛、結果と次の入力の対応|複数パラメータ、試行状態、最適化手法と収束条件|
-|観測ID、有限ショット、生データ、誤差と資源上限|Pauli項・基底別計測、共分散を考慮したエネルギー誤差、勾配の適用条件|
-|実行履歴、予算、中断再開|各結合距離・初期値・最終再測定の系譜|
-|独立した参照解による検証|同じモデルと粒子数部分空間の厳密対角化、独立参照曲線、分子データの来歴|
+|Typed binding, correspondence of results and next input|Multiple parameters, trial state, optimization method and convergence conditions|
+|Observation ID, finite shots, raw data, error and resource limits|Pauli-term and basis-wise measurement, energy error accounting for covariance, applicability conditions of gradients|
+|Execution history, budget, interrupt and resume|Lineage of each bond distance, initial value and final re-measurement|
+|Verification by independent reference solutions|Exact diagonalization of the same model and particle-number subspace, independent reference curve, provenance of molecular data|
 
-R3のローカル公開はR2の実機利用を前提としない。[現行A03](../../examples/applied/A03_h2_vqe/README.md) は時間発展の回帰対照として扱う。
+The local release of R3 does not assume real-device use of R2. The [current A03](../../examples/applied/A03_h2_vqe/README.md) is treated as a regression control of time evolution.

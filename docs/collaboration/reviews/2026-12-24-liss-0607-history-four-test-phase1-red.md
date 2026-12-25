@@ -1,10 +1,10 @@
-# LISS-0607 追加補正 Phase 1 実行記録(テスト4ファイル)
+# LISS-0607 Additional Correction Phase 1 Execution Record (4 test files)
 
-2026-12-24。[J01–J08 補足仕様](2026-12-24-liss-0607-history-four-test-phase0.md)に基づく Phase 1 実行。作業は Codex(GPT-6 Luna、GPT-6.2 Sol)が開始し、利用上限で停止した後に Claude Sonnet 5.6 が引き継いだ。レビュー方式は same_context。状態は**受入れ済み**(下記)。
+2026-12-24. Phase 1 execution based on the [J01–J08 supplementary specification](2026-12-24-liss-0607-history-four-test-phase0.md). Codex (GPT-6 Luna, GPT-6.2 Sol) started the work and, after it stopped on a usage limit, Claude Sonnet 5.6 took over. Review mode is same_context. Status is **accepted** (below).
 
-## 対象と固定値
+## Subject and fixed values
 
-ブランチ `codex/wp-0177-experiment-releases`、HEAD `f10f9dfd719b39cb3eca34fbb1e4c80f413ff488`、未コミット候補。macOS arm64、Python 3.12.6。
+Branch `codex/wp-0177-experiment-releases`, HEAD `f10f9dfd719b39cb3eca34fbb1e4c80f413ff488`, uncommitted candidate. macOS arm64, Python 3.12.6.
 
 ```text
 9d7605dc822524f7a32f7135ca1433d39d3999fe3af12a755bf7de1f165fbdbe  tests/test_liss_0607_history_boundary_red.py
@@ -13,30 +13,30 @@ c24cee9b8e03421458400c1534b406f63cddddc9ee9c61386c1d5a1f76b5cf70  tests/test_lis
 e0d9bf76f96431c622f8e9a82f3c42f79f56145e3620f36d081a17f444cb9a5e  tests/test_liss_0606_history.py
 ```
 
-## 結果
+## Result
 
-上記4ファイルと `tests/test_liss_0607_local_iteration_red.py` を一括実行し、581件成功、失敗0、エラー0(1時間22分)。実装が先に存在するため、この時点で Red は残っていない。
+Ran the 4 files above and `tests/test_liss_0607_local_iteration_red.py` together: 581 passed, 0 failed, 0 errors (1 hour 22 minutes). Because the implementation already exists, no Red remains at this point.
 
-## 引継ぎ後の補正
+## Corrections after the handover
 
-|対象|停止していた箇所|補正|
+|Subject|Where it stopped|Correction|
 |---|---|---|
-|0593 G01、R6-A06|引継ぎ前の補正で固定先頭部分の照合が不一致|レビュー対象の追加行を含む厳密一致に更新。固定 SHA と負例は維持|
-|0593 G03(2件)|段階複製に R1 履歴補助と依存ファイルがない|G03 の複製にだけ2ファイルを配置。補正前から失敗していた|
-|0606 R6-I07|0591 の R1 差分を戻さず旧版と比較|固定した差分を戻してから比較。補正前から失敗していた|
-|0606 C01|0593 の追加差分が未登録|`R1_READER_EDITS` に同じ差分を追記|
-|0606 保護親|旧複製の準備で R1 の変更3パスを拒否|R1 がある作業ツリーでは、旧複製の入力を公開版の bytes にする。R1 がない複製は元の経路|
+|0593 G01, R6-A06|The pre-handover correction left the fixed prefix match inconsistent|Updated to an exact match including the added lines under review. Fixed SHA and negative cases are kept|
+|0593 G03 (2 cases)|The staged copy lacked the R1 history helper and its dependency file|Placed the 2 files in the G03 copy only. Failed before the correction too|
+|0606 R6-I07|Compared with the old version without undoing the 0591 R1 delta|Undo the fixed delta, then compare. Failed before the correction too|
+|0606 C01|The additional 0593 delta was not registered|Appended the same delta to `R1_READER_EDITS`|
+|0606 protected parent|The old copy preparation rejected 3 paths changed in R1|In a working tree with R1, use published bytes as the old copy's input. A copy without R1 takes the original route|
 
-## 受入れ判断が必要な点
+## Point needing an acceptance decision
 
-J07 は現行と公開版のテスト差分を「各集合と bytes」で検証する。`tests/test_liss_0606_history.py` は自分自身の SHA を固定できないため、このファイルは集合の一致だけを検査し、bytes は本記録の SHA で固定している。この扱いを J07 の範囲内として受け入れるかは人間の判断。
+J07 verifies the test delta between current and published versions "by each set and bytes". Because `tests/test_liss_0606_history.py` cannot pin its own SHA, only set membership is checked for this file, and its bytes are pinned by the SHA in this record. Whether to accept this treatment as within J07 is a human decision.
 
-## 未実施・残る確認
+## Not done / remaining checks
 
-- `released_rehearsal_inputs` 専用の負例テストは追加していない。
-- ヘルパー3件(0593、0596、0605)の固定値は現行候補の bytes から取得した。レビューで差分を確認する必要がある。
-- 全 blocking(CI 相当の検査、`pytest tests/`、`spec_verification`、配布検証)は未実行。
+- No dedicated negative test for `released_rehearsal_inputs` was added.
+- Fixed values of 3 helpers (0593, 0596, 0605) were taken from the current candidate bytes. The delta needs to be checked in review.
+- All-blocking (CI-equivalent checks, `pytest tests/`, `spec_verification`, distribution verification) has not been run.
 
-## 受入れと全 blocking 検証の承認
+## Acceptance and approval of all-blocking verification
 
-2026-12-24。人間が追加補正 Phase 1 を「受け入れて全検証へ」と承認。J07 の自己参照の扱い(`tests/test_liss_0606_history.py` の bytes は本記録の SHA で固定)を含む。次は固定候補に対する全 blocking 検証。コミット、配送は承認範囲外。
+2026-12-24. The human approved the additional correction Phase 1 with "accept and go to full verification" (「受け入れて全検証へ」), including J07's self-reference treatment (bytes of `tests/test_liss_0606_history.py` are pinned by the SHA in this record). Next is all-blocking verification of the frozen candidate. Commit and delivery are outside the approval.

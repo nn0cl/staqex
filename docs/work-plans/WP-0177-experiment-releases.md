@@ -1,85 +1,85 @@
-# WP-0177 量子実験を再現できる公開版への開発順
+# WP-0177 Development order toward releases that reproduce quantum experiments
 
-2026-12-23 / 基準 main f10f9dfd / Architecture Path・計画承認済み / 初期・現在 XL。
-2026-12-23に計画とR1・R2のScope／Phase 0設計開始を人間が承認。同日、R1・R2のPhase 0仕様を人間が受入れ。
+2026-12-23 / baseline main f10f9dfd / Architecture Path, plan approved / initial and current size XL.
+The human approved the plan and the start of Scope / Phase 0 design of R1 and R2 on 2026-12-23. The same day the human accepted the Phase 0 specifications of R1 and R2.
 
-[Sol向けの再開手順・成果物](../collaboration/handoffs/2026-12-23-wp-0177-sol.md) — R1・R2 Phase 0受入れ済み。
+[Resume procedure and deliverables for Sol](../collaboration/handoffs/2026-12-23-wp-0177-sol.md) — R1 and R2 Phase 0 accepted.
 
-## 目標と公開順
+## Goal and release order
 
-物理モデルの記述から観測、反復、誤差評価、第三者による再現までをStaqexで完結させる。[v1の目標](WP-0025-staqex-v1-north-star.md)に沿い、以下は公開単位とする。番号は推奨順であり、暦年・バージョン・新たな承認ゲートを表さない。
+Complete in Staqex everything from describing a physical model through observation, iteration, error evaluation and third-party reproduction. Following the [v1 goal](WP-0025-staqex-v1-north-star.md), the release units are below. Numbers are the recommended order and do not denote calendar years, versions or new approval gates.
 
-|順|公開する実験と対象|必須の前提|公開判定に使う成果|
+|Order|Experiment and subject to release|Required premise|Deliverable used for the release judgement|
 |---|---|---|---|
-|R1|ローカルで一量子ビットの回転角を走査し、観測値を使って次点を決める|既存Host・実シミュレータ|入力、推定値と誤差、反復履歴、停止理由、再開可能な実験一式|
-|R2|IBM Quantum Open PlanでBell・GHZの相関を測る|共通の結果・統計契約、IBM実機確認|変換回路・実ジョブ・生の測定結果と理論値、ローカルとの比較|
-|R3|H₂の結合距離を変え、VQEで基底エネルギー曲線を求める|R1、独立した物理参照値|ローカルで完結するVQE、収束履歴、参照値との差と不確かさ|
-|R4|同じ変分実験を実機に持ち込み、ノイズと実行資源の影響を測る|R2＋R3|実機での反復完走、回路最適化前後、緩和前後の比較|
-|R5|同じ実験を別の実機と大規模シミュレータで再現する|対応するR1–R4の契約|実機の追加と計算規模の拡大を独立に公開|
-|R6|誤り訂正下の論理回路の資源と失敗確率を評価する|検証済みの回路・資源表現と符号モデル|検証可能な見積もり、実行を主張する場合は別途実測|
+|R1|Sweep a single-qubit rotation angle locally and decide the next point from observed values|Existing Host and real simulator|Inputs, estimates and errors, iteration history, stop reason, a resumable experiment set|
+|R2|Measure Bell and GHZ correlations on IBM Quantum Open Plan|Common result and statistics contracts, IBM real-device confirmation|Transpiled circuits, real jobs, raw measurement results and theoretical values, comparison with local|
+|R3|Vary the H₂ bond distance and obtain the ground-energy curve with VQE|R1, independent physical reference values|VQE completed locally, convergence history, difference from reference and uncertainty|
+|R4|Bring the same variational experiment to a real device and measure the effects of noise and execution resources|R2 + R3|Completed iteration on a real device, before and after circuit optimization, comparison before and after mitigation|
+|R5|Reproduce the same experiment on another real device and a large-scale simulator|The corresponding R1–R4 contracts|Release additional devices and larger computation scale independently|
+|R6|Evaluate resources and failure probability of logical circuits under error correction|Verified circuit and resource representation and code model|Verifiable estimates; separate measurement if execution is claimed|
 
-**最短経路**　最初にR1とR2で共用する入力・観測・証跡の最小集合を固定する。R1の実装と並行してIBMの利用条件、現行SDK、機器能力、アカウント側の制約を確認する。R2の実機待ちでR3を止めない。R2とR3は合格した側から公開できる。両者の統合はR4。R5のGPU等やRust移行、追加プロバイダー、新しい汎用構文を初版の前提にしない。R6はR5の完了を待つ必要がない。
+**Shortest route**　First fix the minimal set of input, observation and evidence shared by R1 and R2. In parallel with R1 implementation, confirm IBM terms of use, current SDK, device capability and account-side constraints. Do not stop R3 while R2 waits for real devices. R2 and R3 can be released from whichever passes. Their integration is R4. Do not make R5's GPU etc., the Rust migration, additional providers or new generic syntax premises of the first version. R6 need not wait for R5 to complete.
 
-## 最初の4リリースの受入れ案
+## Acceptance proposals for the first 4 releases
 
-### R1 反復計算、観測量、統計
+### R1 Iterative computation, observables, statistics
 
-- [Host反復契約](../specs/staqex-hybrid-workflow.md)、[workflow](../specs/staqex-workflow-surface.md)、[測定計画](../specs/staqex-v1-measurement-plan-and-shot-allocation.md)を再利用。Kernelの終端測定を保ち、Hostが不変の実験条件と反復ごとの束縛から新しい要求を作る。生のシミュレータ内部状態には依存しない。
-- 例は一量子ビットのY軸回転とZ観測。角度を走査し、続いて観測から目標値に近づく角度を区間内で探索する。解析値 cos(θ) は独立した比較にのみ使う。複数点・複数seed、有限ショットと厳密参照、推定誤差と区間を保存する。
-- 収束、反復上限、総ショット上限、中断、失敗を区別。再開時は入力と保存済み結果を照合し、完了点の二重実行・二重集計を防ぐ。実行結果を差し替えると次点も変わることを検査する。
+- Reuse the [Host iteration contract](../specs/staqex-hybrid-workflow.md), [workflow](../specs/staqex-workflow-surface.md) and [measurement plan](../specs/staqex-v1-measurement-plan-and-shot-allocation.md). Keeping the Kernel's terminal measurement, the Host creates new requests from immutable experimental conditions and per-iteration bindings. No dependency on raw simulator internal state.
+- The example is a single-qubit Y-axis rotation and Z observation. Sweep the angle, then search within an interval for an angle approaching the target from observations. The analytic value cos(θ) is used only for independent comparison. Store multiple points and seeds, finite shots and exact reference, estimation error and intervals.
+- Distinguish convergence, iteration limit, total shot limit, interruption and failure. On resume, match inputs and stored results and prevent double execution and double aggregation of completed points. Check that replacing execution results also changes the next point.
 
 ### R2 IBM Quantum Open Plan
 
-- [IBM実機計画](WP-0132-ibm-quantum-real-qpu.md)と[IBM経路選定](../issues/LISS-0515-ibm-quantum-route-selection.md)を再利用。同番号の科学Workflow計画とは別。既存選定の変更が必要なら差分を審査する。
-- [共通実機契約](../specs/staqex-multi-provider-qpu-execution-contract.md)に従い、Hostアダプター内でOpenQASM 3の対応範囲、現行SamplerとExecutor、機器固有の命令・接続、ビット順を照合。IBMのSDKと秘密情報はKernel・成果物の外に置く。
-- 無料インスタンスを明示指定。プラン・残枠・実行可能性と予算の根拠を確認できなければ送信を止める。有料先への自動切替、黙示の再投入は禁止。実機利用は別途明示承認。ジョブID保存、状態照会、結果回収、取消、失敗、通信断からの照合を検証する。
-- Bellと3量子ビットGHZを実機で実行。非対称な既知入力でビット順も検証する。測定基底別の相関と不確かさを記録し、Z基底の頻度だけで量子もつれを主張しない。ローカル代替や模擬応答だけで公開しない。
-- 利用条件は[IBMのプラン](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-platform/plans-overview)と[Sampler仕様](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/sampler-input-output)を設計時・実行時に再確認。期間限定枠や固定デバイスに依存しない。
+- Reuse the [IBM real-device plan](WP-0132-ibm-quantum-real-qpu.md) and [IBM route selection](../issues/LISS-0515-ibm-quantum-route-selection.md). They are separate from the scientific Workflow plan of the same number. Review the delta if the existing selection needs to change.
+- Following the [common real-device contract](../specs/staqex-multi-provider-qpu-execution-contract.md), match inside the Host adapter the supported range of OpenQASM 3, current Sampler and Executor, device-specific instructions and connectivity, and bit order. IBM SDK and secrets stay outside the Kernel and artifacts.
+- Designate the free instance explicitly. Stop submission if the plan, remaining quota, feasibility and grounds for the budget cannot be confirmed. Automatic switching to paid targets and implicit resubmission are forbidden. Real-device use is explicitly approved separately. Verify job ID storage, status query, result retrieval, cancellation, failure and matching after communication loss.
+- Run Bell and 3-qubit GHZ on a real device. Also verify bit order with an asymmetric known input. Record correlations and uncertainty per measurement basis, and do not claim entanglement from Z-basis frequencies alone. Do not release on local substitutes or mock responses only.
+- Reconfirm terms of use with [IBM plans](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-platform/plans-overview) and the [Sampler specification](https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/sampler-input-output) at design and execution time. Do not depend on time-limited quota or a fixed device.
 
-### R3 完結したVQE
+### R3 A complete VQE
 
-- [A03](../../examples/applied/A03_h2_vqe/README.md)の時間発展例を回帰対照として保持。分子構造・基底・電子数・単位・核反発項・積分の出典と再生成手順を固定し、複数の結合距離で検証する。単一の既知解に合わせた係数や固定角度で代用しない。
-- パラメータ付き試行状態、ハミルトニアンの項別測定と集計、古典最適化、収束判定を接続。勾配法は適用可能な生成子に限定し、パラメータシフトを独立な数値微分に照合。非対応の微分は明示的に拒否する。
-- 同一モデル・粒子数部分空間の厳密対角化と、出典が独立した参照曲線に照合。モデル誤差と最適化・標本誤差を分離。複数初期値、未使用seedでの最終再測定、未収束も報告する。実機対応を標榜するのはR4以降。
-- [A05](../../examples/applied/A05_qaoa_portfolio/README.md)の多層QAOA・全探索との比較は反復機能の再利用先。独立した後続実験とし、VQEの公開を待たせない。
+- Keep the time-evolution example of [A03](../../examples/applied/A03_h2_vqe/README.md) as a regression control. Fix the sources and regeneration steps of molecular structure, basis, electron count, units, nuclear repulsion term and integrals, and verify at multiple bond distances. Do not substitute coefficients or fixed angles fitted to a single known solution.
+- Connect parameterized trial state, per-term measurement and aggregation of the Hamiltonian, classical optimization and convergence judgement. Limit gradient methods to applicable generators and match parameter shift against independent numerical differentiation. Reject unsupported differentiation explicitly.
+- Match against exact diagonalization of the same model and particle-number subspace and a reference curve from an independent source. Separate model error from optimization and sampling error. Also report multiple initial values, final re-measurement with unused seeds, and non-convergence. Claiming real-device support starts from R4.
+- The multi-layer QAOA and exhaustive-search comparison of [A05](../../examples/applied/A05_qaoa_portfolio/README.md) is a reuse target of the iteration feature. It is an independent follow-on experiment and does not delay the VQE release.
 
-### R4 実機での反復と信頼性
+### R4 Iteration and reliability on a real device
 
-同じモデルの小規模VQEを実機で最後まで反復する。単発の最終点測定とは区別する。ゲート数・深さ・接続・使用量を記録し、意味保存を独立検査。ノイズモデルと校正日時、緩和の前提・追加ショット・分散を明記し、生データを併記する。改善しない結果も公開対象。無料枠内に収まらなければ実機版を保留し、予算変更は人間に戻す。
+Iterate the small VQE of the same model to completion on a real device. Distinguish it from single-shot final-point measurement. Record gate count, depth, connectivity and usage, and check preservation of meaning independently. State the noise model and calibration time, premises of mitigation, additional shots and variance, and present raw data alongside. Results that do not improve are also released. If it does not fit in the free quota, hold the real-device version and return budget changes to the human.
 
-## 後続の独立公開
+## Later independent releases
 
-- R5a 複数実機。既存Braket経路を優先して同一実験・結果正規化・能力差・拒否条件を実機照合。実証済みの対象だけを掲載する。
-- R5b 大規模実行。GPUまたはテンソルネットワーク等の候補をメモリ・精度・速度で比較。小規模厳密解、規模別ベンチマーク、打切り誤差、実行先を記録。CPU代替はGPU実績に含めない。
-- R6 誤り訂正。符号、物理誤りモデル、論理誤り目標、必要物理量子ビット数・時間を明示。小規模な独立計算で照合し、推定と実行を分ける。
+- R5a Multiple devices. Prioritizing the existing Braket route, match the same experiment, result normalization, capability differences and rejection conditions on real devices. List only proven targets.
+- R5b Large-scale execution. Compare candidates such as GPU or tensor networks by memory, precision and speed. Record small-scale exact solutions, per-scale benchmarks, truncation error and execution target. CPU substitutes are not counted as GPU results.
+- R6 Error correction. State the code, physical error model, logical error target, required physical qubit count and time. Match with small independent computations and separate estimation from execution.
 
-## 全公開版に共通する品質条件
+## Quality conditions common to all releases
 
-1. Red前に対象入力、非対応範囲、参照解、単位、許容差、信頼水準、試行数、停止条件、資源上限を実験別に固定。誤差が過大なら判定不能として扱い、結果を見て閾値を緩めない。
-2. 別環境で第三者が配布物、入力、手順から完走できること。入力ハッシュ、版、実行先、乱数条件、ショット、測定結果、解析手順、失敗を含む履歴を保存。実機は同一乱数列を要求せず統計的整合を評価する。
-3. 正常・異常・境界・中断復帰を実経路で検証。偽アダプター、スタブ、固定応答、無断フォールバックによる公開判定は禁止。未完成機能を公開API・サンプルの対応一覧に載せない。
-4. リリース候補の実SHAで重点・隣接・全blocking・仕様・配布・CIを確認。利用事例、限界、互換性、切戻し、再現用データを添える。必須証拠の不足は公開保留。実験が科学的に期待外れでも隠さない。
+1. Before Red, fix per experiment the target input, unsupported range, reference solution, units, tolerance, confidence level, number of trials, stop conditions and resource limits. Treat excessive error as inconclusive and do not loosen thresholds after seeing results.
+2. A third party can complete it in another environment from the distribution, inputs and steps. Store input hashes, versions, execution target, random conditions, shots, measurement results, analysis steps and history including failures. Real devices do not require the same random sequence; evaluate statistical consistency.
+3. Verify normal, abnormal, boundary and interruption recovery on the real route. Release judgement by fake adapters, stubs, fixed responses or unauthorized fallback is forbidden. Do not list unfinished features in the support list of public API or examples.
+4. Confirm focused, adjacent, all-blocking, specification, distribution and CI on the actual SHA of the release candidate. Attach use cases, limits, compatibility, rollback and reproduction data. Missing required evidence holds the release. Do not hide an experiment that is scientifically disappointing.
 
-## 次の作業と権限
+## Next work and authority
 
-- R1は[専用Issue LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md)と[受入仕様](../specs/staqex-r1-reproducible-local-iteration.md)。実測定の接続、観測の同一性、予算と再開を一つの実験で検証する。R3への再利用表も同仕様に記載。
-- R2は[IBM経路選定LISS-0515](../issues/LISS-0515-ibm-quantum-route-selection.md)と[補足仕様](../specs/staqex-ibm-open-plan-pilot.md)。初版をjob modeとし、オフライン受入れと機器・枠を確認した実機試験を進める。
-- R1は[Phase 1 Red R1〜R4補正済みテスト受入れ済み](../collaboration/reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md)、Phase 2実装済み、履歴検査のPhase 0補足仕様受入れ済み、補正Phase 1 Red H1〜H4受入れ済み、補正Phase 2実装済み、全blocking未通過、追加補正4ファイルの範囲承認済み、J01–J08のPhase 0補足仕様受入れ済み、追加補正Phase 1 Red実行中。R2はIBM実機計画に沿って残る選定・確認項目を扱い、アダプターのPhase 1 Red実行を別途承認する。
+- R1 is the [dedicated Issue LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md) and [acceptance specification](../specs/staqex-r1-reproducible-local-iteration.md). One experiment verifies the connection of real measurement, identity of observations, budget and resume. The reuse table for R3 is in the same specification.
+- R2 is [IBM route selection LISS-0515](../issues/LISS-0515-ibm-quantum-route-selection.md) and the [supplementary specification](../specs/staqex-ibm-open-plan-pilot.md). The first version uses job mode and proceeds with offline acceptance and a real-device test with confirmed device and quota.
+- R1: [Phase 1 Red R1–R4 corrected tests accepted](../collaboration/reviews/2026-12-23-liss-0607-phase1-r1-r4-review.md), Phase 2 implemented, history-check Phase 0 supplementary specification accepted, correction Phase 1 Red H1–H4 accepted, correction Phase 2 implemented, all-blocking not passed, additional correction scope of 4 files approved, J01–J08 Phase 0 supplementary specification accepted, additional correction Phase 1 Red running. R2 handles the remaining selection and confirmation items along the IBM real-device plan, and execution of the adapter's Phase 1 Red is approved separately.
 
 ### AIP-WP-0177-001
 
-2026-12-23、Codex host、初版提案。XLはプログラム全体の規模。実行単位はFeature Path、境界変更はArchitecture Path。今回の対象は計画文書のみ。新規SDK、機器指定、最適化手法、数値閾値、公開日の決定は含めない。[作業記録](../collaboration/traces/2026-12-23-wp-0177-experiment-releases.md)。
+2026-12-23, Codex host, first proposal. XL is the size of the whole program. The execution unit is Feature Path, boundary changes are Architecture Path. The subject this time is planning documents only. Decisions on new SDK, device designation, optimization method, numeric thresholds and release dates are not included. [Work record](../collaboration/traces/2026-12-23-wp-0177-experiment-releases.md).
 
-2026-12-23。人間がPhase 2の実装と検証を承認。[R1実装・履歴検査の境界](../collaboration/reviews/2026-12-23-liss-0607-phase2-history-boundary.md)。受入23件、隣接27件、仕様161件成功。履歴検査は未解決のため全体Greenを保留。
+2026-12-23. The human approved Phase 2 implementation and verification. [R1 implementation and history-check boundary](../collaboration/reviews/2026-12-23-liss-0607-phase2-history-boundary.md). Acceptance 23, adjacent 27 and specification 161 passed. Whole Green withheld because history checks are unresolved.
 
-2026-12-23。[履歴検査の補正Phase 1 Red実行記録](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-red.md)。54件中43件成功、補助未実装による前段停止10件、共有Contextの固定比較失敗1件。
+2026-12-23. [History-check correction Phase 1 Red execution record](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-red.md). 43 of 54 passed, 10 early stops from the unimplemented helper, 1 fixed comparison failure of the shared Context.
 
-2026-12-23。[履歴検査の補正Phase 1 Redテストレビュー](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-review.md)を実施。受入れ保留、テスト2ファイルのH1〜H4補正承認待ち。
+2026-12-23. Performed the [history-check correction Phase 1 Red test review](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-review.md). Acceptance withheld, awaiting approval of the H1–H4 correction of 2 test files.
 
-2026-12-23。[履歴検査補正Red H1〜H4再レビュー](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md)を実施。70件中44成功、26失敗。同日、人間が補正済みRedを受入れ。
+2026-12-23. Performed the [history-check correction Red H1–H4 re-review](../collaboration/reviews/2026-12-23-liss-0607-history-phase1-h1-h4-review.md). Of 70 cases, 44 passed and 26 failed. The same day the human accepted the corrected Red.
 
-2026-12-24。人間が履歴補助の実装と全blocking検証を承認。[履歴検査補正 Phase 2の実装・検証結果と追加範囲](../collaboration/reviews/2026-12-24-liss-0607-history-phase2-blockers.md)を記録。受入済みテストのSHA-256は一致。全体Green判定は追加テスト補正後に行う。
+2026-12-24. The human approved history helper implementation and all-blocking verification. Recorded the [history-check correction Phase 2 implementation, verification results and additional scope](../collaboration/reviews/2026-12-24-liss-0607-history-phase2-blockers.md). SHA-256 of the accepted tests matches. The whole Green verdict is made after the additional test correction.
 
-2026-12-24。人間がテスト4ファイルの追加補正範囲とPhase 0設計開始を承認。[J01–J08の補足仕様](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md)を作成。規模M、Phase 0 acceptance待ち。
+2026-12-24. The human approved the additional correction scope of 4 test files and the start of the Phase 0 design. Wrote the [J01–J08 supplementary specification](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md). Size M, awaiting Phase 0 acceptance.
 
-人間が[J01–J08のPhase 0 acceptance](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0受入れとphase-1実行依頼)を承認。対象4ファイルの補正前SHA-256を再照合。次は追加補正Phase 1 Red実行承認。
+The human approved [Phase 0 acceptance of J01–J08](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase0.md#phase-0-acceptance-and-phase-1-execution-request). Rematched the pre-correction SHA-256 of the 4 subject files. Next is approval to execute the additional correction Phase 1 Red.

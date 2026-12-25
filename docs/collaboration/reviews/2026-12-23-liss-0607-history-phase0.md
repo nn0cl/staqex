@@ -1,49 +1,49 @@
-# LISS-0607 履歴検査との整合に向けたPhase 0補足設計
+# LISS-0607 Phase 0 Supplementary Design for Consistency with History Checks
 
-2026-12-23。Feature Pathの補足設計。[R1受入仕様](../../specs/staqex-r1-reproducible-local-iteration.md)と[実装記録](2026-12-23-liss-0607-phase2-history-boundary.md)を継承する。基準は公開済みの v0.2.0、f10f9dfd719b39cb3eca34fbb1e4c80f413ff488。機能追加候補は未コミット。
+2026-12-23. Supplementary design on the Feature Path. Inherits the [R1 acceptance specification](../../specs/staqex-r1-reproducible-local-iteration.md) and the [implementation record](2026-12-23-liss-0607-phase2-history-boundary.md). The baseline is the published v0.2.0, f10f9dfd719b39cb3eca34fbb1e4c80f413ff488. The feature candidate is uncommitted.
 
-## 実測で確定した影響
+## Impact confirmed by measurement
 
-macOS arm64、Python 3.12.6。全4,115件を収集し、JUnitの44群を照合。3,818件成功、155件失敗、142件準備エラー。欠落・重複なし。R1受入23件はすべて成功。初回の停止理由は以下で、1件の前段停止が複数ケースに波及する。
+macOS arm64, Python 3.12.6. Collected all 4,115 cases and matched 44 JUnit groups. 3,818 passed, 155 failed, 142 setup errors. No gaps or duplicates. All 23 R1 acceptance cases passed. The first stop reasons are below; one early stop spreads to several cases.
 
-|停止理由|件数|原因|
+|Stop reason|Count|Cause|
 |---|---:|---|
-|現行製品一覧|281|LISS-0605の比較がR1新規3件を余分なパスとして拒否|
-|共有コンテキスト|8|固定AST・bytesおよび0583の複製が変更を検出|
-|現行テスト一覧|6|歴史上の一覧に新しいR1テストが追加された状態を拒否|
-|実行行の固定|1|LISS-0588 C06が実際に通った2箇所の行移動を失敗と判定|
-|C01の子プロセス|1|旧名監査内の子pytestが失敗。上述の修復後に全子IDと観測を再照合|
+|Current product list|281|The LISS-0605 comparison rejects the 3 new R1 files as extra paths|
+|Shared context|8|Fixed AST and bytes and the 0583 copy detect the change|
+|Current test list|6|Rejects the state where a new R1 test was added to the historical list|
+|Fixed execution line|1|LISS-0588 C06 judges the line shift at the 2 places actually passed through as a failure|
+|C01 child process|1|The child pytest inside the old-name audit failed. Rematch all child IDs and observations after the repair above|
 
-隔離複製で、共有のEvaluatorContextを基準のbytesに戻し、実行モジュールだけにHost入力を持つプロトコルを追加した。リテラル・型付き束縛の4件は成功。共有コンテキスト周辺の選択8件は7件成功。残る1件は実行モジュールの固定SHAを拒否した。作業ブランチへの適用は補足仕様受入れ後。
+On an isolated copy, restored the shared EvaluatorContext to baseline bytes and added a protocol with the Host input to the execution module only. The 4 literal and typed binding cases passed. 7 of the 8 selected checks around the shared context passed. The remaining 1 rejected the fixed SHA of the execution module. Applying this to the working branch comes after acceptance of the supplementary specification.
 
-## 補正案
+## Correction plan
 
-1. **実行側の変更を絞る。** 既存の共有コンテキストは v0.2.0 と同一に戻す。角度束縛に必要なHost入力の型は実行モジュール内に限定する。履歴比較対象となるR1の製品差分は、Host、workflow、実行モジュールの変更3件とR1新規3件とする。
-2. **現在から過去への投影を一箇所で扱う。** 最新の履歴検査を呼ぶ前に対象の根を確認。R1差分の追加・変更の集合を厳密照合し、各現行ファイルは受入れ済み候補の固定bytesで検証する。過去の入力は v0.2.0 のGitオブジェクトから取得し、固定の基準bytesと照合する。旧比較用のメモリ上の一覧だけを投影し、現在の起動・配布には現行コードを供給する。R8の旧名不在と固定Bからの履歴読取りの判定を維持する。
-3. **過去・完全複製・部分複製を区別する。** 完全な基準または完全なR1状態を実物の証拠で確かめる。R1の一部だけが揃った根を基準版として扱わない。部分複製は呼出し側の明示的な一覧に従い、元の根を無条件に参照しない。test inventoryは固定のR1テスト1件と、新しい専用補助・負例テストを起こすならその各パスだけを明示登録する。
-4. **実行箇所を意味で識別する。** C06で実測したパスは維持し、単一束縛・タプル束縛とDiracに対応する呼出しを、関数、対象の式、捕捉した引数で照合する。2箇所のうち片方を外す対照と無関係な呼出しを増やす対照で検査を強める。旧測定値とスカラーのassertionを保持する。
+1. **Narrow the execution-side change.** Return the existing shared context to be identical to v0.2.0. Confine the Host input type needed for angle binding to the execution module. The R1 product delta subject to history comparison is the 3 changes to Host, workflow and execution module and the 3 new R1 files.
+2. **Handle the projection from current to past in one place.** Before calling the latest history check, confirm the target root. Strictly match the set of R1 delta additions and changes, and verify each current file against the fixed bytes of the accepted candidate. Take past inputs from v0.2.0 Git objects and match them against fixed baseline bytes. Project only the in-memory list used for old comparisons; current startup and distribution get current code. Keep the R8 verdicts on absence of old names and history reads from the fixed B.
+3. **Distinguish past, full copy and partial copy.** Confirm a complete baseline or complete R1 state with real evidence. Do not treat a root holding only part of R1 as the baseline. Partial copies follow the caller's explicit list and do not unconditionally refer to the original root. The test inventory explicitly registers only the 1 fixed R1 test and, if new dedicated helpers or negative tests are created, each of their paths.
+4. **Identify execution sites by meaning.** Keep the path measured in C06, and match the calls for single binding, tuple binding and Dirac by function, target expression and captured arguments. Strengthen the check with a control removing one of the 2 sites and a control adding an unrelated call. Keep the old measured values and scalar assertions.
 
-## 変更候補と受入れ
+## Change candidates and acceptance
 
-|種類|候補|
+|Kind|Candidates|
 |---|---|
-|製品の接続範囲|compiler/staqex/runtime/evaluation/context.py と execution.py の2件。角度・測定・反復・保存の仕様は維持|
-|再利用する履歴補助|tests/liss_0605_history.py、tests/liss_0596_guard_support.py、tests/liss_0593_guard_support.py。専用の固定投影モジュールを新設する場合は tests/liss_0607_history.py の1件|
-|直接比較の呼出し先|tests/test_liss_0583_guard_migration_red.py と tests/test_liss_0588_closed_consumers_red.py の該当する比較に限定。0584・0585・0606はそのまま通るかを確認し、達成できない場合は個別の根拠を提示|
-|補正の負例|専用テスト1件を候補とする。R1追加の余分・欠落・変更、固定した先行コードの改変、別root、取り違えた実行箇所、廃止済み旧名の復活を検出|
+|Product connection scope|compiler/staqex/runtime/evaluation/context.py and execution.py. Angle, measurement, iteration and storage specifications are unchanged|
+|History helpers to reuse|tests/liss_0605_history.py, tests/liss_0596_guard_support.py, tests/liss_0593_guard_support.py. If a dedicated fixed-projection module is created, the single file tests/liss_0607_history.py|
+|Callers with direct comparison|Limited to the relevant comparisons in tests/test_liss_0583_guard_migration_red.py and tests/test_liss_0588_closed_consumers_red.py. Check whether 0584, 0585 and 0606 pass unchanged; if not, present individual grounds|
+|Negative cases for the correction|One dedicated test as a candidate. Detects extra, missing or changed R1 additions, modification of pinned prior code, another root, mistaken execution site and revival of retired names|
 
-既存ハッシュや固定履歴の参照先を現物に置き換えない。既存の失敗対照が目的箇所に到達することを確認する。新規ないし変更するテスト条件、対象パスと固定値は補正を始める前に確定する。補正後は元のR1受入23件、297件の前回失敗・準備エラー、旧名監査の子IDと観測、全blocking、仕様、配布を照合する。ベースラインと現行の双方で検査を分けて実行し、適用した履歴投影を記録する。LISS-0515のIBM機器・残枠の確認は別トラック。
+Do not replace existing hashes or fixed history references with live files. Confirm existing failure controls reach their intended points. New or changed test conditions, target paths and fixed values are settled before correction starts. After correction, match the original 23 R1 acceptance cases, the previous 297 failures and setup errors, the child IDs and observations of the old-name audit, all-blocking, specification and distribution. Run checks separately on baseline and current, and record the applied history projection. LISS-0515 confirmation of IBM devices and remaining quota is a separate track.
 
-次は補足仕様の受入れと、製品2件および履歴検査の補正テスト実行範囲の判断。既存テストと製品候補はこの設計作業で編集していない。
+Next are acceptance of the supplementary specification and the decision on the scope of running correction tests for the 2 product files and history checks. Existing tests and the product candidate were not edited in this design work.
 
-## 2026-12-23 補足仕様の受入れと次の実行範囲
+## 2026-12-23 Acceptance of the supplementary specification and next execution scope
 
-人間が上記のPhase 0補足仕様を受入れ。基準 v0.2.0 のコミットとR1受入テストのSHA-256を照合した。次のPhase 1 Redは、以下のテストと実行結果の記録を対象とする。
+The human accepted the Phase 0 supplementary specification above. Matched the baseline v0.2.0 commit and the SHA-256 of the R1 acceptance test. The next Phase 1 Red covers the records of the following tests and their results.
 
-|変更候補|判定する内容|
+|Change candidate|What is judged|
 |---|---|
-|新規 tests/test_liss_0607_history_boundary_red.py|完全な旧構成・現行R1・完全複製の正常対照。部分欠落、余分なパス、対象bytes改変、誤った根、廃止済み旧名の復活の異常対照。履歴投影と現行実行を独立照合する。|
-|tests/test_liss_0583_guard_migration_red.py の該当固定比較|基準の実行モジュールのbytesを固定し、新しい現行経路と旧比較の読取りを分離して検証する。|
-|tests/test_liss_0588_closed_consumers_red.py のC06|実際の単一・タプル束縛およびDiracの呼出しを意味と引数で照合し、片方の欠落・無関係な呼出しを検出する。既存の演算結果・スカラー値の期待値を保持する。|
+|New tests/test_liss_0607_history_boundary_red.py|Normal controls for complete old layout, current R1 and full copy. Abnormal controls for partial absence, extra path, altered target bytes, wrong root and revival of retired names. Matches history projection and current execution independently.|
+|The relevant fixed comparison in tests/test_liss_0583_guard_migration_red.py|Pins the bytes of the baseline execution module and verifies with the new current path separated from reads for old comparison.|
+|C06 in tests/test_liss_0588_closed_consumers_red.py|Matches the actual single binding, tuple binding and Dirac calls by meaning and arguments, and detects absence of one side and unrelated calls. Keeps the expected operation results and scalar values.|
 
-候補テストでは immutable な基準と変更禁止対象を固定する。現行R1の確定bytesは、実行側2件の補正を含むGreen候補がレビュー対象になった時点で照合する。元のR1受入れ23件と代表的な既存検査を対照として実行し、実装待ちで目的の判定まで届かない箇所は別に報告する。次は上記テストの作成・実行承認。
+The candidate tests pin the immutable baseline and the files that must not change. The settled bytes of current R1 are matched when the Green candidate including the 2 execution-side corrections comes up for review. The original 23 R1 acceptance cases and representative existing checks run as controls; places that do not reach their intended verdict because they await implementation are reported separately. Next is approval to write and run the tests above.
