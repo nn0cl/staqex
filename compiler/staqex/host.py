@@ -405,3 +405,20 @@ def _measurement_envelope(evaluated: EvalResult) -> MeasurementEnvelope | None:
         sink=measured.sink,
         output=measured.output,
     )
+
+
+def prepare_local_submit(source: str):
+    """Compile a local source once, then evaluate each request with fresh state."""
+    compiled = compile_source(source)
+
+    def submit(request_source: str, *, settings: dict[str, Any]) -> Job:
+        if request_source != source:
+            raise ValueError("prepared local submission requires the original source")
+        execution_id = settings["execution_id"]
+        job = _submit_compiled(compiled, settings=settings, stdout=settings.get("stdout"),
+                               job_id=execution_id)
+        result = job.result()
+        metadata = {**result.metadata, "execution_id": job.id}
+        return Job(job.id, replace(result, metadata=metadata))
+
+    return submit

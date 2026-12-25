@@ -1,0 +1,7 @@
+package r1
+pub fn main() -> Unit {
+    Param<Angle> theta = parameter("theta")
+    State q = |0>
+    State q = apply(ry(theta), q)
+    Measure q
+}
