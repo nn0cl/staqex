@@ -1,7 +1,7 @@
 # LISS-0607 R1 Sweep and iteration of local quantum experiments
 
-- Status: Phase 1 Red R1–R4 corrected tests accepted, Phase 2 implemented, history-check Phase 0 supplementary specification accepted, correction Phase 1 Red H1–H4 accepted, correction Phase 2 implemented, all-blocking not passed, additional correction scope of 4 files approved, J01–J08 Phase 0 supplementary specification accepted, additional correction Phase 1 accepted, Phase 3 done, all-blocking verification pass (uncommitted candidate, 4,143/4,143). Commit and CI not done. The human approved the R1 acceptance specification on 2026-12-23.
-- Priority P0, initial and current size L. Implementation is Feature Path. The current working branch is `codex/wp-0177-experiment-releases`.
+- Status: R1 implementation merged into main; the Issue stays open. Phase 1–3 and the history-check corrections are done. [PR #635](https://github.com/nn0cl/staqex/pull/635) was merged on 2026-12-25 (merge commit `531319fe`) on the human's instruction, after its three CI checks passed. The human approved the R1 acceptance specification on 2026-12-23. Open: reproduction from an installed distribution (part of acceptance criterion 6), and the decision on the retained `execution.py` split.
+- Priority P0, initial and current size L. Implementation is Feature Path. The implementation branch was `codex/wp-0177-experiment-releases` (merged).
 - Parent is [WP-0177](../work-plans/WP-0177-experiment-releases.md). Inherits the reviewed Host iteration contract of [LISS-0035](LISS-0035-hybrid-scientific-workflow.md). The LISS-0521 lifecycle is a related contract. R3 VQE depends on the measurement, iteration and reproduction records of this issue.
 - The acceptance subject is the [R1 acceptance specification](../specs/staqex-r1-reproducible-local-iteration.md). Writing and running Phase 1 Red was approved on 2026-12-23. The result is in the [execution record](../collaboration/reviews/2026-12-23-liss-0607-phase1-red.md).
 
@@ -37,3 +37,5 @@ The human approved [Phase 0 acceptance of J01–J08](../collaboration/reviews/20
 2026-12-24. [Additional correction Phase 1 execution record](../collaboration/reviews/2026-12-24-liss-0607-history-four-test-phase1-red.md). 581 cases in 5 files passed. Awaiting acceptance including the treatment of J07 self-reference. All-blocking not run.
 
 2026-12-25. The human approved Phase 3. [Responsibility-split evaluation and all-blocking result](../collaboration/reviews/2026-12-25-liss-0607-phase3-review.md). The split of `execution.py` records the reason for retention and a follow-up.
+
+2026-12-25. Full blocking verification passed on the PR head `1a916397` (`tests/` 4,143/4,143, specification 161/161, the 13 repository-sanity steps); the results are recorded in PR #635. The merge commit has the same tree as that head.
