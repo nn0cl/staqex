@@ -1,6 +1,6 @@
 # LISS-0607 R1 Sweep and iteration of local quantum experiments
 
-- Status: R1 implementation merged into main; the Issue stays open. Phase 1–3 and the history-check corrections are done. [PR #635](https://github.com/nn0cl/staqex/pull/635) was merged on 2026-12-25 (merge commit `531319fe`) on the human's instruction, after its three CI checks passed. The human approved the R1 acceptance specification on 2026-12-23. Open: reproduction from an installed distribution (part of acceptance criterion 6), and the decision on the retained `execution.py` split.
+- Status: R1 implementation merged into main; the Issue stays open. Phase 1–3 and the history-check corrections are done. [PR #635](https://github.com/nn0cl/staqex/pull/635) was merged on 2026-12-25 (merge commit `531319fe`) on the human's instruction, after its three CI checks passed. The human approved the R1 acceptance specification on 2026-12-23. Open: whether the source-distribution reproduction recorded below satisfies the installed-distribution part of acceptance criterion 6, and the decision on the retained `execution.py` split.
 - Priority P0, initial and current size L. Implementation is Feature Path. The implementation branch was `codex/wp-0177-experiment-releases` (merged).
 - Parent is [WP-0177](../work-plans/WP-0177-experiment-releases.md). Inherits the reviewed Host iteration contract of [LISS-0035](LISS-0035-hybrid-scientific-workflow.md). The LISS-0521 lifecycle is a related contract. R3 VQE depends on the measurement, iteration and reproduction records of this issue.
 - The acceptance subject is the [R1 acceptance specification](../specs/staqex-r1-reproducible-local-iteration.md). Writing and running Phase 1 Red was approved on 2026-12-23. The result is in the [execution record](../collaboration/reviews/2026-12-23-liss-0607-phase1-red.md).
@@ -39,3 +39,13 @@ The human approved [Phase 0 acceptance of J01–J08](../collaboration/reviews/20
 2026-12-25. The human approved Phase 3. [Responsibility-split evaluation and all-blocking result](../collaboration/reviews/2026-12-25-liss-0607-phase3-review.md). The split of `execution.py` records the reason for retention and a follow-up.
 
 2026-12-25. Full blocking verification passed on the PR head `1a916397` (`tests/` 4,143/4,143, specification 161/161, the 13 repository-sanity steps); the results are recorded in PR #635. The merge commit has the same tree as that head.
+
+2026-12-26. On the human's instruction, checked reproduction from the source distribution (not an installed package). The repository has no packaging metadata, so `git archive` of main `844fc0df` was unpacked into a new directory and run on local macOS arm64 with Python 3.12, in a new virtual environment with only pip, following the [example README](../../examples/host/local_iteration/README.md).
+
+- Seeds 17, 41 and 103 converged, and each output was byte-identical to a run from the repository working tree.
+- For each seed, stopping after 3 trials and resuming from the checkpoint gave output byte-identical to the uninterrupted run.
+- Resuming with a different seed was rejected (`checkpoint_mismatch:seed`), as was a truncated checkpoint (`checkpoint_corrupt`).
+- cos of the final angle was 0.5556, 0.4714 and 0.5556 for seeds 17, 41 and 103, within 0.12 of the target 0.5.
+- In the unpacked tree, `tests/test_liss_0607_local_iteration_red.py` passed 23/23 (system Python 3.12 with pytest, not the clean virtual environment).
+
+Not checked: the archive downloaded from GitHub, another OS, reproduction by a third party, and package installation. An installable package would need its own Issue.
