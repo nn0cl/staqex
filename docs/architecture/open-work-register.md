@@ -1,5 +1,9 @@
 # Staqex open-work register
 
+## 実験向けリリース順（2026-12-23 承認済み）
+
+[WP-0177](../work-plans/WP-0177-experiment-releases.md) は実用反復・統計、IBM Open Plan、H₂ VQE、実機反復と緩和、複数実機・大規模実行、誤り訂正の公開条件を整理する。既存の仕様・実装承認の状態は変えない。
+
 ## Scientific Workflow program — design proposal (2026-09-08)
 
 | Area | Current status | Tracking | Boundary / acceptance note |
