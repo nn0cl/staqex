@@ -1,14 +1,14 @@
 # LISS-0609: stop historical comparisons from blocking unrelated changes
 
-- Status: in progress. [ADR 0230](../architecture/adr/0230-historical-evidence-is-verified-at-pinned-commits.md) accepted 2026-12-27; [test classification](LISS-0609-test-classification.md) approved 2026-12-27.
+- Status: implemented and verified at `f36fe400`; awaiting review and merge. [ADR 0230](../architecture/adr/0230-historical-evidence-is-verified-at-pinned-commits.md) and the [test classification](LISS-0609-test-classification.md) were accepted 2026-12-27.
 - Priority P0 (blocks LISS-0608 and LISS-0104), size L. Architecture Path.
 
 ## Steps
 
 1. Accept or revise ADR 0230. Done 2026-12-27.
 2. Classify every affected test as keep, replace or remove, with the invariant it protects. Approved 2026-12-27.
-3. Confirm the past proofs run at their pinned commits.
-4. Apply the approved changes, then verify that a one-line compiler change passes the blocking suite and that behavior, consumer and retirement mutations are still rejected.
+3. Confirm the past proofs run at their pinned commits. Done: see the pinned evidence below.
+4. Apply the approved changes, then verify that a one-line compiler change passes the blocking suite and that behavior, consumer and retirement mutations are still rejected. Done: see the result below.
 
 ## Measurement
 
@@ -27,3 +27,9 @@ cd ../qpex-pinned && python3 -m pytest tests/test_liss_05[89]*.py tests/test_lis
 ```
 
 This is the last commit holding all reviewed layers, not each Issue's original merge.
+
+## Result (step 4)
+
+At `f36fe400`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, spec verification 161/161, `pytest tests/` 3,119 passed in 6 min 33 s, PR-only trace check passed. The count was 4,143 before; the difference is the removed test functions and their parameter cases.
+
+On the same test content: the LISS-0608 one-line compiler change passed all 940 tests of `test_liss_05[7-9]*` and `060*`; restoring a retired module, removing a public export, copying a moved body back into a facade and changing a rejection message key each failed.
