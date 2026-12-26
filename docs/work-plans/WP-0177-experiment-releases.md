@@ -64,7 +64,7 @@ Iterate the small VQE of the same model to completion on a real device. Distingu
 
 - R1 is the [dedicated Issue LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md) and [acceptance specification](../specs/staqex-r1-reproducible-local-iteration.md). One experiment verifies the connection of real measurement, identity of observations, budget and resume. The reuse table for R3 is in the same specification.
 - R2 is [IBM route selection LISS-0515](../issues/LISS-0515-ibm-quantum-route-selection.md) and the [supplementary specification](../specs/staqex-ibm-open-plan-pilot.md). The first version uses job mode and proceeds with offline acceptance and a real-device test with confirmed device and quota.
-- R1: implementation merged into main on 2026-12-25 ([PR #635](https://github.com/nn0cl/staqex/pull/635)). [LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md) stays open for reproduction from an installed distribution and the `execution.py` split decision, so R1 is not yet judged releasable. R2 handles the remaining selection and confirmation items along the IBM real-device plan, and execution of the adapter's Phase 1 Red is approved separately.
+- R1: [LISS-0607](../issues/LISS-0607-r1-reproducible-local-iteration.md) is done (2026-12-26; implementation merged with [PR #635](https://github.com/nn0cl/staqex/pull/635)). The R1 release judgement has not been made. R2 handles the remaining selection and confirmation items along the IBM real-device plan, and execution of the adapter's Phase 1 Red is approved separately.
 
 ### AIP-WP-0177-001
 
