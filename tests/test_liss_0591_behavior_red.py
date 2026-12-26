@@ -1,6 +1,8 @@
 """P02–P07 actual direct primary, callback timing and cursor contracts."""
 
+import hashlib
 import json
+from pathlib import Path
 import types
 from dataclasses import replace
 
@@ -9,15 +11,16 @@ import pytest
 from compiler.staqex.ast_nodes import OpCall, OpLit
 from compiler.staqex.parser import Parser
 from compiler.staqex.tokens import Token, TokenKind
-from tests import liss_0591_guard_support as guard
 from tests.liss_0591_behavior_support import CASES, observe, parser
+
+FIXTURES = Path(__file__).parent / "fixtures/liss_0591"
 
 
 def observations():
-    data = (guard.FIXTURES / "behavior.json").read_bytes()
-    assert guard.sha(data) == "09c194415e48df2891f9cc36335a9f5939284d607acdeb72b306f64843fe237f"
+    data = (FIXTURES / "behavior.json").read_bytes()
+    assert hashlib.sha256(data).hexdigest() == "09c194415e48df2891f9cc36335a9f5939284d607acdeb72b306f64843fe237f"
     result = json.loads(data)
-    assert result["base"] == guard.baseline()["base"]
+    assert result["base"] == json.loads((FIXTURES / "baseline.json").read_bytes())["base"]
     assert [(r["kind"], r["source"]) for r in result["cases"]] == CASES
     return result["cases"]
 

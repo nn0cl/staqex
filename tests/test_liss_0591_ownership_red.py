@@ -1,26 +1,27 @@
 """P01/P06 structural Red; P08/P10 preservation on actual production."""
 
-import ast
 import importlib
-import subprocess
 
 import pytest
 
 from compiler.staqex.parser import Parser, ParseError
-from tests import liss_0591_guard_support as guard
+from tests.ownership_support import method_names, top_level_names
 from tests.liss_0591_behavior_support import parser
+
+PARSER = "compiler/staqex/parser.py"
+SUCCESSOR = "compiler/staqex/parsing/operators.py"
 
 
 def test_p01_sole_successor_owns_original_algorithm_and_declaration_context():
-    guard.assert_successor(guard.ROOT)
+    assert top_level_names(SUCCESSOR).count("_legacy_parse_operator_expression") == 1
+    module = importlib.import_module("compiler.staqex.parsing.operators")
+    assert module._legacy_parse_operator_expression.__module__ == module.__name__
 
 
 def test_p01_facade_body_removed_exact_alias_factory_and_raw_inverse():
-    tree = ast.parse((guard.ROOT / guard.PARSER).read_bytes())
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Parser")
-    assert not any(isinstance(n, ast.FunctionDef) and n.name == "_legacy_parse_operator_expression" for n in cls.body), "primary body still owned by Parser"
-    assert guard.installed((guard.ROOT / guard.PARSER).read_bytes())
-    assert guard.sha(guard.parser_bytes(guard.ROOT)) == guard.baseline()["parser_sha256"]
+    assert "_legacy_parse_operator_expression" not in method_names(PARSER, "Parser"), (
+        "primary body still owned by Parser"
+    )
 
 
 def test_p06_both_actual_hooks_are_ordinary_bound_sole_successor():
@@ -70,19 +71,3 @@ def test_p06_static_fresh_factory_all_three_real_sites_and_failure_controls(monk
         assert not calls, "earlier _expect error must not masquerade as factory coverage"
         parser("[X,Y]")._legacy_parse_operator_expression()
         assert not calls, "successful parse must not invoke error factory"
-
-
-def test_p10_unrelated_production_and_all_six_carriers_keep_frozen_bytes():
-    assert guard.sha(guard.parser_bytes(guard.ROOT)) == guard.baseline()["parser_sha256"]
-    assert guard.readonly_bytes(guard.ROOT, guard.OPERATORS) == guard.evidence("original-operators.txt")
-    for path, expected in guard.baseline()["readonly_sha256"].items():
-        assert guard.sha(guard.readonly_bytes(guard.ROOT, path)) == expected, path
-    paths = set(subprocess.check_output(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'compiler'], cwd=guard.ROOT, text=True).splitlines())
-    guard.production_paths(guard.ROOT, paths)
-    guard.assert_carriers()
-    guard.historical_test_paths(guard.baseline()["test_paths"])
-
-
-def test_b06_pure_inverse_has_no_project_import_or_executable_proposal():
-    from tests.liss_0593_guard_support import assert_inverse_closure
-    assert_inverse_closure(guard.ROOT)

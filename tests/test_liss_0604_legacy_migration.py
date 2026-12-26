@@ -1,58 +1,50 @@
-"""LISS-0604: executable comparisons with the last pre-migration tree."""
+"""LISS-0604: the retained modules work without the retired implementations."""
 
 import ast
-import dataclasses
 import importlib
 import inspect
 import io
-import json
 from pathlib import Path
 import pickle
+import pkgutil
 import subprocess
 import sys
-import zipfile
 
 import pytest
 
-if __name__ != "__main__":
-    from tests import liss_0606_retirement_support as retirement
-    OWNERS = dict(zip(retirement.NAMES, retirement.PUBLIC, strict=True))
-
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "699ee028189ed1282a018d34733395e52b07bcd3"
+PREFIX = "compiler.staqex."
+OWNERS = {
+    "ast_nodes_legacy": "ast_nodes",
+    "hir_legacy": "hir",
+    "finite_binder_legacy": "finite_binder",
+    "quantum_semantic_ir_legacy": "quantum_semantic_ir",
+    "pipeline_legacy": "pipeline",
+    "scientific_semantic.legacy": "scientific_semantic_ir",
+    "backend.qasm.lowering.legacy": "backend.qasm.lower",
+    "runtime.evaluation.legacy_control_binding": "runtime.evaluation.compatibility",
+}
+# The compatibility module defines its own installers; the others only re-export.
+REEXPORT_ONLY = tuple(name for name in OWNERS.values() if not name.endswith("compatibility"))
+# Re-exported under the facade's module name for pickle identity (LISS-0596).
+FACADE_NAMED = {"Ty", "ParseError"}
 
 GATE = "tests/fixtures/semantic_consumer_migration/ordinary_gate.sqx"
 EVOLUTION = "tests/fixtures/semantic_core/hamiltonian_evolution.sqx"
 
 
-def source(root, name):
-    return root / "compiler/staqex" / (name.replace(".", "/") + ".py")
-
-
-def definitions(root, name):
-    tree = ast.parse(source(root, name).read_bytes())
-    return {
-        node.name: node for node in tree.body
-        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-
-
-@pytest.fixture(scope="module")
-def predecessor(tmp_path_factory):
-    target = tmp_path_factory.mktemp("before0604")
-    archive = subprocess.check_output(
-        ["git", "archive", "--format=zip", BASE, "compiler", GATE, EVOLUTION],
-        cwd=ROOT,
-    )
-    with zipfile.ZipFile(io.BytesIO(archive)) as snapshot:
-        snapshot.extractall(target)
-    assert sum(len(definitions(target, name)) for name in OWNERS) == 332
-    return target
-
-
 def load(name):
-    return importlib.import_module("compiler.staqex." + name)
+    return importlib.import_module(PREFIX + name)
+
+
+def public_objects(name):
+    """Public classes and functions a module exposes from this package."""
+    return {
+        key: value for key, value in vars(load(name)).items()
+        if not key.startswith("_") and (inspect.isclass(value) or inspect.isfunction(value))
+        and value.__module__.startswith(PREFIX)
+    }
 
 
 def observable(root):
@@ -87,100 +79,83 @@ def observable(root):
     return result
 
 
-if __name__ == "__main__":
-    root = Path(sys.argv[1])
-    sys.path.insert(0, str(root))
-    assert sys.argv[2] == "behavior"
-    print(json.dumps(observable(root), sort_keys=True))
-    sys.exit(0)
-
-
-def probe(root, mode):
-    return subprocess.check_output(
-        [sys.executable, "-I", "-B", str(Path(__file__).resolve()), str(root), mode],
-        cwd=root,
-    )
-
-
 @pytest.mark.parametrize("order", ["old-first", "public-first"])
-def test_m02_cold_import_contracts(predecessor, order, tmp_path):
-    retirement.fixed_test(tmp_path, __file__, "test_m02_cold_import_contracts", predecessor, order)
+def test_m02_cold_import_contracts(order):
+    program = """
+import importlib, sys
+sys.path.insert(0, sys.argv[1])
+for name in sys.argv[2:]:
+    importlib.import_module('compiler.staqex.' + name)
+"""
+    names = list(OWNERS.values())
+    if order == "public-first":
+        names.reverse()
+    subprocess.run([sys.executable, "-IB", "-c", program, str(ROOT), *names], check=True)
 
 
-def test_m03_historical_class_references_and_values(predecessor, tmp_path):
-    retirement.fixed_test(tmp_path, __file__, "test_m03_historical_class_references_and_values", predecessor)
+def test_m03_historical_class_references_and_values():
+    for name in OWNERS.values():
+        for key, value in public_objects(name).items():
+            if inspect.isclass(value):
+                assert pickle.loads(pickle.dumps(value)) is value, (name, key)
 
 
-def test_m04_compilation_and_runtime(predecessor):
-    assert json.loads(probe(ROOT, "behavior")) == json.loads(probe(predecessor, "behavior"))
+def test_m04_compilation_and_runtime():
+    # Recorded from the output that the LISS-0604 comparison verified.
+    gate, evolution, rejected, job = observable(ROOT)
+    assert gate[3] == (
+        'OPENQASM 3.0;\ninclude "stdgates.inc";\n// Staqex QASM3Emitter (Phase 4.1)\n'
+        "qubit[1] q;\nbit[1] c;\nh q[0];  // canonical H\nh q[0];  // canonical H\n"
+        "c[0] = measure q[0];  // terminal measure\n"
+    )
+    assert evolution[3:] == [
+        "", ["E_QPU_CANONICAL_PROVENANCE: no executable canonical evolution projection is available"],
+    ]
+    assert [row["code"] for row in rejected] == [
+        "LINEAR_IMPLICIT_DISCARD", "QSEM_FINITE_EVIDENCE_MISSING",
+        "QSEM_APPROXIMATION_OBLIGATION_MISSING",
+    ]
+    assert job[0].startswith("(MeasurementEnvelope(value=0, ") and job[1] == "0\n"
 
 
 @pytest.mark.parametrize("name", OWNERS)
-def test_m01_m07_retained_paths_have_no_implementation(predecessor, name, tmp_path):
-    retirement.fixed_test(tmp_path, __file__, "test_m01_m07_retained_paths_have_no_implementation", predecessor, name)
+def test_m01_m07_retained_paths_have_no_implementation(name):
+    retired = ROOT / "compiler/staqex" / (name.replace(".", "/") + ".py")
+    assert not retired.exists()
+    public = OWNERS[name]
+    if public in REEXPORT_ONLY:
+        path = ROOT / "compiler/staqex" / (public.replace(".", "/") + ".py")
+        defined = [n.name for n in ast.parse(path.read_bytes()).body
+                   if isinstance(n, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))]
+        assert not defined, f"{public}: {defined}"
 
 
-def test_m05_binding_identity(tmp_path):
+def test_m05_binding_identity():
     evaluator = load("runtime.evaluator").Evaluator
     assert evaluator._bind_when is load("runtime.evaluation.compatibility").bind_when
-    retirement.fixed_test(tmp_path, __file__, "test_m05_binding_identity")
     assert load("pipeline").Parser is load("parser").Parser
 
 
-def test_ast_identity_and_forward_annotations(predecessor, tmp_path):
+def test_ast_identity_and_forward_annotations():
     import typing
 
     public = load("ast_nodes")
-    retirement.fixed_test(tmp_path, __file__, "test_ast_identity_and_forward_annotations", predecessor)
     model = load("ast_model")
-    original = definitions(predecessor, "ast_nodes_legacy")
-    assert len(original) == 103
-    for key in (*original, "Expr", "OpExpr", "Stmt", "Visibility"):
+    classes = {}
+    for info in pkgutil.iter_modules(model.__path__):
+        module = load("ast_model." + info.name)
+        classes.update({
+            key: value for key, value in vars(module).items()
+            if inspect.isclass(value) and value.__module__ == module.__name__
+        })
+    assert classes
+    for key in (*classes, "Expr", "OpExpr", "Stmt", "Visibility"):
         assert getattr(model, key) is getattr(public, key)
-    for key in original:
-        cls = getattr(model, key)
-        assert cls.__module__.startswith("compiler.staqex.ast_model")
-        assert inspect.getmodule(cls) is sys.modules[cls.__module__]
+    for key, cls in classes.items():
         assert getattr(inspect.getmodule(cls), key) is cls
-        node, = ast.parse(inspect.getsource(cls)).body
-        assert ast.dump(node) == ast.dump(original[key])
+        assert inspect.getsource(cls)
         assert pickle.loads(pickle.dumps(cls)) is cls
         assert set(typing.get_type_hints(cls)) == set(cls.__annotations__)
-
-
-@pytest.mark.parametrize("mutation", ["missing", "extra", "duplicate", "shim", "mixed", "alias"])
-def test_m06_ast_history_fails_closed(tmp_path, mutation):
-    from tests import liss_0604_ast_support as evidence
-
-    legacy = tmp_path / evidence.LEGACY
-    legacy.parent.mkdir(parents=True)
-    legacy.write_bytes(evidence.original())
-    (tmp_path / evidence.FACADE).write_bytes(evidence.original_facade())
-    assert evidence.historical_ast(tmp_path) == evidence.original()
-    legacy.write_bytes(evidence.shim())
-    (tmp_path / evidence.FACADE).write_bytes(evidence.facade())
-    for path, data in evidence.expected_sources().items():
-        dest = tmp_path / path
-        dest.parent.mkdir(exist_ok=True)
-        dest.write_bytes(data)
-    assert evidence.historical_ast(tmp_path) == evidence.original()
-    owner = tmp_path / evidence.PREFIX / "atoms.py"
-    if mutation == "missing":
-        owner.unlink()
-    elif mutation == "extra":
-        (owner.parent / "unexpected.py").touch()
-    elif mutation == "duplicate":
-        owner.write_bytes(owner.read_bytes() + b"\nclass Span: pass\n")
-    elif mutation == "alias":
-        (tmp_path / evidence.FACADE).write_bytes(
-            evidence.facade().replace(b"Span as Span", b"Var as Span")
-        )
-    elif mutation == "shim":
-        legacy.write_bytes(legacy.read_bytes() + b"\n")
-    else:
-        legacy.write_bytes(evidence.original())
-    with pytest.raises(AssertionError):
-        evidence.historical_ast(tmp_path)
 
 
 def test_m08_public_ast_without_old_module():
@@ -205,25 +180,19 @@ except ModuleNotFoundError as error:
 else:
     raise AssertionError("legacy import control failed")
 '''
-    subprocess.run([sys.executable, "-I", "-B", "-c", script, str(ROOT), retirement.PREFIX + next(iter(OWNERS))], check=True)
-
-
-def test_m06_inherited_typechecker_copies_ast_model(tmp_path):
-    from tests import liss_0590_guard_support as inherited
-    from tests import liss_0604_ast_support as evidence
-
-    root = inherited.make_shape(tmp_path / "typechecker", False)
-    assert evidence.model_paths(root) == evidence.ADDED
-    owner = root / evidence.PREFIX / "atoms.py"
-    owner.write_bytes(b"# unexpected model")
-    with pytest.raises(AssertionError, match="AST model drift"):
-        inherited.make_shape(root, False)
-    assert owner.read_bytes() == b"# unexpected model"
+    subprocess.run([sys.executable, "-I", "-B", "-c", script, str(ROOT), PREFIX + next(iter(OWNERS))], check=True)
 
 
 @pytest.mark.parametrize("name", list(OWNERS)[1:])
-def test_remaining_owners_and_saved_globals(predecessor, name, tmp_path):
-    retirement.fixed_test(tmp_path, __file__, "test_remaining_owners_and_saved_globals", predecessor, name)
+def test_remaining_owners_and_saved_globals(name):
+    public = OWNERS[name]
+    objects = public_objects(public)
+    assert objects
+    for key, value in objects.items():
+        assert vars(importlib.import_module(value.__module__))[value.__name__] is value, key
+        if key not in FACADE_NAMED:
+            assert inspect.getsource(value), key
+        assert pickle.loads(pickle.dumps(value)) is value, key
 
 
 def test_successors_run_without_any_old_module():
@@ -244,27 +213,3 @@ for name in sys.argv[2:]:
     raise AssertionError(name)
 """
     subprocess.run([sys.executable, "-IB", "-c", program, str(ROOT), *OWNERS], check=True)
-
-
-@pytest.mark.parametrize("mutation", ["missing", "drift", "old"])
-def test_remaining_history_requires_complete_migration(tmp_path, mutation):
-    from tests import liss_0604_history as history
-
-    from tests.liss_0606_history import historical_input
-
-    fingerprint = "compiler/staqex/scientific_semantic/fingerprint.py"
-    for path in history.ADDED | history.CHANGED | {fingerprint}:
-        target = tmp_path / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(historical_input(ROOT, path))
-    assert history.owner_paths(tmp_path) == history.ADDED
-    path = sorted(history.ADDED)[0]
-    if mutation == "missing":
-        (tmp_path / path).unlink()
-    elif mutation == "drift":
-        (tmp_path / path).write_bytes(b"# drift")
-    else:
-        path = "compiler/staqex/hir.py"
-        (tmp_path / path).write_bytes(history.original(path))
-    with pytest.raises(AssertionError):
-        history.owner_paths(tmp_path)

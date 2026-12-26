@@ -5,7 +5,6 @@ import importlib
 from pathlib import Path
 
 from compiler.staqex.runtime.evaluator import Evaluator
-from tests.liss_0585_guard_support import assert_successor_algorithm
 
 ROOT = Path(__file__).resolve().parents[1]
 SUCCESSOR = "compiler.staqex.runtime.evaluation.tensor_binding"
@@ -44,9 +43,3 @@ def test_t07_installer_setup_and_runtime_hook_are_exact_successor_identity():
               and isinstance(n.value.func, ast.Name) and n.value.func.id == "_install_tensor_binding_compatibility"]
     assert len(setups) == 1
     assert ast.unparse(setups[0]) == "_install_tensor_binding_compatibility(Evaluator)"
-
-
-def test_t09_actual_successor_algorithm_is_original_except_declared_ownership_changes():
-    path = ROOT / "compiler/staqex/runtime/evaluation/tensor_binding.py"
-    assert path.is_file(), "tensor successor not implemented"
-    assert_successor_algorithm(path.read_text())

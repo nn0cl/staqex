@@ -97,6 +97,7 @@ See `docs/collaboration/project-conventions.md`.
 
 - [`adr/0228-evaluator-coordinate-liveness-boundary.md`](adr/0228-evaluator-coordinate-liveness-boundary.md)
 - [`adr/0229-parser-nested-constructor-port.md`](adr/0229-parser-nested-constructor-port.md)
+- [`adr/0230-historical-evidence-is-verified-at-pinned-commits.md`](adr/0230-historical-evidence-is-verified-at-pinned-commits.md)
 
 ## Remaining Technology Evaluation
 

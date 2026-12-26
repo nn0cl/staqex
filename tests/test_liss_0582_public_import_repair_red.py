@@ -6,7 +6,6 @@ to pytest temporary storage, using the real script in a fresh interpreter.
 
 from __future__ import annotations
 
-import hashlib
 import importlib
 import json
 from pathlib import Path
@@ -19,9 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests.liss_0583_guard_support import (
-    assert_compatibility_preserved, assert_evaluator_preserved,
-)
 
 EVALUATOR = "compiler.staqex.runtime.evaluator"
 FROZEN = ROOT / "docs/testing/refactor-baseline.json"
@@ -156,34 +152,3 @@ def test_private_rational_consumer_remains_usable() -> None:
     assert consumer._apply_op is evaluator._apply_op
     consumer.test_int_div_is_fraction()
     consumer.test_float_div_stays_float()
-
-
-def test_only_original_facade_imports_are_restored() -> None:
-    """R05/F08: preserve all import routes; allow only private foreach wiring."""
-    assert_evaluator_preserved(
-        (ROOT / "compiler/staqex/runtime/evaluator.py").read_text(), imports_only=True,
-    )
-
-
-def test_evaluator_executable_ast_is_unchanged() -> None:
-    """R05/F08: unaffected AST fixed; retained foreach body also stays exact."""
-    assert_evaluator_preserved((ROOT / "compiler/staqex/runtime/evaluator.py").read_text())
-
-
-def test_compatibility_ast_preserves_existing_wiring() -> None:
-    """R05/F08: only the exact foreach import/installer addition is permitted."""
-    assert_compatibility_preserved(
-        (ROOT / "compiler/staqex/runtime/evaluation/compatibility.py").read_text(),
-    )
-
-
-@pytest.mark.parametrize("path,digest", (
-    ("compiler/staqex/runtime/evaluation/plan_eligibility.py", "b80dc37a8ec7e7b4cd3fa1dc3571e6fc88a3165984c392a270e8068e43f1ec68"),
-    ("compiler/staqex/runtime/evaluation/orchestration.py", "beb2fea6c8a21017c552945ea7cafd538912f8c9946951eafc64b9cc71ad029a"),
-    ("tests/test_liss_0582_runtime_plan_eligibility_red.py", "a9be2ddbe1984414c1e5c0244e15735ba2aa6481036e4c7cc07a2b2482058953"),
-    ("docs/testing/refactor-baseline.json", "1dcc3848030fdf48f3c44ebbe8951853b1698cce2ffd75c713d213e22dc99692"),
-    ("scripts/capture-refactor-baseline.py", "dbb97e527bb885ef45f140c65067f75d8ee31639f3ef4410156ed6c151a80d5a"),
-    ("tests/fixtures/liss_0543/baseline-cases.toml", "e5801237424de6fb10c1a49880e5a71f1d462e42421e79cd4325df4169b18db2"),
-))
-def test_accepted_ownership_and_baseline_files_are_unchanged(path: str, digest: str) -> None:
-    assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest

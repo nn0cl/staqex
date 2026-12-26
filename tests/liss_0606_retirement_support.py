@@ -7,14 +7,15 @@ import inspect
 import json
 import pickle
 import re
+import subprocess
 import sys
 import textwrap
+import types
 from pathlib import Path
 from unittest.mock import patch
 
 
-BASE = "fc468cbf2431bd2264d27ca31fb03c54b23fee24"
-OLD = "699ee028189ed1282a018d34733395e52b07bcd3"
+REPOSITORY = Path(__file__).resolve().parents[1]
 PREFIX = "compiler.staqex."
 NAMES = (
     "ast_nodes_legacy", "hir_legacy", "finite_binder_legacy",
@@ -93,41 +94,17 @@ def checked_probe_calls(tree):
 
 def check_retired_names(root):
     """Reject old modules and package aliases even when ignored or staged away."""
-    from tests.liss_0606_history import InvalidRehearsal, _git
-
-    aliases = {path: path[:-3] for path in RETIRED_PATHS}
-    paths = sorted(RETIRED_PATHS | set(aliases.values()))
-    head = _git(root, "ls-tree", "--name-only", "-z", "HEAD", "--", *paths)
-    index = _git(root, "ls-files", "-z", "--", *paths)
-    tracked = set(head.split("\0")) | set(index.split("\0"))
+    paths = sorted(RETIRED_PATHS | {path[:-3] for path in RETIRED_PATHS})
+    tracked = set()
+    for command in (("ls-tree", "--name-only", "-z", "HEAD"), ("ls-files", "-z")):
+        output = subprocess.check_output(["git", *command, "--", *paths], cwd=root, text=True)
+        tracked |= set(output.split("\0"))
     for path in sorted(RETIRED_PATHS):
-        for name in (path, aliases[path]):
-            target = root / name
+        for name in (path, path[:-3]):
+            target = Path(root) / name
             if (target.exists() or target.is_symlink() or name in tracked
                     or any(entry.startswith(name + "/") for entry in tracked)):
-                raise InvalidRehearsal("restored", path)
-
-
-def check_successors(root, frozen):
-    """Compare just the migration owners and entry points against the Git snapshot."""
-    from tests import liss_0604_ast_support as model, liss_0604_history as migration
-
-    owners = model.ADDED | migration.ADDED
-    expected = owners | migration.CHANGED | {model.FACADE, model.LEGACY}
-    assert RETIRED_PATHS <= expected
-    from tests.liss_0606_history import authorized_absences
-
-    absent = authorized_absences(root)
-    directories = {Path(p).parent for p in owners}
-    for path in sorted(expected - absent):
-        candidate = root / path
-        assert not candidate.is_symlink(), ("same-bytes-link", path)
-        assert candidate.is_file(), ("missing", path)
-        assert candidate.read_bytes() == (frozen / path).read_bytes(), ("changed", path)
-    for directory in directories:
-        known = {p.relative_to(frozen) for p in (frozen / directory).rglob("*.py")}
-        actual = {p.relative_to(root) for p in (root / directory).rglob("*.py")}
-        assert not actual - known, ("extra", sorted(actual - known))
+                raise AssertionError(("restored", path))
 
 
 class DenyOld:
@@ -168,14 +145,14 @@ def contract(reverse):
     return result
 
 
-def behavior(frozen):
+def behavior():
     import pytest
     from tests import test_liss_0604_legacy_migration as migration
     from tests import test_liss_0580_legacy_when_binding_red as binding
 
     with pytest.MonkeyPatch.context() as changes:
         binding.test_canonical_control_mixture_fallback_reaches_legacy_when_binding(changes)
-    return migration.observable(frozen)
+    return migration.observable(REPOSITORY)
 
 
 def consumer_events():
@@ -254,37 +231,13 @@ def current_values():
     return True
 
 
-def historical(old, frozen):
-    import base64
-    from tests import test_liss_0604_legacy_migration as migration
-
-    assert set(migration.OWNERS) == set(NAMES)
-    assert sum(len(migration.definitions(old, name)) for name in NAMES) == 332
-    migration.test_m03_historical_class_references_and_values(old)
-    for name in NAMES:
-        migration.test_remaining_owners_and_saved_globals(old, name)
-    fixture = frozen / "tests/fixtures/liss_0593/baseline.json"
-    samples = json.loads(fixture.read_bytes())["legacy_callable_pickles"]
-    assert set(samples) == {"semantic_fingerprint", "build_inspection", "build_rejection"}
-    owner, = [key for key, public in migration.OWNERS.items()
-              if public == "scientific_semantic_ir"]
-    module = migration.load(owner)
-    for key, encoded in samples.items():
-        assert pickle.loads(base64.b64decode(encoded)) is getattr(module, key)
-    return True
-
-
-def run(root, frozen, mode):
-    # Only the selected compiler is on sys.path. Load fixed tests as a separate package.
+def run(root, mode):
+    # Only the selected compiler is on sys.path. Load repository tests as a package.
     sys.path.insert(0, str(root))
-    import types
     tests = types.ModuleType("tests")
-    tests.__path__ = [str(frozen / "tests")]
+    tests.__path__ = [str(REPOSITORY / "tests")]
     sys.modules["tests"] = tests
     assert not RETIRED.intersection(sys.modules)
-    if mode == "history":
-        assert root == frozen
-        return historical(Path(sys.argv[4]), frozen)
     guard = DenyOld()
     sys.meta_path.insert(0, guard)
     if mode == "controls":
@@ -298,9 +251,9 @@ def run(root, frozen, mode):
         assert guard.attempts == sorted(RETIRED)
         return True
     if mode == "behavior":
-        # Pin compiler before the historical test adds its own repository to sys.path.
+        # Load the selected compiler before a test adds its own repository to sys.path.
         importlib.import_module("compiler.staqex")
-        result = behavior(frozen)
+        result = behavior()
     elif mode == "events":
         result = consumer_events()
     elif mode == "values":
@@ -316,27 +269,4 @@ def run(root, frozen, mode):
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]), sort_keys=True))
-
-
-def fixed_test(destination, filename, function, *args):
-    """Run the original assertion with compiler and tests from the same Git tree."""
-    import subprocess
-    from tests.test_liss_0606_legacy_retirement import snapshot
-
-    path = Path("tests") / Path(filename).name
-    root = snapshot(destination / "fixed", BASE, "compiler", str(path),
-                    "tests/liss_*.py", "tests/fixtures/liss_0593")
-    program = """
-import runpy, sys, types
-from pathlib import Path
-root = Path.cwd()
-sys.path.insert(0, str(root))
-tests = types.ModuleType("tests")
-tests.__path__ = [str(root / "tests")]
-sys.modules["tests"] = tests
-args = [Path(x) if Path(x).is_absolute() else x for x in sys.argv[3:]]
-runpy.run_path(sys.argv[1])[sys.argv[2]](*args)
-"""
-    subprocess.run([sys.executable, "-IB", "-c", program, str(path), function,
-                    *map(str, args)], cwd=root, check=True)
+    print(json.dumps(run(Path(sys.argv[1]).resolve(), sys.argv[2]), sort_keys=True))
