@@ -1,6 +1,6 @@
 // staqex-lane: experiment
 // CH-route — Competing corridor phases (E-lane). Locked scenario seat.
-// Arc: two corridor amplitudes with relative phase → interference → route sample.
+// Arc: two corridor amplitudes → route metadata sets phases → route sample.
 // WP-0089 / LISS-0289: parent-relative import (ADR 0183) + named struct.
 
 package examples.showcase.s01_disaster.phase_lane
@@ -14,8 +14,9 @@ pub fn main() -> Unit {
 
     State left = |+>
     State right = |+>
-    // The board's a-b contrast is the relative phase; split it symmetrically
-    // so the source shows how classical route metadata drives both amplitudes.
+    // The board's a-b contrast sets an angle, split symmetrically over the two
+    // corridors. Each `phase` is a global phase of the state (ADR 0232), so it
+    // causes no interference and changes no measured distribution.
     State left = phase(left, phase_delta / 2.0)
     State right = phase(right, -phase_delta / 2.0)
     State corr = expect(ZZ, left, right)

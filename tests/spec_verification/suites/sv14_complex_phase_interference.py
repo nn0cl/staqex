@@ -44,7 +44,7 @@ def run() -> list[CaseResult]:
     try:
         src = as_main("""
 State z = Dirac(0)
-State zp = phase(z, pi)
+State zp = path_phase(z, pi)
 State out = interfer(z, zp)
 Measure out
 """)
@@ -84,7 +84,7 @@ Measure out
     try:
         src = as_main("""
 State a = Dirac(7)
-State b = phase(a, 0.0)
+State b = path_phase(a, 0.0)
 State out = interfer(a, b)
 Measure out
 """)
