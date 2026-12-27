@@ -27,6 +27,7 @@
 ## Verification
 
 - Prototype in a temporary worktree, removed afterwards; results in ADR 0232.
+- Implementation, at `f4cb1052`, Python 3.12.6, macOS arm64: 13 sanity steps and the PR-only trace check passed; specification verification 161 of 161; `pytest tests/` 3,156 passed, none failed.
 - Error found and corrected: the first LISS-0610 table and the chat report used a global phase as the failing case.
 
 ## Changed Files
