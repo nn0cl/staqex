@@ -95,7 +95,7 @@ def compile_path(
         unit,
         diags,
         strict_evolution=strict_evolution,
-        source_id=str(path),
+        source_id=str(path.resolve()),
     )
 
 
