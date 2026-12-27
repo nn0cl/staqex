@@ -1,6 +1,6 @@
 # LISS-0609: stop historical comparisons from blocking unrelated changes
 
-- Status: implemented and verified at `f36fe400`; awaiting review and merge. [ADR 0230](../architecture/adr/0230-historical-evidence-is-verified-at-pinned-commits.md) and the [test classification](LISS-0609-test-classification.md) were accepted 2026-12-27.
+- Status: done (2026-12-27). Merged into main with [PR #639](https://github.com/nn0cl/staqex/pull/639) (merge commit `fab84194`) on the human's instruction, after its three CI checks passed. [ADR 0230](../architecture/adr/0230-historical-evidence-is-verified-at-pinned-commits.md) and the [test classification](LISS-0609-test-classification.md) were accepted 2026-12-27.
 - Priority P0 (blocks LISS-0608 and LISS-0104), size L. Architecture Path.
 
 ## Steps
@@ -33,3 +33,9 @@ This is the last commit holding all reviewed layers, not each Issue's original m
 At `f36fe400`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, spec verification 161/161, `pytest tests/` 3,119 passed in 6 min 33 s, PR-only trace check passed. The count was 4,143 before; the difference is the removed test functions and their parameter cases.
 
 On the same test content: the LISS-0608 one-line compiler change passed all 940 tests of `test_liss_05[7-9]*` and `060*`; restoring a retired module, removing a public export, copying a moved body back into a facade and changing a rejection message key each failed.
+
+CI on PR #639 at `7066858c`: repository sanity, spec verification and kernel root suites passed. Kernel root suites took 18 minutes.
+
+Open after this Issue: LISS-0608 (CLI relative path) can proceed.
+
+2026-12-27. Process review: one record gap. The [work trace](../collaboration/traces/2026-12-27-liss-0609-adr-0230.md) pointed to a result entry that was never added, and was merged that way; the entry is added with this closing change. No approval or phase deviation found. Disposition: fixed, no new lesson.
