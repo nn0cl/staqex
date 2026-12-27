@@ -35,5 +35,6 @@ The history tests then in the blocking suite required `compiler/staqex/` to matc
 
 - Red on main `80fd89ad` without the fix: 4 failed, 3 passed. Green with it: 7 passed.
 - All 100 `.sqx` files under `examples/` with `check`, `dag`, `emit-qasm`, `run --seed 0` and `inspect --seed 0`: relative and absolute paths gave the same exit code and output in all 500 cases. `check`, `dag` and `emit-qasm` output is the same as before the fix.
+- At `0b95b047`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, spec verification 161/161, `pytest tests/` 3,126 passed in 6 min 38 s, PR-only trace check passed.
 
 Found outside this Issue: with absolute paths too, `inspect` ends in a traceback for some example files, and so does `run` on `examples/showcase/S01_quantum_disaster_response/protocol/compose.sqx`. Before this fix the relative path stopped earlier, so these were not visible there.
