@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-27). Acceptance authorizes no test or code change by itself.
+Accepted (proposed 2026-12-27, accepted 2026-12-28). Acceptance authorizes no test or code change by itself.
 
 ## Context
 

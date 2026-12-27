@@ -1,6 +1,6 @@
 # LISS-0610: `phase` has no effect on later gates or time evolution
 
-- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) awaits a decision. No code change.
+- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28, implementation plan awaits approval. No test or code change.
 - Priority P0 (silent wrong result), size L. Architecture Path. Found 2026-12-27 while designing the amplitude display of [LISS-0104](LISS-0104-compiler-simulator-hardware-debugging.md), which it blocks.
 
 ## Observed
@@ -37,3 +37,38 @@ Recommendation: A, with B first if A takes long.
 ## Not checked
 
 Multi-wire programs, `capply` family, dynamic lane, and whether the QASM export is wrong for reasons other than the phase.
+
+## Implementation plan (awaits approval)
+
+Acceptance: [physical phase and path phase](../specs/staqex-physical-phase-and-path-phase.md). One branch, one PR, in Red, Green, Refactor order.
+
+1. Red: add `tests/test_liss_0610_physical_phase_red.py` for the nine scenarios.
+2. Green: `phase` multiplies the shared amplitude; add `path_phase` to the prelude, type check, runtime and semantic classification; add the two diagnostics; reject value-specific `phase` in QASM export.
+3. Refactor, update specification §5.3 and §5.10, run all blocking checks.
+
+### Test and source changes to existing files
+
+Each keeps its expected result; only the spelling `phase` becomes `path_phase`.
+
+| File | Change |
+|---|---|
+| `tests/test_interference_prune_mvp_red.py` | `test_interfer_cancel_is_vacuum` |
+| `tests/spec_verification/suites/sv14_complex_phase_interference.py` | destructive cases and `sv14-constructive-Dirac` |
+| `tests/spec_verification/suites/sv18_physical_axioms.py` | `sv18-interfer-shared-ok` |
+| `examples/basics/B05_phase_interference/phase_interference.sqx` | interference phase |
+| `docs/specs/staqex-language-specification.md` | §5.3 table and §5.10 example |
+| `examples/showcase/S01_quantum_disaster_response/main_route_interference.sqx` | comment only: its two phases are global, so they cause no interference |
+
+No assertion is removed or loosened.
+
+### Effect on QASM export
+
+On 2026-12-28, `emit-qasm` succeeds for A02 and A04, which use a value-specific `phase`, although its output cannot carry that phase. After this change both are rejected. A01, the S01 route program and the gauge fixture still emit. No test found by search exports A02 or A04.
+
+### Diagnostic names
+
+`PATH_PHASE_CONSUMER_ERROR` and `INTERFER_PHASE_OPERAND_ERROR`. The QASM rejection code follows the emitter's existing rejection naming.
+
+### Stop conditions
+
+Return for a decision if another existing expectation changes, or if a consumer outside this plan needs a new behavior.

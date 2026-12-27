@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for LISS-0610. Not approved.
+Proposed for LISS-0610 under accepted [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md). Awaits plan approval.
 
 ## Acceptance scenarios
 
@@ -11,9 +11,10 @@ Proposed for LISS-0610. Not approved.
 3. Given `phase(a, θ)` without `only`, then no measurement distribution changes.
 4. Given `grover_diffuse` after a value-specific `phase`, then the result is the same as before this change.
 5. Given `interfer` with a `path_phase` operand, then B05 and the destructive-cancel cases give the results they give today with `phase`.
-6. Given a `path_phase` result used by a gate, evolution, `Measure` or `tracing_out`, then compilation reports a diagnostic.
-7. Given `interfer` with a `phase` operand, then compilation reports a diagnostic that names `path_phase`.
-8. Given `emit-qasm` for a program containing `phase`, then it rejects with a capability diagnostic and emits no program.
+6. Given a `path_phase` result used by a gate, evolution, `Measure` or `tracing_out`, then compilation reports `PATH_PHASE_CONSUMER_ERROR`. Passing it to a function or returning it is also such a use.
+7. Given `interfer` with a `phase` operand, then compilation reports `INTERFER_PHASE_OPERAND_ERROR`, which names `path_phase`. Such an operand is a `phase` call or a name bound directly by one, with or without `only`; it is not traced through later operations.
+8. Given `emit-qasm` for a program containing a value-specific `phase` (with `only`), then it rejects with a capability diagnostic and emits no program.
+9. Given `emit-qasm` for a program whose only phases have no `only`, then it emits as before, because a global phase needs no gate.
 
 ## Out of scope
 
