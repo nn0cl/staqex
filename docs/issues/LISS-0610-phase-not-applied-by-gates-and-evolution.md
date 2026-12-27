@@ -1,22 +1,24 @@
 # LISS-0610: `phase` has no effect on later gates or time evolution
 
-- Status: proposed; awaiting a design decision. No code change.
+- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) awaits a decision. No code change.
 - Priority P0 (silent wrong result), size L. Architecture Path. Found 2026-12-27 while designing the amplitude display of [LISS-0104](LISS-0104-compiler-simulator-hardware-debugging.md), which it blocks.
 
 ## Observed
 
-On main `9fe8ccc6`, Python 3.12.6, simulator. `check` reports no hard diagnostic.
+On main `9fe8ccc6`, Python 3.12.6, simulator. `check` reports no hard diagnostic. `phase(a, pi, 1)` shifts only the component with value 1, so on one wire it equals `apply(Z, a)`.
 
-| Program (one wire, start `\|+>`) | Quantum mechanics | Simulator |
+| Program (one wire, start `\|+>`) | Expected | Simulator |
 |---|---|---|
 | `apply(Z, a)`, `apply(H, a)` | 1 | 1 |
-| `phase(a, pi)`, `apply(H, a)` | 1 | 0 |
+| `phase(a, pi, 1)`, `apply(H, a)` | 1 | 0 |
 | `apply(Z, a)`, evolve under `X + Z` | P(1) = 0.887 | P(1) = 0.887 |
-| `phase(a, pi)`, evolve under `X + Z` | P(1) = 0.887 | P(1) = 0.113 |
+| `phase(a, pi, 1)`, evolve under `X + Z` | P(1) = 0.887 | P(1) = 0.113 |
 
 The evolution is `exp(-i * H * dur / hbar)` with `H = 1.0 eV * (X + Z)` and `dur = 0.5 fs`.
 
-For the second row, `emit-qasm` also succeeds, and its output has a single `h` and no phase gate.
+For the second row, `emit-qasm` also succeeds, and its output is two `h` gates with no phase gate.
+
+Correction, 2026-12-27: the first version of this table used `phase(a, pi)` without a value and gave wrong expected results for it. That form shifts the whole state, which is a global phase with no observable effect, and the simulator result there is right.
 
 ## Cause
 
