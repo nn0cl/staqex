@@ -13,7 +13,7 @@ from compiler.staqex.ast_nodes import OpBin, OpVar, Span
 from compiler.staqex.pipeline import compile_source
 from compiler.staqex.typecheck import TypeChecker, Ty
 from compiler.staqex.typechecking.operators import check_operator_expr
-from tests.liss_0590_guard_support import ROOT
+from tests.ownership_support import ROOT
 
 
 def test_o06_public_entry_retains_custom_variadic_forwarding():

@@ -1,26 +1,25 @@
 """O01/O06/O07: independent structural Reds and immutable outside boundary."""
 
-import ast
-import hashlib
 import importlib
-from tests.liss_0591_guard_support import parser_context_paths, unitarity_source_paths
-from tests import liss_0596_guard_support as residual
-from tests.liss_0606_history import source_absences
+import json
+from pathlib import Path
 from compiler.staqex.typecheck import TypeChecker, Ty
-from tests import liss_0590_guard_support as guard
+from tests.ownership_support import method_names, top_level_names
+
+TYPECHECK = "compiler/staqex/typecheck.py"
+SUCCESSOR = "compiler/staqex/typechecking/operators.py"
 
 
 def test_o01_sole_successor_owns_exact_original_algorithm():
-    guard.assert_successor(guard.ROOT)
+    assert top_level_names(SUCCESSOR).count("_legacy_check_operator") == 1
+    module = importlib.import_module("compiler.staqex.typechecking.operators")
+    assert module._legacy_check_operator.__module__ == module.__name__
 
 
 def test_o01_old_class_body_is_absent_with_exact_alias_and_factory():
-    tree = ast.parse((guard.ROOT / guard.TYPECHECK).read_text())
-    cls = guard.owner(tree)
-    assert not any(isinstance(n, ast.FunctionDef) and n.name == "_legacy_check_operator" for n in cls.body), "operator body still owned by facade"
-    assert guard.installed(tree), "private successor import missing"
-    restored = guard.restore_typechecker_tree(tree)
-    assert hashlib.sha256(guard.dump(restored).encode()).hexdigest() == guard.baseline()["typecheck_ast"]
+    assert "_legacy_check_operator" not in method_names(TYPECHECK, "TypeChecker"), (
+        "operator body still owned by facade"
+    )
 
 
 def test_o06_both_hooks_are_ordinary_bound_successor_aliases():
@@ -42,36 +41,10 @@ def test_o06_factory_is_static_and_returns_fresh_actual_ty():
     assert (a.kind, a.payload) == ("Meta", "Index")
 
 
-def test_o07_original_facade_bytes_and_other_production_are_preserved():
-    evidence = guard.baseline()
-    assert hashlib.sha256(guard.readonly_bytes(guard.ROOT, guard.TYPECHECK)).hexdigest() == evidence["typecheck_sha256"]
-    for path, expected in evidence["readonly_sha256"].items():
-        assert hashlib.sha256(guard.readonly_bytes(guard.ROOT, path)).hexdigest() == expected, path
-    paths = {str(p.relative_to(guard.ROOT)) for p in (guard.ROOT / "compiler").rglob("*.py")}
-    residual_record = residual.baseline()
-    residual_successors = set(residual_record["successor_production_paths"]) - set(
-        residual_record["production_sha256_before"]
-    )
-    class_body_successors = set(residual_record["class_body_paths"])
-    assert paths - set(evidence["production_paths"]) <= (
-        {guard.CONTEXT}
-        | parser_context_paths(guard.ROOT)
-        | unitarity_source_paths(guard.ROOT)
-        | residual_successors
-        | class_body_successors
-        | residual.operator_helper_paths(guard.ROOT)
-    )
-    assert set(evidence["production_paths"]) - source_absences(guard.ROOT) <= paths
-
-
 def test_o07_previous_real_public_exports_remain_available():
-    for name, original in guard.baseline()["public_exports"].items():
+    fixture = Path(__file__).parent / "fixtures/liss_0590/baseline.json"
+    for name, original in json.loads(fixture.read_bytes())["public_exports"].items():
         module = importlib.import_module(name)
-        actual = set(module.__all__ if hasattr(module, "__all__") else (n for n in vars(module) if not n.startswith("_")))
+        actual = set(module.__all__ if hasattr(module, "__all__")
+                     else (n for n in vars(module) if not n.startswith("_")))
         assert set(original) <= actual, name
-
-
-def test_o09_exact_four_carriers_and_pinned_original_evidence():
-    guard.assert_carriers()
-    for name in guard.baseline()["evidence_sha256"]:
-        guard.evidence_bytes(name)

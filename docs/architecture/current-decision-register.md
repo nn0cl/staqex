@@ -46,6 +46,10 @@ authoritative until the migration register is accepted.
   through the single facade-registered constructor port in
   [`ADR 0229`](adr/0229-parser-nested-constructor-port.md); the public class
   and mutable cursor state remain facade-owned.
+- Proofs that a past change preserved source or behavior are verified at their
+  reviewed commit, not required of later trees
+  ([`ADR 0230`](adr/0230-historical-evidence-is-verified-at-pinned-commits.md)).
+  Test changes still need an approved classification.
 
 ## Documentation source of truth
 

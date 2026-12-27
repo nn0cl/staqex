@@ -3,13 +3,13 @@
 import base64
 from dataclasses import fields, is_dataclass
 import hashlib
+from pathlib import Path
 import pickle
 
 import pytest
 
 from compiler.staqex.ast_nodes import Call, LitInt, Span, Var
 from compiler.staqex.runtime.evaluator import Evaluator, KernelError, PartialValue
-from tests import liss_0587_guard_support as partial
 
 
 def literal(value):
@@ -79,14 +79,14 @@ def test_p04_invalid_arity_has_exact_error_and_no_mutation(slots, count, need):
 
 
 def test_p06_legacy_and_current_pickle_dataclass_compatibility():
-    fixture = partial.FIXTURE.parent / "legacy-partial-pickle.b64"
+    fixture = Path(__file__).parent / "fixtures/liss_0587/legacy-partial-pickle.b64"
     assert hashlib.sha256(fixture.read_bytes()).hexdigest() == (
         "9caa3d599ad9402d3e7cbe1f9e24904a9e1e4fcf1201aa2199f6d75643a707a7"
     )
     encoded = fixture.read_text()
     legacy = pickle.loads(base64.b64decode(encoded))
     assert type(legacy) is PartialValue and legacy.fun_name == "legacy" and legacy.slots == [None]
-    assert PartialValue.__name__ == "PartialValue" and PartialValue.__module__ == partial.MODULE
+    assert PartialValue.__name__ == "PartialValue" and PartialValue.__module__ == "compiler.staqex.runtime.evaluator"
     assert is_dataclass(PartialValue)
     assert [f.name for f in fields(PartialValue)] == ["fun_name", "slots"]
     value = PartialValue("f", [None, literal(2)])

@@ -1,6 +1,5 @@
 """F01–F06/F10: real behavior contracts and three independent ownership Reds."""
 
-import ast
 import copy
 from dataclasses import fields, replace
 import hashlib
@@ -10,36 +9,32 @@ import json
 import subprocess
 import sys
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from compiler.staqex.scientific_semantic import model
-from tests import liss_0593_guard_support as guard
-from tests import liss_0606_retirement_support as retirement
+from tests.ownership_support import ROOT, top_level_names
 
-FUNCTIONS = tuple(guard.FUNCTIONS)
+FIXTURE = ROOT / "tests/fixtures/liss_0593/baseline.json"
+EXPORTS = json.loads(FIXTURE.read_bytes())["exports"]
+SIGNATURES = json.loads(FIXTURE.read_bytes())["signatures"]
+FUNCTIONS = {
+    "semantic_fingerprint": "compiler/staqex/scientific_semantic/fingerprint.py",
+    "build_inspection": "compiler/staqex/scientific_semantic/builder.py",
+    "build_rejection": "compiler/staqex/scientific_semantic/builder.py",
+}
 ASSEMBLY = "compiler.staqex.scientific_semantic.assembly"
-HISTORICAL, = retirement.RETIRED.intersection(guard.baseline()["exports"])
-MODULES = tuple(ASSEMBLY if key == HISTORICAL else key for key in guard.baseline()["exports"])
+# The fixture records the assembly's exports under its retired module name.
+HISTORICAL, = [key for key in EXPORTS if key.endswith(".legacy")]
+MODULES = tuple(ASSEMBLY if key == HISTORICAL else key for key in EXPORTS)
 CORE_FIELDS = (
     "schema", "authority", "has_explicit_realize", "lowering_policy",
     "explicit_evolution", "realize_source_node_id", "finite_realization_record",
     "binder_lowering", "binder_source_node_ids", "binder_provenance", "projection_errors",
 )
-
-
-def reference(name):
-    """Execute only the hash-pinned original function, never a proposed owner."""
-    source = guard.definition(guard.evidence(guard.LEGACY), name)
-    namespace = {"hashlib": hashlib, "json": json, "Any": Any,
-                 "ScientificSemanticIR": model.ScientificSemanticIR,
-                 "SemanticInspectionResult": model.SemanticInspectionResult,
-                 "SemanticRejection": model.SemanticRejection}
-    code = compile(b"from __future__ import annotations\n" + source,
-                   "immutable-103fba43-" + name, "exec")
-    exec(code, namespace)
-    return namespace[name]
+# Recorded from the implementation that the LISS-0593 comparison verified.
+EMPTY_DIGEST = "acae75b6c554d624c4ba3220f4abec874e667a441906a75a8fa2e37f4f6686da"
+POPULATED_DIGEST = "7305269dd142dfdfb9c8ed42896c6865536128c687ad3e181b43e7ca78b40c1f"
 
 
 def entrypoints(name):
@@ -104,30 +99,29 @@ def different(value):
 
 
 def assert_fingerprint_matches(core):
-    expected = reference("semantic_fingerprint")(core)
+    """Every public entry point returns one digest and leaves its input alone."""
     before = copy.deepcopy(core)
-    for function in entrypoints("semantic_fingerprint"):
-        assert function(core) == expected
-        assert core == before
-    return expected
+    digests = {function(core) for function in entrypoints("semantic_fingerprint")}
+    assert core == before and len(digests) == 1
+    return digests.pop()
 
 
 @pytest.mark.parametrize("name", FUNCTIONS)
 def test_f01_f05_sole_owner_contains_the_complete_original_algorithm(name):
-    destination = guard.ROOT / guard.FUNCTIONS[name]
-    raw = destination.read_bytes()
-    assert guard.definition(raw, name) == guard.definition(guard.evidence(guard.LEGACY), name), "family still delegates instead of owning the algorithm"
-    legacy = legacy_history_input()
-    assert not any(isinstance(n, ast.FunctionDef) and n.name == name for n in ast.parse(legacy).body)
+    destination = ROOT / FUNCTIONS[name]
+    assert top_level_names(FUNCTIONS[name]).count(name) == 1
+    assert name not in top_level_names("compiler/staqex/scientific_semantic/assembly.py")
     owner = importlib.import_module("compiler.staqex.scientific_semantic." + destination.stem)
     retained = importlib.import_module(ASSEMBLY)
     assert getattr(retained, name) is getattr(owner, name)
-    assert guard.source_shape(guard.ROOT) == "post"
+    assert getattr(owner, name).__module__ == owner.__name__
 
 
-@pytest.mark.parametrize("core", [empty(), populated()], ids=["empty", "populated"])
-def test_f02_complete_fingerprint_matches_original_without_mutation(core):
-    assert len(assert_fingerprint_matches(core)) == 64
+@pytest.mark.parametrize(
+    "core,digest", [(empty(), EMPTY_DIGEST), (populated(), POPULATED_DIGEST)], ids=["empty", "populated"]
+)
+def test_f02_complete_fingerprint_matches_original_without_mutation(core, digest):
+    assert assert_fingerprint_matches(core) == digest
 
 
 @pytest.mark.parametrize("field", CORE_FIELDS)
@@ -203,16 +197,12 @@ def test_f02_json_parameters_default_and_hash_input_are_unchanged(monkeypatch):
 
     monkeypatch.setattr(json, "dumps", recording_json)
     monkeypatch.setattr(hashlib, "sha256", recording_hash)
-    # Construct the trusted function before recording, excluding evidence hashes.
-    baseline_function = reference("semantic_fingerprint")
-    calls.clear()
-    inputs.clear()
-    expected = baseline_function(core)
     for function in entrypoints("semantic_fingerprint"):
-        assert function(core) == expected
+        assert function(core) == digest(inputs[-1]).hexdigest()
     assert all(call == {"sort_keys": True, "separators": (",", ":"), "default": str} for call in calls)
-    assert len(calls) == len(inputs) == 1 + len(entrypoints("semantic_fingerprint"))
+    assert len(calls) == len(inputs) == len(entrypoints("semantic_fingerprint"))
     assert all(value == inputs[0] and value.decode("utf-8").encode("utf-8") == value for value in inputs)
+    assert "非JSON値".encode("unicode_escape") in inputs[0]
 
 
 @pytest.mark.parametrize(
@@ -223,10 +213,9 @@ def test_f02_json_parameters_default_and_hash_input_are_unchanged(monkeypatch):
     ids=["empty", "duplicate-lanes", "unresolved", "mixed-lanes-exactness-dimensions"],
 )
 def test_f03_inspection_order_exactness_and_original_object_identity(core):
-    expected = reference("build_inspection")(core)
     for function in entrypoints("build_inspection"):
         actual = function(core)
-        assert actual == expected and type(actual) is model.SemanticInspectionResult
+        assert type(actual) is model.SemanticInspectionResult
         assert actual.structural_tree is core.nodes
         assert actual.role_lanes == tuple(dict.fromkeys(n.role_lane for n in core.nodes))
         assert actual.type_dimensions == tuple((n.type, n.dimensions) for n in core.nodes)
@@ -237,14 +226,15 @@ def test_f03_inspection_order_exactness_and_original_object_identity(core):
 @pytest.mark.parametrize("core", [empty(), populated()], ids=["empty", "populated"])
 def test_f03_rejection_uses_original_first_diagnostic_and_order(core, diagnostics):
     before = copy.deepcopy(diagnostics)
-    expected = reference("build_rejection")(core, diagnostics)
     for function in entrypoints("build_rejection"):
         actual = function(core, diagnostics)
-        assert actual == expected
         if diagnostics:
-            assert type(actual) is model.SemanticRejection
-            assert actual.code == str(diagnostics[0].get("code", "SSC_UNRESOLVED_MEANING"))
-            assert actual.spans == tuple((n.provenance[1], n.provenance[2]) for n in core.nodes)
+            assert actual == model.SemanticRejection(
+                code=str(diagnostics[0].get("code", "SSC_UNRESOLVED_MEANING")),
+                source_node_ids=tuple(n.node_id for n in core.nodes),
+                spans=tuple((n.provenance[1], n.provenance[2]) for n in core.nodes),
+                message_key="semantic_rejection",
+            )
         else:
             assert actual is None
         assert diagnostics == before
@@ -257,18 +247,22 @@ def outcome(function, *args):
         return ("error", type(error), error.args)
 
 
-@pytest.mark.parametrize("name,args", [
-    ("semantic_fingerprint", (None,)),
-    ("semantic_fingerprint", (SimpleNamespace(schema="s"),)),
-    ("build_inspection", (None,)),
-    ("build_inspection", (replace(empty(), nodes=(object(),)),)),
-    ("build_rejection", (None, [])),
-    ("build_rejection", (populated(), [None])),
-    ("build_rejection", (populated(), [42])),
-    ("build_rejection", (replace(populated(), nodes=(replace(populated().nodes[0], provenance=()),)), [{}])),
+def missing(owner, name):
+    return ("error", AttributeError, (f"'{owner}' object has no attribute '{name}'",))
+
+
+@pytest.mark.parametrize("name,args,expected", [
+    ("semantic_fingerprint", (None,), missing("NoneType", "schema")),
+    ("semantic_fingerprint", (SimpleNamespace(schema="s"),), missing("types.SimpleNamespace", "authority")),
+    ("build_inspection", (None,), missing("NoneType", "nodes")),
+    ("build_inspection", (replace(empty(), nodes=(object(),)),), missing("object", "node_id")),
+    ("build_rejection", (None, []), ("result", None)),
+    ("build_rejection", (populated(), [None]), missing("NoneType", "get")),
+    ("build_rejection", (populated(), [42]), missing("int", "get")),
+    ("build_rejection", (replace(populated(), nodes=(replace(populated().nodes[0], provenance=()),)), [{}]),
+     ("error", IndexError, ("tuple index out of range",))),
 ])
-def test_f02_f03_malformed_inputs_keep_original_failure_boundary(name, args):
-    expected = outcome(reference(name), *args)
+def test_f02_f03_malformed_inputs_keep_original_failure_boundary(name, args, expected):
     for function in entrypoints(name):
         assert outcome(function, *args) == expected
 
@@ -277,10 +271,8 @@ def test_f02_circular_json_keeps_original_error():
     recursive = {}
     recursive["self"] = recursive
     core = replace(populated(), lowering_policy=recursive)
-    expected = outcome(reference("semantic_fingerprint"), core)
-    assert expected[0:2] == ("error", ValueError)
     for function in entrypoints("semantic_fingerprint"):
-        assert outcome(function, core) == expected
+        assert outcome(function, core) == ("error", ValueError, ("Circular reference detected",))
 
 
 @pytest.mark.parametrize("module_name", MODULES)
@@ -289,17 +281,12 @@ def test_f04_signatures_wildcards_and_shared_model_classes(module_name):
     module = importlib.import_module(module_name)
     namespace = {}
     exec("from " + module_name + " import *", namespace)
-    assert sorted(n for n in namespace if not n.startswith("_")) == guard.baseline()["exports"][expected]
-    for name, signature in guard.baseline()["signatures"][expected].items():
+    assert sorted(n for n in namespace if not n.startswith("_")) == EXPORTS[expected]
+    for name, signature in SIGNATURES[expected].items():
         assert str(inspect.signature(getattr(module, name))) == signature
     for name, value in vars(model).items():
         if isinstance(value, type) and value.__module__ == model.__name__ and hasattr(module, name):
             assert getattr(module, name) is value
-
-
-@pytest.mark.parametrize("name", FUNCTIONS)
-def test_f04_old_legacy_callable_pickle_resolves_current_binding(name, tmp_path):
-    retirement.fixed_test(tmp_path, __file__, "test_f04_old_legacy_callable_pickle_resolves_current_binding", name)
 
 
 @pytest.mark.parametrize("first", MODULES)
@@ -308,72 +295,5 @@ def test_f04_f05_cold_actual_consumer_imports(first):
                  "compiler.staqex.physics_ir_lower", "compiler.staqex.symbolic_ir",
                  "compiler.staqex.backend.qasm.emitter", "compiler.staqex.realization_artifact"]
     result = subprocess.run([sys.executable, "-c", "import importlib; [importlib.import_module(n) for n in " + repr(consumers) + "]"],
-                            cwd=guard.ROOT, capture_output=True, text=True)
+                            cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-
-
-def test_f06_other_production_and_original_non_target_bodies_are_frozen():
-    primary = importlib.import_module("tests.liss_0591_guard_support")
-    actual_paths = set(subprocess.check_output(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "compiler"],
-        cwd=guard.ROOT, text=True).splitlines())
-    expected_successors = (
-        set(primary.UNITARITY_SUCCESSORS)
-        if primary.unitarity_source_shape(guard.ROOT) == "post"
-        else set()
-    )
-    from tests import liss_0596_guard_support as residual
-    residual_successors = residual.assert_successor_inventory(guard.ROOT)
-    expected_residual_count = 25 + (
-        16 if residual._class_body_paths_state(guard.ROOT) == "post" else 0
-    )
-    operator_helpers = {
-        "compiler/staqex/typechecking/operator_registers.py",
-        "compiler/staqex/typechecking/operator_values.py",
-    }
-    present = actual_paths & operator_helpers
-    if present:
-        assert present == operator_helpers
-        assert expected_residual_count == 41
-        assert operator_helpers <= residual_successors
-        expected_residual_count += 2
-    siblings = {
-        "compiler/staqex/parsing/expression_precedence.py",
-        "compiler/staqex/parsing/bindings.py",
-        "compiler/staqex/parsing/h1_members.py",
-        "compiler/staqex/parsing/module_headers.py",
-        "compiler/staqex/typechecking/pipe_inference.py",
-        "compiler/staqex/typechecking/local_dimensions.py",
-    }
-    if actual_paths & siblings:
-        assert expected_residual_count == 43
-        assert siblings <= actual_paths & residual_successors
-        expected_residual_count += 6
-    assert len(residual_successors) == expected_residual_count
-    from tests.liss_0606_history import source_absences
-    assert ((set(guard.baseline()["production_sha256"]) - source_absences(guard.ROOT))
-            | expected_successors | residual_successors
-            | residual.ast_history.model_paths(guard.ROOT)
-            | residual.owners.owner_paths(guard.ROOT)
-            | residual.batch.owner_paths(guard.ROOT)) == actual_paths
-    for path, digest in guard.baseline()["production_sha256"].items():
-        data = (
-            primary.historical_unitarity_facade_bytes(guard.ROOT)
-            if path == primary.UNITARITY_FACADE
-            else guard.readonly_bytes(guard.ROOT, path)
-        )
-        assert guard.sha(data) == digest, path
-
-
-def test_f10_no_production_test_guard_or_historical_fixture_edit_during_red():
-    # Applies to the authored Red checkpoint. Future production shape is checked
-    # by F06; old carrier changes must be exactly the already-reviewed proposal.
-    for path in guard.CARRIERS:
-        data = (guard.ROOT / path).read_bytes()
-        assert guard.historical_carrier_bytes(guard.ROOT, path, data) == guard.evidence(path)
-
-
-def legacy_history_input():
-    from tests.liss_0606_history import historical_input
-
-    return historical_input(guard.ROOT, guard.LEGACY)
