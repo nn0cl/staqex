@@ -7,7 +7,7 @@
 - Initial/current planning size: L / L
 - Owner/agent: unassigned
 - Adjudicator decision points: checkpoint/diagnostic capabilities; each Slice/phase
-- Status/phase: **proposed** / `phase-0-design`; first part of Slice C is awaiting approval
+- Status/phase: **proposed** / `phase-0-design`; first part of Slice C approved on 2026-12-27
 - Type/priority/size: diagnostics tooling / P1 / L
 - Depends on: LISS-0087, LISS-0094 and LISS-0103
 - Branch: `codex/liss-0104-debugger-design` (design); implementation: **none**

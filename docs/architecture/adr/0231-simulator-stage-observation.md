@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-27). Acceptance authorizes no test or code change by itself.
+Accepted by the Adjudicator on 2026-12-27 with the specification and the Issue plan.
 
 ## Context
 

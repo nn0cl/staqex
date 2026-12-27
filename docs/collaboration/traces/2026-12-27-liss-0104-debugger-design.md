@@ -22,7 +22,7 @@
 
 ## Adjudicator Decisions
 
-- None yet.
+- 2026-12-27: ADR 0231, the specification and the plan were approved.
 
 ## Verification
 

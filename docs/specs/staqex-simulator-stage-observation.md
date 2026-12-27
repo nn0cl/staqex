@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for LISS-0104 Slice C (first part). Not approved.
+Accepted for LISS-0104 Slice C (first part) on 2026-12-27.
 
 ## Scope
 
