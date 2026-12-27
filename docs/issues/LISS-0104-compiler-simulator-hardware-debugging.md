@@ -7,10 +7,10 @@
 - Initial/current planning size: L / L
 - Owner/agent: unassigned
 - Adjudicator decision points: checkpoint/diagnostic capabilities; each Slice/phase
-- Status/phase: **proposed** / `phase-0-design`
+- Status/phase: **proposed** / `phase-0-design`; first part of Slice C is awaiting approval
 - Type/priority/size: diagnostics tooling / P1 / L
 - Depends on: LISS-0087, LISS-0094 and LISS-0103
-- Branch: `feature/liss-0104-debug-evidence`; implementation: **none**
+- Branch: `codex/liss-0104-debugger-design` (design); implementation: **none**
 
 ## Acceptance scenarios
 
@@ -41,3 +41,13 @@ provider SDKs and direct UI-to-provider calls are forbidden. Use the
 
 - AIP-0104-001: proposed; L; strong capability review, code assistant per
   bounded diagnostic Slice.
+
+## Phase 0, 2026-12-27: stage-by-stage state observation first
+
+- Proposal: [ADR 0231](../architecture/adr/0231-simulator-stage-observation.md) and the [acceptance specification](../specs/staqex-simulator-stage-observation.md).
+- Dependencies: LISS-0087 and LISS-0094 are complete. LISS-0103 is needed for the reports of Slices B and D, not for this part, so it does not block it.
+- Order: this part of Slice C first; amplitudes and phase next, after their definition; Slices A, B, D and E unchanged.
+
+Found during design, outside this part:
+
+- On the deferred execution path, `Inspect` reached through a `State` binding prints nothing. Seen in `examples/applied/A09_qkd_corridor/main_qkd_corridor.sqx` and `examples/showcase/S01_quantum_disaster_response/main_route_interference.sqx`, which print their tables only on the statement loop.
