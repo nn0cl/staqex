@@ -24,6 +24,7 @@ class EvaluatorContext(Protocol):
     grid_hamiltonians: Mapping[str, Any]
     evolution_provenance: dict[str, Any] | None
     static_register_sizes: Mapping[str, int]
+    observer: Any | None
 
     def _run_foreach(self, joint: Any, stmt: Any) -> Any: ...
 

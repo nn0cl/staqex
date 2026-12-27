@@ -11,6 +11,7 @@ from .runtime.evaluator import Evaluator
 from .stdlib.io_ops import format_marginal_table
 from .cli_arguments import _run_args, _parse_target
 from .cli_io import _print_diags
+from .cli_steps import run_steps
 
 
 def cmd_run(args: argparse.Namespace, *, _compile_args, emit_openqasm3) -> int:
@@ -108,6 +109,9 @@ def cmd_check(args: argparse.Namespace, *, _compile_args) -> int:
 
 
 def cmd_inspect(args: argparse.Namespace, *, _compile_args) -> int:
+    if _parse_target(args.target)[0] == "qpu":
+        print("E_INSPECT_SIMULATOR_ONLY: inspect runs on the simulator", file=sys.stderr)
+        return 1
     compiled = _compile_args(args)
     if compiled.unit is None or any(d.get("code") in HARD_CODES for d in compiled.diagnostics):
         _print_diags(compiled.diagnostics)
@@ -117,6 +121,8 @@ def cmd_inspect(args: argparse.Namespace, *, _compile_args) -> int:
 
     if unit.main is not None:
         unit.main.body.stmts = [s for s in unit.main.body.stmts if not isinstance(s, Measure)]
+    if args.steps:
+        return run_steps(args, compiled)
     buf: TextIO = sys.stdout
     ev = Evaluator(seed=args.seed, inspect_sink=buf)
     result = ev.run_canonical_unit(
