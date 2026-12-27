@@ -1,6 +1,6 @@
 # LISS-0608: running a `.sqx` file by relative path fails the canonical authority check
 
-- Status: implemented; verification results are below. Awaiting review and merge. The plan was approved on 2026-12-26; work resumed on 2026-12-27 after [LISS-0609](LISS-0609-history-guard-redesign.md).
+- Status: done (2026-12-27). Merged into main with [PR #641](https://github.com/nn0cl/staqex/pull/641) (merge commit `6a05de6c`) on the human's instruction, after its three CI checks passed. The plan was approved on 2026-12-26.
 - Priority P1, size S. Feature Path (bug fix). Found 2026-12-26.
 
 ## Problem
@@ -38,3 +38,5 @@ The history tests then in the blocking suite required `compiler/staqex/` to matc
 - At `0b95b047`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, spec verification 161/161, `pytest tests/` 3,126 passed in 6 min 38 s, PR-only trace check passed.
 
 Found outside this Issue: with absolute paths too, `inspect` ends in a traceback for some example files, and so does `run` on `examples/showcase/S01_quantum_disaster_response/protocol/compose.sqx`. Before this fix the relative path stopped earlier, so these were not visible there.
+
+2026-12-27. Process review: no operating-contract deviation or operational problem found.
