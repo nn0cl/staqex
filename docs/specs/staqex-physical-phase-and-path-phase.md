@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed for LISS-0610 under accepted [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md). Awaits plan approval.
+Approved 2026-12-28 and implemented for LISS-0610 under [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md). Scenario 8 also covers the Host parametric QASM route.
 
 ## Acceptance scenarios
 

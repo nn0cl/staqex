@@ -1,9 +1,9 @@
 # LISS-0610: `phase` has no effect on later gates or time evolution
 
-- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28, implementation plan awaits approval. No test or code change.
+- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28. Implementation plan approved and carried out on `codex/liss-0610-phase-design`; awaiting completion approval.
 - Priority P0 (silent wrong result), size L. Architecture Path. Found 2026-12-27 while designing the amplitude display of [LISS-0104](LISS-0104-compiler-simulator-hardware-debugging.md), which it blocks.
 
-## Observed
+## Observed (before the change)
 
 On main `9fe8ccc6`, Python 3.12.6, simulator. `check` reports no hard diagnostic. `phase(a, pi, 1)` shifts only the component with value 1, so on one wire it equals `apply(Z, a)`.
 
@@ -38,7 +38,7 @@ Recommendation: A, with B first if A takes long.
 
 Multi-wire programs, `capply` family, dynamic lane, and whether the QASM export is wrong for reasons other than the phase.
 
-## Implementation plan (awaits approval)
+## Implementation plan (approved 2026-12-28)
 
 Acceptance: [physical phase and path phase](../specs/staqex-physical-phase-and-path-phase.md). One branch, one PR, in Red, Green, Refactor order.
 
@@ -72,3 +72,16 @@ On 2026-12-28, `emit-qasm` succeeds for A02 and A04, which use a value-specific 
 ### Stop conditions
 
 Return for a decision if another existing expectation changes, or if a consumer outside this plan needs a new behavior.
+
+## Result
+
+- Red: 18 of 21 tests failed; the other three described unchanged behavior. Green: all passed, after adding one test for the Host parametric QASM route, which emits from the compiled QPU IR and bypasses the source rejection.
+- Existing tests changed exactly as listed. Specification verification returned to 161 of 161.
+- `phase` also reaches later gates through the pipe form and on an entangled pair.
+
+## Known limits
+
+- QASM rejection scans the whole linked program, so an unused function with a value-specific `phase` also blocks emission.
+- `interfer` does not trace a `phase` result through later bindings or function returns.
+- `runtime/joint.py` and `runtime/evaluation/calls.py` were already over the 300-line guide; this change adds a few lines and does not split them.
+- Found during checks and also present on main `9fe8ccc6`: a gate applied to a parameter and bound to a name inside a function, then returned, has no effect on the caller. `return apply(Z, x)` works; `State y = apply(Z, x)` then `return y` does not. Not part of this Issue.

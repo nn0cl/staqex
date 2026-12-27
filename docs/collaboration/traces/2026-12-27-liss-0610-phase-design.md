@@ -22,7 +22,7 @@
 ## Adjudicator Decisions
 
 - 2026-12-27: design a correction of the meaning rather than only reject.
-- 2026-12-28: ADR 0232 accepted. The implementation plan in LISS-0610 is not yet approved.
+- 2026-12-28: ADR 0232 accepted. The implementation plan in LISS-0610 was then approved, and Red, Green and Refactor were carried out.
 
 ## Verification
 
@@ -38,4 +38,4 @@
 
 ## Next Safe Action
 
-- Ask for approval of the implementation plan in LISS-0610. No tests or code before that.
+- Ask for completion approval, then push and open the PR.
