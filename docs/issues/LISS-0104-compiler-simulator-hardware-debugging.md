@@ -10,7 +10,7 @@
 - Status/phase: **proposed** / `phase-0-design`; first part of Slice C approved on 2026-12-27
 - Type/priority/size: diagnostics tooling / P1 / L
 - Depends on: LISS-0087, LISS-0094 and LISS-0103
-- Branch: `codex/liss-0104-debugger-design` (design); implementation: **none**
+- Branch: `codex/liss-0104-debugger-design` (design); implementation: first part of Slice C
 
 ## Acceptance scenarios
 
@@ -51,3 +51,16 @@ provider SDKs and direct UI-to-provider calls are forbidden. Use the
 Found during design, outside this part:
 
 - On the deferred execution path, `Inspect` reached through a `State` binding prints nothing. Seen in `examples/applied/A09_qkd_corridor/main_qkd_corridor.sqx` and `examples/showcase/S01_quantum_disaster_response/main_route_interference.sqx`, which print their tables only on the statement loop.
+
+## Implementation of the first part of Slice C, 2026-12-27
+
+`inspect --steps` is implemented. Red: 7 of 8 tests failed, the eighth being the unchanged-behavior check. Green: 8 passed.
+
+Over the `.sqx` files under `examples/`, the terminal distribution with and without the observer was the same for all 43 runnable files, and `--steps` ended without a traceback in every case and wrote no files. Five files on which plain `inspect` ends in a traceback complete with `--steps`; plain `inspect` is unchanged.
+
+### Review (same context)
+
+- `execution.py` grows from 494 to 497 lines. It was retained without a split on 2026-12-26; the new logic is in `stage_observation.py`.
+- Gaps: the source line shown is the first line of a statement; `dynamic_qpu` and `foreach` blocks are observed once, as a whole; amplitudes and phase are not shown.
+- For the human reviewer: the observer switches off the deferred and plan-specific paths (`orchestration.py`, `execution.py`), so observation does not exercise the path a normal run takes.
+

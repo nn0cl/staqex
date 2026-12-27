@@ -27,6 +27,7 @@ from .context import EvaluatorContext
 from .errors import KernelError
 from ..joint import Joint
 from .operators import resolve_operator
+from .stage_observation import observed_statements
 from .values import evaluate_value
 
 
@@ -174,7 +175,7 @@ def execute_legacy_ast_body(
 
     stmts = unit.main.body.stmts
     interproc_trace = context._main_interproc_trace_eligible(stmts)
-    if context._main_deferred_eligible(stmts):
+    if context.observer is None and context._main_deferred_eligible(stmts):
         joint, measure_result, measurement_kind, deferred_binds_applied = (
             context._run_deferred_state_binds(
                 joint,
@@ -201,7 +202,9 @@ def execute_legacy_ast_body(
             data_parallel_workers=context.data_parallel_workers,
         )
 
-    for stmt_i, stmt in enumerate(stmts):
+    for stmt_i, stmt in enumerate(
+        observed_statements(context, stmts, lambda: joint)
+    ):
         if isinstance(stmt, ReturnStmt):
             raise KernelError("`main` cannot return; use terminal `measure`")
         if isinstance(stmt, DynamicQpuStmt):

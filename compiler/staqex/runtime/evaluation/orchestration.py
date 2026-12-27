@@ -38,6 +38,9 @@ def dispatch_runtime_plan(
 ) -> Any:
     """Select a runtime-plan family without taking ownership of its state."""
 
+    # ADR 0231: only the statement loop has a state after each statement.
+    if context.observer is not None:
+        return context._run_legacy_ast_body(unit, stdout=stdout)
     family_handlers = {
         "evolution": execute_evolution_plan,
         "control_mixture": execute_control_mixture_plan,

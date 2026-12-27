@@ -175,6 +175,10 @@ def build_parser() -> argparse.ArgumentParser:
     pi = sub.add_parser("inspect", help="non-destructive joint dump (no sample)")
     add_src(pi)
     pi.add_argument("--dag", action="store_true", help="also print DOT DAG")
+    pi.add_argument(
+        "--steps", action="store_true", help="print the state after each statement"
+    )
+    _add_target(pi)
     pi.set_defaults(func=cmd_inspect)
 
     pd = sub.add_parser("dag", help="lower AST to computation DAG IR")

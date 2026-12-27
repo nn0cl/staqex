@@ -6,7 +6,7 @@ Accepted for LISS-0104 Slice C (first part) on 2026-12-27.
 
 ## Scope
 
-`python3 -m compiler.staqex inspect <file> --steps [--seed N]` prints, after each top-level statement of `main`, the statement's source line and the marginal distribution of each live quantum coordinate.
+`python3 -m compiler.staqex inspect <file> --steps [--seed N]` prints, after each top-level statement of `main` before the terminal `Measure`, the statement's source line and the marginal distribution of each live quantum coordinate.
 
 Out of scope: stepping into functions, breakpoints or an interactive session, amplitudes and phase, mixed (`DensityState`) contents, QPU targets, result reports, and any new source syntax.
 

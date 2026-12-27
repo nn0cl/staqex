@@ -11,6 +11,7 @@ from fractions import Fraction
 from typing import TYPE_CHECKING, Any, Callable, Mapping, MutableMapping, TextIO
 
 if TYPE_CHECKING:
+    from ..stage_observation_port import ExecutionObserverPort
     from ..scientific_semantic_ir import ScientificSemanticIR
 
 from ..continuous_field import (
@@ -282,6 +283,7 @@ class Evaluator:
         data_parallel_workers: int = 1,
         host_input: HostInputPort | None = None,
         continuous_field: ContinuousFieldPort | None = None,
+        observer: ExecutionObserverPort | None = None,
     ) -> None:
         # ADR 0170: entropy comes from RngPort; StdlibRngAdapter owns Random.
         if rng_port is not None:
@@ -303,6 +305,8 @@ class Evaluator:
         self.host_input = host_input
         # ADR 0204: optional Continuous-field Host injection port.
         self.continuous_field = continuous_field
+        # ADR 0231: optional observation between statements of `main`.
+        self.observer = observer
         self.data_parallel_workers = max(1, int(data_parallel_workers))
         self.operators: dict[str, Any] = {}
         # Typed second-quantized locals (FermionOperator/BosonOperator/...)
