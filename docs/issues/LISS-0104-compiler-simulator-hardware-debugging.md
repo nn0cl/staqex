@@ -58,6 +58,8 @@ Found during design, outside this part:
 
 Over the `.sqx` files under `examples/`, the terminal distribution with and without the observer was the same for all 43 runnable files, and `--steps` ended without a traceback in every case and wrote no files. Five files on which plain `inspect` ends in a traceback complete with `--steps`; plain `inspect` is unchanged.
 
+At `6caa5b0c`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, spec verification 161/161, `pytest tests/` 3,134 passed in 6 min 39 s, PR-only trace check passed.
+
 ### Review (same context)
 
 - `execution.py` grows from 494 to 497 lines. It was retained without a split on 2026-12-26; the new logic is in `stage_observation.py`.
