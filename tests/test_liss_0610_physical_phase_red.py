@@ -8,6 +8,7 @@ import pytest
 
 from compiler.staqex.backend.qasm.emitter import QASM3Emitter
 from compiler.staqex.compilation.entrypoints import compile_source
+from compiler.staqex.host import prepare_parametric_qasm
 from compiler.staqex.run import run_source
 
 
@@ -180,3 +181,14 @@ def test_qasm_still_emits_a_whole_state_phase() -> None:
 
     assert result.ok, result.notes
     assert result.qasm
+
+
+def test_host_parametric_qasm_rejects_a_value_specific_phase() -> None:
+    compiled = compile_source(
+        _program("State a = |+>\nState a = phase(a, pi, 1)\nMeasure a")
+    )
+
+    qasm, diagnostics = prepare_parametric_qasm(compiled)
+
+    assert qasm is None
+    assert [d["code"] for d in diagnostics] == ["QASM_VALUE_PHASE_UNSUPPORTED"]

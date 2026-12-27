@@ -322,8 +322,20 @@ class Joint:
             ]
         )
 
-    def phase_copy(self, src: str, dest: str, theta: float, only: Any | None = None) -> Joint:
-        """Copy src→dest; attach e^{iθ} as dest's coordinate phase.
+    def phase_copy(
+        self,
+        src: str,
+        dest: str,
+        theta: float,
+        only: Any | None = None,
+        *,
+        path: bool = False,
+    ) -> Joint:
+        """Copy src→dest and apply e^{iθ} (ADR 0232).
+
+        By default the factor multiplies the shared amplitude (a physical
+        phase). With `path`, it is kept as dest's coordinate phase, which only
+        `interfer` may read.
 
         If `only` is set, apply the phase solely when src's value equals `only`
         (Grover-style oracle mark); other values keep phase 1.
@@ -348,14 +360,11 @@ class Joint:
                 and float(val) == float(only)
             ):
                 mark = True
-            if mark:
-                ph[dest] = src_ph * factor
-            else:
-                ph[dest] = src_ph
+            ph[dest] = src_ph * factor if mark and path else src_ph
             out.append(
                 World(
                     assign={**w.assign, dest: val},
-                    amp=w.amp,
+                    amp=w.amp * factor if mark and not path else w.amp,
                     coord_phase=ph,
                 )
             )

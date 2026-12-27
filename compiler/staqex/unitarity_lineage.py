@@ -22,6 +22,7 @@ _QUANTUM_OPS = frozenset(
         "hadamard",
         "cnot",
         "phase",
+        "path_phase",
         "grover_diffuse",
         "diffuse",
         "interfer",
@@ -118,7 +119,7 @@ def _expr_is_quantum(
             return False
         if op == "occupation":
             return False
-        if not strict_mode and op in {"phase", "grover_diffuse"}:
+        if not strict_mode and op in {"phase", "path_phase", "grover_diffuse"}:
             return True
         return any(
             _expr_is_quantum(a, quantum, strict_mode=strict_mode) for a in expr.args

@@ -281,17 +281,19 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
         ]
         return Joint(worlds=_coalesce(out))
 
-    if op == "phase":
-        # phase(src, theta) or phase(src, theta, only_value)
+    if op in {"phase", "path_phase"}:
+        # phase(src, theta[, only_value]); path_phase takes the same arguments
         # ADR 0060: θ / only resolve against scalars ∪ objects ∪ assign
         if len(expr.args) < 2 or not isinstance(expr.args[0], Var):
-            raise KernelError("phase requires (src, theta[, only])")
+            raise KernelError(f"{op} requires (src, theta[, only])")
         src = expr.args[0].name
         theta = float(evaluate_value(context, expr.args[1], {}))
         only = None
         if len(expr.args) >= 3:
             only = evaluate_value(context, expr.args[2], {})
-        return joint.phase_copy(src, name, theta, only=only)
+        return joint.phase_copy(
+            src, name, theta, only=only, path=op == "path_phase"
+        )
 
     if op in {"grover_diffuse", "diffuse"}:
         # grover_diffuse(src) — Grover inversion about mean

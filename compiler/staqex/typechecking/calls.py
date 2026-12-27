@@ -182,10 +182,10 @@ def _legacy_infer_call(self, expr: Call) -> Ty:
                 if len(expr.args) != len(method.params):
                     self.diagnostics.append({'code': 'FUNCTION_ARITY_ERROR', 'line': expr.span.line, 'col': expr.span.col, 'message': f'`{method.name}` expects {len(method.params)} args, got {len(expr.args)}'})
                 return self._ty_from_ref(method.return_type)
-    if op_name == 'phase' and len(expr.args) >= 2:
+    if op_name in {'phase', 'path_phase'} and len(expr.args) >= 2:
         th = self._infer(expr.args[1])
         if not th.dim.is_dimensionless():
-            self.diagnostics.append({'code': 'DIMENSION_MISMATCH_ERROR', 'line': expr.span.line, 'col': expr.span.col, 'message': f'`phase` angle must be dimensionless, got {th.dim}'})
+            self.diagnostics.append({'code': 'DIMENSION_MISMATCH_ERROR', 'line': expr.span.line, 'col': expr.span.col, 'message': f'`{op_name}` angle must be dimensionless, got {th.dim}'})
         if expr.args:
             return self._infer(expr.args[0])
     if op_name == 'Dirac' and expr.args:

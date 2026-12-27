@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 from ...ast_nodes import Call, EvolveExpr, FunDecl, StateBind, Var
+from ...phase_checks import (
+    QASM_VALUE_PHASE_MESSAGE,
+    QASM_VALUE_PHASE_UNSUPPORTED,
+    has_value_specific_phase,
+)
 from ...resource_enforcement import enforce_optional_budget
 from .lower import qudit_capability_reject
 from .topology import grid
@@ -51,6 +56,13 @@ def _budget_rejection(unit, resource_profile, resource_estimate):
 def _source_rejection(unit, main_body, user_fn_names):
     from .emitter import EmitResult
 
+    if has_value_specific_phase(unit):
+        return EmitResult(
+            qasm="",
+            notes=[f"{QASM_VALUE_PHASE_UNSUPPORTED}: {QASM_VALUE_PHASE_MESSAGE}"],
+            ok=False,
+            circuit=_empty_rejection_circuit(QASM_VALUE_PHASE_UNSUPPORTED),
+        )
     user_fn_returns = {
         declaration.name: declaration.return_type.name
         for declaration in getattr(unit, "decls", ())
