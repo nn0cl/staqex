@@ -53,6 +53,40 @@ def test_evolve_repeats_on_the_same_wire() -> None:
     assert _measured(body) == {0}
 
 
+_FLIP = "fn flip(q: State) -> State {\n return apply(Z, q)\n }\n"
+
+
+@pytest.mark.parametrize(
+    ("times", "body", "expected"),
+    [
+        (1, "flip(a)", 1),
+        (2, "flip(a)", 0),
+        (2, "let k = 1\n apply(Z, a)", 0),
+    ],
+    ids=["fn_once", "fn_twice", "let_then_gate"],
+)
+def test_evolve_call_bodies_take_the_seed_wire(times, body, expected) -> None:
+    source = (
+        f"{_FLIP if 'flip' in body else ''}fn main() -> Unit {{\n State a = |+>\n"
+        f" State b = Evolve a times {times} {{\n {body}\n }}\n"
+        " State b = apply(H, b)\n Measure b tracing_out a\n}\n"
+    )
+    values = set()
+    for seed in _SEEDS:
+        result = run_source(source, seed=seed, stdout=io.StringIO())
+        assert result.compile_ok, result.diagnostics
+        values.add(result.eval.measure.value)
+    assert values == {expected}
+
+
+def test_evolve_keeps_a_seed_its_gate_does_not_touch() -> None:
+    body = (
+        "State a = |1>\n State o = |0>\n State b = Evolve a times 2 {\n"
+        " apply(X, o)\n }\n Measure a tracing_out b, o"
+    )
+    assert _measured(body) == {1}
+
+
 def test_path_phase_still_makes_a_second_path() -> None:
     body = (
         "State x = |+>\n State y = path_phase(x, 3.141592653589793)\n"

@@ -13,7 +13,7 @@ from ...ast_nodes import Call, Expr, Var
 from ..joint import Joint
 from .context import EvaluatorContext
 from .errors import KernelError
-from .frame_moves import rename_coords
+from .frame_moves import moves_arguments, rename_coords
 from .liveness import joint_coord_names
 
 
@@ -43,27 +43,33 @@ _GATE_CALLS = {
 
 
 def movable_seeds(
-    joint: Joint, seeds: list[Expr], body: Any
+    context: EvaluatorContext, joint: Joint, seeds: list[Expr], body: Any
 ) -> list[str] | None:
-    """Seed coordinates a gate body takes over, or None to borrow them.
+    """Seed coordinates the body's result takes over, or None to borrow them.
 
-    Arithmetic bodies borrow their seeds, which stay readable (ADR 0142).
+    A gate or State-returning call on a seed takes it. Arithmetic bodies
+    borrow their seeds, which stay readable (ADR 0142).
     """
     result = body.result if body is not None else None
-    gate = (
-        isinstance(result, Call)
-        and isinstance(result.callee, Var)
-        and result.callee.name in _GATE_CALLS
-        and not body.lets
-    )
-    if not gate or joint.is_vacuum():
+    if joint.is_vacuum() or not _is_taking_call(context, result):
         return None
     if not all(isinstance(seed, Var) for seed in seeds):
         return None
     sources = [seed.name for seed in seeds]
     if len(set(sources)) != len(sources):
         return None
+    if not {arg.name for arg in result.args if isinstance(arg, Var)} & set(sources):
+        return None
     return sources if set(sources) <= joint_coord_names(joint) else None
+
+
+def _is_taking_call(context: EvaluatorContext, expr: Any) -> bool:
+    if not (isinstance(expr, Call) and isinstance(expr.callee, Var)):
+        return False
+    fun = context._function_environment().get(expr.callee.name)
+    if fun is not None:
+        return moves_arguments(fun)
+    return expr.callee.name in _GATE_CALLS
 
 
 def take_wires(

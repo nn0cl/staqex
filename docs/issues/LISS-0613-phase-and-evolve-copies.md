@@ -1,7 +1,7 @@
 # LISS-0613: `phase` and `Evolve` results copy the coordinate
 
-- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended options.
-- Phase: phase-2-green (awaiting a decision on the Evolve rule). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: review (implementation complete; not pushed or merged). Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended options.
+- Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0613-phase-project-copies` (LISS-0612 plus a local merge of `codex/liss-0610-phase-design` at `8494615d`).
 - Depends on: LISS-0610, LISS-0611, LISS-0612, all unmerged. The Adjudicator approved starting on the stacked branch on 2026-12-28.
 - Related decisions: ADR 0168, ADR 0232.
@@ -92,3 +92,17 @@ Rebinding the same name is unchanged and correct. Both new-name results were alr
 Implemented and awaiting approval: seeds move only when the body is a single gate call (`apply`, `hadamard`, `phase`, `cnot` and the other LISS-0612 operations) with no `let`. This matches the LISS-0612 rule that gates take a wire and arithmetic borrows. A body with a `let` followed by a gate still copies.
 
 Trial result: `pytest tests/` 3,193 passed, spec verification 161/161. The only `examples/` difference from the stacked base is that A02 `inspect` no longer lists `route` after `phase` takes its wire.
+
+## Result (2026-12-28)
+
+The Adjudicator approved the narrower gate-body rule. Before closing, two more cases were found and fixed, each with a test written first:
+
+- A `State`-returning `fn` call body failed at `times 2` with a moved-read error. LISS-0611 introduced this for a new result name (main was random there), so **LISS-0611 and LISS-0612 should merge together with this Issue**.
+- The first gate-body implementation also moved seeds the gate never touched.
+
+The final rule extends the approved one in two ways: `fn` calls count like gates, and a `let` before the call no longer disables it (with the `let` restriction, `times 2` failed with a moved-read error).
+
+Known gaps:
+
+- A gate or `fn` call bound by `let` inside the body (`let x = apply(Z, a)` then `x`) is not covered; under a new result name, `times 2` or more fails with a moved-read error where main was random.
+- `project` is unchanged.

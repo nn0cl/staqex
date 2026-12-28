@@ -135,7 +135,7 @@ def bind_evolve(
             init[name] = lambda a, s=seed: evaluate_value(context, s, a)
     # The body names the seeds, so iterate on the seed wires and hand them
     # to the result names once, after the last step (LISS-0613).
-    results, sources = names, movable_seeds(joint, expr.seeds, expr.body)
+    results, sources = names, movable_seeds(context, joint, expr.seeds, expr.body)
     if sources is None:
         joint = joint.bind_multi(init)
     else:

@@ -20,6 +20,12 @@ Feature: binding phase or Evolve to a new name does not change its physics
     When H is applied and it is measured while tracing out the seed
     Then the value is 0
 
+  Scenario: which Evolve seeds move
+    Given an Evolve block whose result is a gate or State-returning fn call on a seed
+    Then the result takes the seed's wire
+    And a body whose result is arithmetic, or a call that does not touch the seed,
+      leaves the seed readable
+
   Scenario: path_phase still makes a second path
     Given path_phase of pi on a State in |+>
     When the source and the result are combined by interfer
