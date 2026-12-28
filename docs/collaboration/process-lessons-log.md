@@ -1247,4 +1247,4 @@ Record meta-level patterns only. No session transcripts.
 - Pattern: a pull request was merged while the Issue status still described the state before commit and CI, and while a follow-up marked "decide before merge" was undecided. Mentioning the open item and then merging did not settle it.
 - What later design or implementation must do: before merging, confirm that the Issue and work-plan status describe the change being merged, and search the review records for items due before merge. Put each undecided one to the human as a question and wait for the answer.
 - Source issue or work plan: LISS-0607 / WP-0177
-- Status: open; apply at the next pre-merge check.
+- Status: applied before merging PR #644 (LISS-0610): the Issue status was updated first, and no item was due before the merge.

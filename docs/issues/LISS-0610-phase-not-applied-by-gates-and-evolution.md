@@ -1,6 +1,6 @@
 # LISS-0610: `phase` has no effect on later gates or time evolution
 
-- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28. Implementation plan approved and carried out on `codex/liss-0610-phase-design`; completion approved 2026-12-28, delivered by [PR #644](https://github.com/nn0cl/staqex/pull/644) (merge after CI passes).
+- Status: done (2026-12-28). Merged into main with [PR #644](https://github.com/nn0cl/staqex/pull/644) (merge commit `4f7f27db`) on the human's instruction, after its three CI checks passed. [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md), the implementation plan and completion were approved on 2026-12-28.
 - Priority P0 (silent wrong result), size L. Architecture Path. Found 2026-12-27 while designing the amplitude display of [LISS-0104](LISS-0104-compiler-simulator-hardware-debugging.md), which it blocks.
 
 ## Observed (before the change)
@@ -85,3 +85,7 @@ Return for a decision if another existing expectation changes, or if a consumer 
 - `interfer` does not trace a `phase` result through later bindings or function returns.
 - `runtime/joint.py` and `runtime/evaluation/calls.py` were already over the 300-line guide; this change adds a few lines and does not split them.
 - Found during checks and also present on main `9fe8ccc6`: calling a `fn` on a state can lose its phase, including a physical `phase`, and give a wrong distribution. An earlier version of this line said `return apply(Z, x)` works; it does so only when the result reuses the argument's name. Tracked as LISS-0611. Not part of this Issue.
+
+## Completion
+
+2026-12-28. Process review: no operating-contract deviation or operational problem found.
