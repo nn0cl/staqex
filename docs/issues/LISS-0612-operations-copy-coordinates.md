@@ -1,7 +1,7 @@
 # LISS-0612: State operations bound to a new name copy the coordinate
 
-- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
-- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: blocked (scope decision needed). Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
+- Phase: phase-2-green (partial). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0612-operation-coordinate-moves`, stacked on LISS-0611.
 - Depends on: LISS-0611 (uses its `rename_coords` and moved-read check). Related: LISS-0610 (`phase_copy`).
 - Related decision: ADR 0168 (DEC-0002).
@@ -74,3 +74,14 @@ Findings from the probes:
 - `check` does not treat an `Evolve` seed under another name as consumed, unlike the plan assumed. `Evolve` seeds are therefore not in the tests or the planned change; decide separately.
 - `check` consumes `cnot` controls and the other wire of a two-wire `apply`, so those can no longer be measured. They stay as coordinates, as approved.
 - A two-wire `apply` bound to one name has the defect (confirmed with `X[0] * X[1]`).
+
+## Phase 2: stopped on a wrong assumption (2026-12-28)
+
+The plan assumed that no existing program reads a source after these operations. Two operations break it:
+
+- `phase`: `phase(x, theta)` followed by `interfer(x, y)` uses the copy as a second path (`examples/basics/B05_phase_interference`, `tests/test_interference_prune_mvp_red.py`). LISS-0610 gives this use its own name, `path_phase`, and makes `phase` physical.
+- `project`: `examples/basics/B19_constrained_selection` reads `psi_0` twice and then calls `trace_out(psi_0)`.
+
+With `phase` and `project` unchanged: `pytest tests/` 3,165 passed, 3 failed (the three LISS-0612 tests for those two operations); spec verification 161/161; `examples/` differ only in B16 rounding and in A02 `inspect`, which no longer lists `marked` after `grover_diffuse` takes its wire.
+
+Proposed: remove `phase` and `project` from this Issue and its tests; handle `phase` after LISS-0610 merges and `project` separately. Not yet approved; no test was changed.

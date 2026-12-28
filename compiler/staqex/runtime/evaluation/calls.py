@@ -20,6 +20,7 @@ from ...stdlib import math_ops
 from ..quantum_ops import cnot_bit, expect_pauli, expect_zz
 from ..unitaries import apply_unitary_on_wires, hadamard, shift_position
 from .values import evaluate_value
+from .wire_moves import take_wire
 
 
 def _is_named_type(value: Any, type_name: str) -> bool:
@@ -299,7 +300,8 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
         # grover_diffuse(src) — Grover inversion about mean
         if len(expr.args) != 1 or not isinstance(expr.args[0], Var):
             raise KernelError("grover_diffuse requires (src)")
-        return joint.diffuse_copy(expr.args[0].name, name)
+        joint = take_wire(context, joint, expr.args[0].name, name)
+        return joint.diffuse_copy(name, name)
 
     if op == "cis":
         # cis(theta): unit |0⟩ with amplitude e^{iθ}
@@ -316,6 +318,10 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
             raise KernelError("cnot args must be state variables")
         ctrl_n = expr.args[0].name
         tgt_n = expr.args[1].name
+        # The result takes the target wire; a control stays entangled.
+        if name != ctrl_n:
+            joint = take_wire(context, joint, tgt_n, name)
+            tgt_n = name
         return joint.bind_pushforward(
             name, lambda a: cnot_bit(a[ctrl_n], a[tgt_n])
         )
@@ -362,9 +368,7 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
             updated = apply_unitary_on_wires(joint, [wire], hadamard())
         except ValueError as e:
             raise KernelError(str(e)) from e
-        if name == wire:
-            return updated
-        return updated.bind_pushforward(name, lambda a, w=wire: a[w])
+        return take_wire(context, updated, wire, name)
 
     if op in {"walk_shift", "shift"}:
         # walk_shift(coin, pos) — DTQW conditional translation
@@ -374,6 +378,10 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
             raise KernelError("walk_shift args must be state variables")
         coin_n = expr.args[0].name
         pos_n = expr.args[1].name
+        # The result takes the position wire; the coin stays.
+        if name != coin_n:
+            joint = take_wire(context, joint, pos_n, name)
+            pos_n = name
         return joint.bind_pushforward(
             name, lambda a: shift_position(a[coin_n], a[pos_n])
         )
