@@ -66,3 +66,8 @@ At `6caa5b0c`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, sp
 - Gaps: the source line shown is the first line of a statement; `dynamic_qpu` and `foreach` blocks are observed once, as a whole; amplitudes and phase are not shown.
 - For the human reviewer: the observer switches off the deferred and plan-specific paths (`orchestration.py`, `execution.py`), so observation does not exercise the path a normal run takes.
 
+## Phase 0, 2026-12-28: amplitude observation
+
+- Proposal: [ADR 0233](../architecture/adr/0233-observed-amplitudes.md) and the [acceptance specification](../specs/staqex-simulator-amplitude-observation.md).
+- Depends on LISS-0610 (done) and on LISS-0611 to LISS-0613 reaching `main`. Related defect: [LISS-0614](LISS-0614-discard-of-entangled-coordinate.md); the display does not depend on its fix.
+- Implementation plan after approval: Red for the nine scenarios; then a flag for an inexact reduction, an amplitude field on the observation port, the printer and the option.
