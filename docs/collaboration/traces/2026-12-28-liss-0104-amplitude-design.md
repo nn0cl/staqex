@@ -11,7 +11,8 @@
 
 - Included: LISS-0104; ADR 0231 and its specification; `cli_steps.py`, `stage_observation.py`, `joint.py`; the `joint.py` change on `claude/liss-0613-phase-project-copies`.
 - Omitted: provider adapters, dynamic lane, density-matrix internals.
-- Open decisions: ADR 0233 and the specification; LISS-0614.
+- 2026-12-28: ADR 0233 and the specification approved by the Adjudicator.
+- Open decisions: implementation approval; LISS-0614.
 
 ## Routing
 
@@ -31,4 +32,4 @@
 
 ## Next Safe Action
 
-- Ask for approval of ADR 0233 and the specification. Implementation waits for LISS-0611 to LISS-0613 on `main`.
+- After LISS-0611 to LISS-0613 reach `main`, ask for approval of the implementation plan.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-12-28.
+Accepted by the Adjudicator on 2026-12-28 with the specification. Implementation is not approved yet.
 
 ## Context
 

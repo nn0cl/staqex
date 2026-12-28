@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed 2026-12-28 for LISS-0104 Slice C, under [ADR 0233](../architecture/adr/0233-observed-amplitudes.md). It extends [stage observation](staqex-simulator-stage-observation.md).
+Approved 2026-12-28 (not yet implemented) for LISS-0104 Slice C, under [ADR 0233](../architecture/adr/0233-observed-amplitudes.md). It extends [stage observation](staqex-simulator-stage-observation.md).
 
 ## Scope
 

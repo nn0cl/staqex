@@ -100,7 +100,7 @@ See `docs/collaboration/project-conventions.md`.
 - [`adr/0230-historical-evidence-is-verified-at-pinned-commits.md`](adr/0230-historical-evidence-is-verified-at-pinned-commits.md)
 - [`adr/0231-simulator-stage-observation.md`](adr/0231-simulator-stage-observation.md)
 - [`adr/0232-phase-is-a-physical-phase.md`](adr/0232-phase-is-a-physical-phase.md) (Accepted)
-- [`adr/0233-observed-amplitudes.md`](adr/0233-observed-amplitudes.md) (Proposed)
+- [`adr/0233-observed-amplitudes.md`](adr/0233-observed-amplitudes.md) (Accepted)
 
 ## Remaining Technology Evaluation
 
