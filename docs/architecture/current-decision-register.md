@@ -34,6 +34,8 @@ authoritative until the migration register is accepted.
 - `phase` is a physical phase of the state; `path_phase` is a relative phase of
   a branch value, read only by `interfer`
   ([`ADR 0232`](adr/0232-phase-is-a-physical-phase.md)).
+- Observed amplitudes are shown only while the stored state is exact (accepted,
+  not implemented; [`ADR 0233`](adr/0233-observed-amplitudes.md)).
 
 ## Runtime and external boundaries
 
