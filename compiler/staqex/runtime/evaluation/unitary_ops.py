@@ -5,6 +5,7 @@ from __future__ import annotations
 from ...ast_nodes import Call, Expr, Var
 from .context import EvaluatorContext
 from .errors import KernelError
+from .frame_moves import reject_moved_reads
 from ..joint import Joint
 from .values import evaluate_value
 
@@ -15,6 +16,7 @@ def bind_apply_multi(
     """apply(U, w…) rebound as ``state (n…) = apply(U, w…)`` (LISS-0228)."""
     from ..unitaries import apply_unitary_on_wires
 
+    reject_moved_reads(context, joint, expr)
     u_expr = expr.args[0]
     wires = [a.name for a in expr.args[1:]]  # type: ignore[union-attr]
     # LISS-0112 Slice B / LISS-0239: bare Identity is a no-op on any

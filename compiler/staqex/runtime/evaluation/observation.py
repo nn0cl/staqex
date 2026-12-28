@@ -13,6 +13,7 @@ from ..joint import EPS, Joint, sample_from_marginal
 from ..lindblad import evolve_lindblad
 from ..matrix import Matrix
 from ..mixed_state import DensityStateValue, density_from_call, matrix_from_list
+from .frame_moves import reject_moved_reads
 from .liveness import expr_free_vars as _expr_free_vars
 from .liveness import expr_has_inspect as _expr_has_inspect
 from .observation_deferred import _prepare_first_family_context, _run_deferred_state_binds
@@ -138,6 +139,7 @@ def _measure(
     sink: str | None,
     stdout: TextIO | None,
 ) -> Any:
+    reject_moved_reads(context, joint, expr)
     marginal = context._expr_marginal(joint, expr)
     if not marginal:
         text = ""  # vacuum: no sample

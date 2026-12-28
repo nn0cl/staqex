@@ -9,6 +9,7 @@ from ...ast_nodes import AssignStmt, Call, Measure, OpVar, ReturnStmt, Snapshot,
 from ..joint import Joint
 from .context import EvaluatorContext
 from .errors import KernelError
+from .frame_moves import bind_argument, enter_frame, leave_frame, move_result
 from .liveness import joint_coord_names, trace_out_dead_fn_locals
 
 
@@ -215,35 +216,30 @@ def bind_user_function(
             raise KernelError(
                 f"`{fun.name}` expects {len(fun.params)} args, got {len(expr.args)}"
             )
-        pre_live = joint_coord_names(joint)
         saved_operators = dict(context._operator_environment())
-        # Bind arguments onto parameter coordinates
-        for param, arg in zip(fun.params, expr.args):
+        # Bind arguments to temporaries in the caller's scope, then enter.
+        staged: list[tuple[str, str]] = []
+        moved: set[str] = set()
+        for index, (param, arg) in enumerate(zip(fun.params, expr.args)):
             if param.ty is not None and param.ty.name == "Operator":
                 context._operator_environment()[param.name] = context._resolve_operator( arg)
                 continue
-            if isinstance(arg, Var) and arg.name == param.name:
-                continue
-            if isinstance(arg, Var):
-                src = arg.name
-                try:
-                    joint = joint.bind_pushforward(
-                        param.name, lambda a, s=src: a[s]
-                    )
-                except KeyError as exc:
-                    raise KernelError(
-                        f"RUNTIME_ERROR: unbound coordinate `{src}` while "
-                        f"binding parameter `{param.name}` of `{fun.name}`"
-                    ) from exc
-            else:
-                # ADR 0130: KetLit / Dirac / nested State-forming exprs.
-                joint = context._bind(
-                    joint,
-                    param.name,
-                    arg,
-                    logs=logs,
-                    inspect_out=inspect_out,
-                )
+            joint, binding = bind_argument(
+                context, joint, index, param, arg, fun, moved,
+                logs=logs, inspect_out=inspect_out,
+            )
+            if binding is not None:
+                staged.append(binding)
+        joint, stashed = enter_frame(joint, staged, joint_coord_names(joint))
+        caller_moved = context._moved_coordinates | moved
+        context._moved_coordinates = set()
+
+        def finish(result: Joint, results: list[str]) -> Joint:
+            result = trace_out_dead_fn_locals(result, stashed, results)
+            result = leave_frame(result, stashed, results)
+            context._moved_coordinates = caller_moved - set(results)
+            _restore_operators(context, saved_operators)
+            return result
 
         for stmt in fun.body.stmts:
             if isinstance(stmt, Measure):
@@ -286,9 +282,7 @@ def bind_user_function(
             if len(names) == 0:
                 # A result with no destination is still evaluated for its
                 # state-preserving transform, but has no visible coordinate.
-                result_joint = trace_out_dead_fn_locals(joint, pre_live, names)
-                _restore_operators(context, saved_operators)
-                return result_joint
+                return finish(joint, names)
             # Operator-returning functions bind their result in the operator
             # environment, not as a Joint coordinate.  A library function
             # commonly ends with `return local_operator`; routing that
@@ -301,46 +295,38 @@ def bind_user_function(
                 and isinstance(fun.body.result, (Var, OpVar))
                 and fun.body.result.name in context._operator_environment()
             ):
-                context._operator_environment()[names[0]] = context._operator_environment()[fun.body.result.name]
-                returned_operator = context._operator_environment()[names[0]]
-                _restore_operators(context, saved_operators)
+                returned_operator = context._operator_environment()[fun.body.result.name]
+                joint = finish(joint, [])
                 context._operator_environment()[names[0]] = returned_operator
                 return joint
-            result_joint = context._bind_names(
-                joint,
-                names,
-                fun.body.result,
-                logs=logs,
-                inspect_out=inspect_out,
-            )
+            result_joint = move_result(joint, names, fun.body.result)
+            if result_joint is None:
+                result_joint = context._bind_names(
+                    joint,
+                    names,
+                    fun.body.result,
+                    logs=logs,
+                    inspect_out=inspect_out,
+                )
             if "Uncompute" in fun.effects:
                 for n in names:
                     context._require_uncompute_zero(result_joint, n)
-            result_joint = trace_out_dead_fn_locals(result_joint, pre_live, names)
-            _restore_operators(context, saved_operators)
-            return result_joint
+            return finish(result_joint, names)
 
         # Legacy state-transformer path: project parameter coordinates into
         # the caller's bind names when no explicit result expression exists.
         if len(names) == 0:
-            result_joint = trace_out_dead_fn_locals(joint, pre_live, names)
-            _restore_operators(context, saved_operators)
-            return result_joint
+            return finish(joint, names)
         if len(names) == len(fun.params):
             updates = {
                 n: (lambda a, p=p.name: a[p])
                 for n, p in zip(names, fun.params)
             }
-            result_joint = joint.bind_multi(updates)
-            result_joint = trace_out_dead_fn_locals(result_joint, pre_live, names)
-            _restore_operators(context, saved_operators)
-            return result_joint
+            return finish(joint.bind_multi(updates), names)
         if len(names) == 1 and len(fun.params) == 1:
             p = fun.params[0].name
             result_joint = joint.bind_pushforward(names[0], lambda a, pn=p: a[pn])
-            result_joint = trace_out_dead_fn_locals(result_joint, pre_live, names)
-            _restore_operators(context, saved_operators)
-            return result_joint
+            return finish(result_joint, names)
         raise KernelError(
             f"`{fun.name}` result arity {len(fun.params)} != bind arity {len(names)}"
         )

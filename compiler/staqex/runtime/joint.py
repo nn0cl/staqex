@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Iterator
 
+from .trace_reduction import factorized_rest
+
 EPS = 1e-12
 
 _world_workers: ContextVar[int] = ContextVar("staqex_world_workers", default=1)
@@ -284,13 +286,24 @@ class Joint:
         )
 
     def trace_out(self, name: str) -> Joint:
-        """Partial trace over coordinate `name` (Born sum → √p amplitudes).
+        """Partial trace over coordinate `name`.
 
-        For each remaining assignment, mass = Σ |amp|² over traced values;
-        the reduced state carries real amplitude √mass (diagonal of ρ).
+        If `name` factorizes from the rest, the rest keeps its exact
+        amplitudes (up to a global phase). Otherwise, for each remaining
+        assignment, mass = Σ |amp|² over traced values and the reduced state
+        carries real amplitude √mass (diagonal of ρ).
         """
         if self.is_vacuum():
             return Joint.empty()
+        exact = factorized_rest(self.worlds, name)
+        if exact is not None:
+            return Joint(
+                worlds=[
+                    World(assign=assign, amp=amp, coord_phase=dict(phase))
+                    for assign, amp, phase in exact
+                    if abs(amp) ** 2 > EPS
+                ]
+            )
         masses: dict[tuple, float] = defaultdict(float)
         assign_of: dict[tuple, dict[str, Any]] = {}
         for w in self.worlds:

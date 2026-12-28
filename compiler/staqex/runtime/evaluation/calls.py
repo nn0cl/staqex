@@ -13,6 +13,7 @@ from ...ast_nodes import (
 )
 from .context import EvaluatorContext
 from .errors import KernelError
+from .frame_moves import reject_moved_reads
 from ..joint import EPS, Joint, World, _coalesce
 from ...continuous_field import ContinuousFieldValue
 from ...stdlib import math_ops
@@ -51,6 +52,7 @@ def bind_method_call(
 
 
 def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) -> Joint:
+    reject_moved_reads(context, joint, expr)
     callee = expr.callee
     classes = context._class_environment()
     structs = context._struct_environment()
