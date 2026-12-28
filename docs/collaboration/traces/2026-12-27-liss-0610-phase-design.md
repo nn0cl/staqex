@@ -40,4 +40,4 @@
 
 ## Next Safe Action
 
-- Merge [PR #644](https://github.com/nn0cl/staqex/pull/644) after CI passes, then close LISS-0610 with the completion process review.
+- None for LISS-0610: [PR #644](https://github.com/nn0cl/staqex/pull/644) was merged as `4f7f27db` and the Issue is closed.
