@@ -1,0 +1,77 @@
+# LISS-0613: `phase` and `Evolve` results copy the coordinate
+
+- Status: proposed (plan awaiting Adjudicator approval). Opened 2026-12-28.
+- Phase: phase-0-design. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Owner: Claude Code. Branch: `claude/liss-0613-phase-project-copies` (LISS-0612 plus a local merge of `codex/liss-0610-phase-design` at `8494615d`).
+- Depends on: LISS-0610, LISS-0611, LISS-0612, all unmerged. The Adjudicator approved starting on the stacked branch on 2026-12-28.
+- Related decisions: ADR 0168, ADR 0232.
+
+## Problem
+
+Python 3.12, on the stacked head. Both programs below should measure 1.
+
+```staqex
+State a = |+>
+State b = phase(a, 3.141592653589793, 1)
+State b = apply(H, b)
+Measure b                      // 0 or 1
+```
+
+```staqex
+State a = |+>
+State b = Evolve a times 1 { apply(Z, a) }
+State b = apply(H, b)
+Measure b tracing_out a        // 0
+```
+
+Rebinding the same name gives 1 in both cases. `check` reports nothing for either program as written (statements shown without `main`).
+
+## Cause
+
+The result is written to a new coordinate and the source stays, as in LISS-0612.
+
+- `phase` (physical since ADR 0232) goes through `phase_copy` with `dest != src`.
+- `Evolve` initialises its working coordinates by copying the seeds (`runtime/evaluation/evolution_ops.py`).
+
+## Findings for `project`
+
+No wrong result was found, and no change is proposed.
+
+- `project(a, k)` leaves every world at the same value, so the leftover copy is not correlated with anything.
+- `project a onto P` needs a tuple-valued coordinate, which gates do not accept.
+- `examples/basics/B19_constrained_selection` reads `psi_0` again after projecting it.
+
+This covers what was probed, not a proof that no program can observe the copy.
+
+## Proposed scope
+
+1. `phase` takes the source wire (`take_wire`). `path_phase` keeps copying: it makes the second path for `interfer`.
+2. `Evolve` seeds bound under another name take the seed wire.
+3. `project` unchanged.
+
+A trial of item 1 alone in a scratch copy: `pytest tests/` 3,187 passed, spec verification 161/161, the `run --seed 0` output of the five examples that call `phase` unchanged. Item 2 was not trialled.
+
+`check` treats an `Evolve` seed as still live, so programs discharge it with `tracing_out` or `trace_out`. With item 2 that discharge has nothing left to trace and does nothing; reading the seed in any other way fails at runtime.
+
+## Acceptance
+
+- Given a State, when physical `phase` or `Evolve` is bound to a new name and followed by gates that interfere, then the result equals the same-name form.
+- Given `path_phase`, then `interfer(x, y)` gives the same distribution as today.
+- Given a renamed `phase` source is read, then execution fails saying it was moved.
+- Given an `Evolve` seed renamed this way, then `tracing_out` of the seed succeeds and changes nothing.
+
+## Plan
+
+1. Red: tests for the clauses above; inventory programs that read an `Evolve` seed or a `phase` source.
+2. Green: both renames; make tracing of a moved name an explicit no-op.
+3. Verify: focused tests, `examples/` before and after, all blocking suites on the final commit.
+
+## AI planning record PR-0613-1
+
+Accepted: not yet. Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A. Created 2026-12-28. Size M. Token estimate: N/A. Assumption: no program reads an `Evolve` seed after renaming it, other than to discharge it. Confidence: medium, lower for `Evolve`.
+
+## Adjudicator decision points
+
+1. Approve the plan and Phase 1.
+2. Include `Evolve` (recommended).
+3. Leave `project` unchanged (recommended).
