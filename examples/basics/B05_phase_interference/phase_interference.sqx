@@ -12,7 +12,7 @@ State screenB0 = Mix (slit) {
   else -> 2,
 }
 
-State screenB = phase(screenB0, pi)
+State screenB = path_phase(screenB0, pi)
 
 State screen = interfer(screenA, screenB)
 
