@@ -32,11 +32,11 @@ the other live coordinates. `expect(X, x)` on half of a live Bell pair returns
 1 instead of 0 (`Joint.amplitude_marginal`; also `occupation`, `inner`,
 `outer`, `interfer`, `grover_diffuse`, Fock and grid evolution).
 
-The official city-route example depends on it. Its `amplified` wire is derived
-by arithmetic from `b0` and `b1`, which stay live and record its value. With
-the per-value rule, phase mark plus `grover_diffuse` gives all four values
-about equally; today it gives 3 every time, which
-`test_city_route_example_linked` asserts.
+The official city-route example (A04) depends on it. Its `amplified` wire is
+derived by arithmetic from `b0` and `b1`, which stay live and record its value.
+On `791d652f` A04 measures 1 with probability 1
+(`test_city_route_example_linked` accepts 1 or 2). A scratch copy with the
+per-value diffusion gave all four values about equally.
 
 ## Options
 
