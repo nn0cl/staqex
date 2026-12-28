@@ -1,7 +1,7 @@
 # LISS-0611: calling a `fn` on a State silently loses phase
 
-- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28.
-- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: review (awaiting completion approval). Opened 2026-12-28. Plan, Phase 1, and Phase 2/3 approved 2026-12-28.
+- Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0611-call-frame-phase-loss`.
 - Depends on: none. Related: LISS-0610 (found during its verification; independent).
 - Related decision: ADR 0168 (decision theme DEC-0002): a State-returning call moves its input root.
@@ -35,7 +35,7 @@ So the language moves the argument (ADR 0168) but the evaluator copies and then 
 
 - **Name collision.** A parameter or callee-local name overwrites a caller coordinate of the same name. With a local `State b = |0>` in the callee, a caller's `b = |1>` measures 0.
 - **Trace-out of an independent coordinate.** `Joint.trace_out` drops all phases even when the traced coordinate is in a product state with the rest (for example an unused local ancilla), where the exact reduced state is pure.
-- **Reuse after move.** `check` does not reject reading `a` after `State c = mark(a)`. Today the evaluator silently gives a copy.
+- **Reuse after move.** `check` rejects some reads of `a` after `State c = mark(a)` (`Measure a`, rebinding `a`), but not others (a second `mark(a)`, `apply(H, a)`). Where it does not, the evaluator silently gave a copy.
 
 ## Proposed scope
 
@@ -96,3 +96,12 @@ fn main() -> Unit {
 ```
 
 The planned frame changes do not cover such copies inside a callee. On `codex/liss-0610-phase-design`, `phase_copy` also copies `src` to `dest` and there the phase is in the shared amplitude. That branch does not change `Joint.trace_out`; the change planned here must be rechecked after whichever branch merges second. Proposed: a separate Issue for operation-level copies.
+
+## Result (2026-12-28)
+
+- `runtime/evaluation/frame_moves.py`: arguments and returned locals are renamed; caller coordinates are set aside during the call.
+- `runtime/trace_reduction.py`: exact reduction when the traced coordinate factorizes; used by `Joint.trace_out`.
+- Reading a moved coordinate fails at runtime from calls, `apply`, and marginal observations (`Measure`, `inspect`, `Snapshot`).
+- A binding whose result is never used is still skipped by the runtime, so its argument is not moved (`check` reports `LINEAR_IMPLICIT_DISCARD` there).
+- Over 300 lines before this change and grown by it: `calls.py`, `unitary_ops.py`, `joint.py`, `frames.py` (which shrank). New logic is in the two new modules.
+- Not covered: `evolve` seeds and `tracing_out` naming a moved coordinate are not checked; class methods are unchanged; operation-level copies (above).
