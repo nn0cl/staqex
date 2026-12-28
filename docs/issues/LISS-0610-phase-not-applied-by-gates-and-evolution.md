@@ -1,6 +1,6 @@
 # LISS-0610: `phase` has no effect on later gates or time evolution
 
-- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28. Implementation plan approved and carried out on `codex/liss-0610-phase-design`; awaiting completion approval.
+- Status: proposed; [ADR 0232](../architecture/adr/0232-phase-is-a-physical-phase.md) accepted 2026-12-28. Implementation plan approved and carried out on `codex/liss-0610-phase-design`; completion approved 2026-12-28, delivered by [PR #644](https://github.com/nn0cl/staqex/pull/644) (merge after CI passes).
 - Priority P0 (silent wrong result), size L. Architecture Path. Found 2026-12-27 while designing the amplitude display of [LISS-0104](LISS-0104-compiler-simulator-hardware-debugging.md), which it blocks.
 
 ## Observed (before the change)

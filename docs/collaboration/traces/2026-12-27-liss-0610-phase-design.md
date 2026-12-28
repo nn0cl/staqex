@@ -23,6 +23,7 @@
 
 - 2026-12-27: design a correction of the meaning rather than only reject.
 - 2026-12-28: ADR 0232 accepted. The implementation plan in LISS-0610 was then approved, and Red, Green and Refactor were carried out.
+- 2026-12-28: completion approved; merge PR #644 once CI passes. No item was recorded as due before the merge.
 
 ## Verification
 
@@ -39,4 +40,4 @@
 
 ## Next Safe Action
 
-- Ask for completion approval, then push and open the PR.
+- Merge [PR #644](https://github.com/nn0cl/staqex/pull/644) after CI passes, then close LISS-0610 with the completion process review.
