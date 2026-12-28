@@ -83,6 +83,7 @@ def check_physical_axioms(unit: CompilationUnit) -> list[dict[str, Any]]:
                 return s
             if op in {
                 "phase",
+                "path_phase",
                 "diffuse",
                 "grover_diffuse",
                 "map",

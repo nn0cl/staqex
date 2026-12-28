@@ -19,6 +19,7 @@ from ..continuous_lowering import lower_discretization_bridges
 from ..discretization import resolve_discretization_bridges, resolve_discretization_contracts
 from ..mixed_state import resolve_mixed_state_contracts
 from ..measurement import resolve_measurement_contracts
+from ..phase_checks import check_phase_rules
 from ..qpu_ir import build_qpu_ir, qpu_ir_diagnostics
 from ..hir import build_hir
 from ..typecheck import TypeChecker
@@ -54,6 +55,7 @@ def _analyze_unit(
     diags.extend(check_early_collapse(unit))
     diags.extend(check_nested_when(unit))
     diags.extend(check_physical_axioms(unit))
+    diags.extend(check_phase_rules(unit))
     diags.extend(check_unitarity(unit))
     diags.extend(_soft_lane_diagnostics(unit))
 

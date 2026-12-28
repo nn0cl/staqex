@@ -94,7 +94,7 @@ def test_interfer_cancel_is_vacuum() -> None:
         package t
         pub fn main() -> Unit {
             State x = |+>
-            State y = phase(x, 3.141592653589793)
+            State y = path_phase(x, 3.141592653589793)
             State z = interfer(x, y)
             Measure z
         }

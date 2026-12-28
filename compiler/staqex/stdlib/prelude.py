@@ -23,6 +23,7 @@ PRELUDE_COMBINATORS = frozenset(
         "project",
         "interfer",
         "phase",
+        "path_phase",
         "cis",
         "grover_diffuse",
         "expect",

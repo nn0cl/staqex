@@ -53,7 +53,7 @@ def _collect_source_nodes(unit):
                 name = "Limit"
             elif value.callee.name == "exp" and is_quantum_exponential(value):
                 name = "ExactExponential"
-            elif value.callee.name == "phase":
+            elif value.callee.name in {"phase", "path_phase"}:
                 name = "PhaseExpr"
             elif value.callee.name == "interfer":
                 name = "InterferenceExpr"

@@ -31,6 +31,9 @@ authoritative until the migration register is accepted.
   define a second language semantics.
 - **Current surface:** `when`, `state`, `evolve`, `measure`, `fn`, `pub`,
   `namespace`, `enum`, `struct`, `class`, and explicit `State<T>` boundaries.
+- `phase` is a physical phase of the state; `path_phase` is a relative phase of
+  a branch value, read only by `interfer`
+  ([`ADR 0232`](adr/0232-phase-is-a-physical-phase.md)).
 
 ## Runtime and external boundaries
 

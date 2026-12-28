@@ -443,7 +443,8 @@ sample. `coin()` splits amplitudes with factor $1/\sqrt{2}$ on $\{0,1\}$.
 | `map` | Pushforward on labels |
 | `project(psi, k)` | Hilbert $\|k\rangle\langle k\|$ (Lüders + renorm); not a predicate |
 | `interfer(a,b,…)` | Sum amplitude marginals; cancel → empty support; then renorm |
-| `phase(src, θ[, only])` | Coordinate phase $e^{i\theta}$ (shared amp intact) |
+| `phase(src, θ[, only])` | Physical phase: multiplies the amplitude of the matching components by $e^{i\theta}$; without `only` it is a global phase |
+| `path_phase(src, θ[, only])` | Relative phase of a branch value; the result may be used only as an operand of `interfer` (ADR 0232) |
 | `grover_diffuse(src)` | Grover inversion-about-mean |
 | `expect(O, psi)` / `expect(ZZ, a, b)` | Classical $\langle O\rangle$ — **not** `measure`-able |
 | `cnot(ctrl, tgt)` | Computational CNOT; bind $t\oplus c$ (amps preserved) |
@@ -519,7 +520,7 @@ Still deferred / non-normative for the Kernel conformance baseline:
 (* Valid — destructive interference → vacuum *)
 pub fn main() -> Unit {
     state z = dirac(0)
-    state zp = phase(z, pi)
+    state zp = path_phase(z, pi)
     state out = interfer(z, zp)
     measure out
 }

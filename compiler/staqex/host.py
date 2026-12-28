@@ -18,6 +18,11 @@ from types import MappingProxyType
 from typing import Any, Mapping, TextIO
 from uuid import uuid4
 
+from .phase_checks import (
+    QASM_VALUE_PHASE_MESSAGE,
+    QASM_VALUE_PHASE_UNSUPPORTED,
+    has_value_specific_phase,
+)
 from .backend.qasm.emitter import QASM3Emitter
 from .parametric_binding import (
     extract_circuit_parameters,
@@ -375,6 +380,14 @@ def prepare_parametric_qasm(
     diagnostics = validate_parameter_bindings(declared, binding_map)
     if diagnostics:
         return None, diagnostics
+
+    if has_value_specific_phase(compiled.unit):
+        return None, (
+            {
+                "code": QASM_VALUE_PHASE_UNSUPPORTED,
+                "message": QASM_VALUE_PHASE_MESSAGE,
+            },
+        )
 
     program = compiled.qpu_ir
     if program is None:

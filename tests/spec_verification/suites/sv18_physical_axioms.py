@@ -124,7 +124,7 @@ Measure y
 State slit = Coin()
 State a = Mix (slit) { 0 -> 0, else -> 1 }
 State b0 = Mix (slit) { 0 -> 1, else -> 2 }
-State b = phase(b0, pi)
+State b = path_phase(b0, pi)
 State screen = interfer(a, b)
 Measure screen
 """
