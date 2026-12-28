@@ -115,6 +115,7 @@ def _measure_mixed(
     )
 
 def _expr_marginal(context, joint: Joint, expr: Expr) -> dict[Any, float]:
+    reject_moved_reads(context, joint, expr)
     if isinstance(expr, Var):
         return joint.marginal(expr.name)
     # general: pushforward values across worlds
@@ -139,7 +140,6 @@ def _measure(
     sink: str | None,
     stdout: TextIO | None,
 ) -> Any:
-    reject_moved_reads(context, joint, expr)
     marginal = context._expr_marginal(joint, expr)
     if not marginal:
         text = ""  # vacuum: no sample
