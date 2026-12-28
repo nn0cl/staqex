@@ -84,4 +84,4 @@ Return for a decision if another existing expectation changes, or if a consumer 
 - QASM rejection scans the whole linked program, so an unused function with a value-specific `phase` also blocks emission.
 - `interfer` does not trace a `phase` result through later bindings or function returns.
 - `runtime/joint.py` and `runtime/evaluation/calls.py` were already over the 300-line guide; this change adds a few lines and does not split them.
-- Found during checks and also present on main `9fe8ccc6`: a gate applied to a parameter and bound to a name inside a function, then returned, has no effect on the caller. `return apply(Z, x)` works; `State y = apply(Z, x)` then `return y` does not. Not part of this Issue.
+- Found during checks and also present on main `9fe8ccc6`: calling a `fn` on a state can lose its phase, including a physical `phase`, and give a wrong distribution. An earlier version of this line said `return apply(Z, x)` works; it does so only when the result reuses the argument's name. Tracked as LISS-0611. Not part of this Issue.
