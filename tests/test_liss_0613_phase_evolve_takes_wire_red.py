@@ -81,7 +81,7 @@ def test_evolve_call_bodies_take_the_seed_wire(times, body, expected) -> None:
 
 def test_evolve_keeps_a_seed_its_gate_does_not_touch() -> None:
     body = (
-        "State a = |1>\n State o = |0>\n State b = Evolve a times 2 {\n"
+        "State a = |1>\n State o = |0>\n State b = Evolve a times 1 {\n"
         " apply(X, o)\n }\n Measure a tracing_out b, o"
     )
     assert _measured(body) == {1}

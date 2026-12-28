@@ -105,4 +105,5 @@ The final rule extends the approved one in two ways: `fn` calls count like gates
 Known gaps:
 
 - A gate or `fn` call bound by `let` inside the body (`let x = apply(Z, a)` then `x`) is not covered; under a new result name, `times 2` or more fails with a moved-read error where main was random.
+- A body that applies a gate to a `State` that is not a seed (`Evolve a times 2 { apply(X, o) }`) fails with a moved-read error at the second step. It ran on main (with random results) and has failed since LISS-0612. Not fixed here: it needs a rule for what such a body means.
 - `project` is unchanged.
