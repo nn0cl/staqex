@@ -1,7 +1,7 @@
 # LISS-0611: calling a `fn` on a State silently loses phase
 
-- Status: proposed (plan awaiting Adjudicator approval). Opened 2026-12-28.
-- Phase: phase-0-design. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28.
+- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0611-call-frame-phase-loss`.
 - Depends on: none. Related: LISS-0610 (found during its verification; independent).
 - Related decision: ADR 0168 (decision theme DEC-0002): a State-returning call moves its input root.
@@ -70,10 +70,14 @@ Calls with a classical result keep borrowing their arguments.
 
 ## AI planning record PR-0611-1
 
-Accepted: not yet. Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A (not displayed). Created 2026-12-28. Size M. Route: single agent, one branch, Red/Green/Refactor. Token estimate: N/A (no comparable baseline recorded). Assumption: no existing test relies on reusing a moved argument; to be checked in Phase 1. Confidence: medium.
+Accepted: 2026-12-28 (plan). Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A (not displayed). Created 2026-12-28. Size M. Route: single agent, one branch, Red/Green/Refactor. Token estimate: N/A (no comparable baseline recorded). Assumption: no existing test relies on reusing a moved argument; to be checked in Phase 1. Confidence: medium.
 
-## Adjudicator decision points
+## Adjudicator decisions (2026-12-28)
 
-1. Approve the plan and Phase 1.
-2. Whether scope item 3 (trace-out) belongs here (recommended) or in its own Issue.
-3. Reading a moved argument: runtime error (recommended) or keep the silent copy.
+The recommended options were approved: the trace-out item belongs to this Issue, and reading a moved argument is a runtime error.
+
+## Phase 1 record
+
+Spec: `docs/specs/staqex-fn-call-move-and-phase-acceptance.md`. Tests: `tests/test_liss_0611_call_move_keeps_phase_red.py`. Python 3.12, macOS, on base `9fe8ccc6`: 13 failed, 4 passed. The four that pass are the three direct-return cases that are already correct and the entangled trace-out case, which must stay unchanged.
+
+Seen while writing the tests: `run` executes a program whose callee local raises `LINEAR_IMPLICIT_DISCARD` in `check`, while `run_source` refuses it. The tests use programs without hard diagnostics.
