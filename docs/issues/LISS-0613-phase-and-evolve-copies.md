@@ -1,7 +1,7 @@
 # LISS-0613: `phase` and `Evolve` results copy the coordinate
 
-- Status: proposed (plan awaiting Adjudicator approval). Opened 2026-12-28.
-- Phase: phase-0-design. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended options.
+- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0613-phase-project-copies` (LISS-0612 plus a local merge of `codex/liss-0610-phase-design` at `8494615d`).
 - Depends on: LISS-0610, LISS-0611, LISS-0612, all unmerged. The Adjudicator approved starting on the stacked branch on 2026-12-28.
 - Related decisions: ADR 0168, ADR 0232.
@@ -51,7 +51,7 @@ This covers what was probed, not a proof that no program can observe the copy.
 
 A trial of item 1 alone in a scratch copy: `pytest tests/` 3,187 passed, spec verification 161/161, the `run --seed 0` output of the five examples that call `phase` unchanged. Item 2 was not trialled.
 
-`check` treats an `Evolve` seed as still live, so programs discharge it with `tracing_out` or `trace_out`. With item 2 that discharge has nothing left to trace and does nothing; reading the seed in any other way fails at runtime.
+`check` treats an `Evolve` seed as still live, so programs discharge it with `tracing_out` (a `trace_out(a)` statement did not discharge it). With item 2 that discharge has nothing left to trace and does nothing; reading the seed in any other way fails at runtime.
 
 ## Acceptance
 
@@ -68,10 +68,19 @@ A trial of item 1 alone in a scratch copy: `pytest tests/` 3,187 passed, spec ve
 
 ## AI planning record PR-0613-1
 
-Accepted: not yet. Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A. Created 2026-12-28. Size M. Token estimate: N/A. Assumption: no program reads an `Evolve` seed after renaming it, other than to discharge it. Confidence: medium, lower for `Evolve`.
+Accepted: 2026-12-28 (plan). Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A. Created 2026-12-28. Size M. Token estimate: N/A. Assumption: no program reads an `Evolve` seed after renaming it, other than to discharge it. Confidence: medium, lower for `Evolve`.
 
-## Adjudicator decision points
+## Phase 1 record
 
-1. Approve the plan and Phase 1.
-2. Include `Evolve` (recommended).
-3. Leave `project` unchanged (recommended).
+Spec: `docs/specs/staqex-phase-evolve-result-takes-wire-acceptance.md`. Tests: `tests/test_liss_0613_phase_evolve_takes_wire_red.py`. Python 3.12, macOS: 4 failed, 2 passed (the `path_phase` guard, and the moved-read case for `Evolve`).
+
+### LISS-0612 changed the `Evolve ... times n` form
+
+The `times` block body names the seed. Its bare `apply(Z, a)` is bound to the result name, and since LISS-0612 that renames `a`. Results of `run --seed 0..5` for a new result name:
+
+| Program | main and LISS-0611 | LISS-0612 |
+| --- | --- | --- |
+| `times 1` (want 1) | random | always 0 |
+| `times 2` (want 0) | random | runtime error: `a` was moved |
+
+Rebinding the same name is unchanged and correct. Both new-name results were already wrong on main, but LISS-0612 changed how they fail and its tests did not cover this. Scope item 2 must keep the seed name as the working coordinate during the iterations and rename it once at the end. LISS-0612 should not merge without this.

@@ -93,3 +93,7 @@ Approved by the Adjudicator: `phase` and `project` are removed from this Issue, 
 - When the bound name is another operand (`State c = cnot(c, t)`), behaviour is unchanged.
 - `Evolve` seeds, `phase` and `project` still copy.
 - `calls.py` and `unitary_ops.py` were already over 300 lines; the new logic is in its own module.
+
+## Found after completion (2026-12-28)
+
+This change also affects `Evolve ... times n` bound to a new name: `times 2` now fails with a moved-read error and `times 1` always measures 0 (both were random on main). Fixed under LISS-0613; do not merge this Issue without that fix.
