@@ -1,7 +1,7 @@
 # LISS-0612: State operations bound to a new name copy the coordinate
 
-- Status: blocked (scope decision needed). Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
-- Phase: phase-2-green (partial). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: review (implementation complete; not pushed or merged). `phase` and `project` removed from scope 2026-12-28. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
+- Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0612-operation-coordinate-moves`, stacked on LISS-0611.
 - Depends on: LISS-0611 (uses its `rename_coords` and moved-read check). Related: LISS-0610 (`phase_copy`).
 - Related decision: ADR 0168 (DEC-0002).
@@ -84,4 +84,12 @@ The plan assumed that no existing program reads a source after these operations.
 
 With `phase` and `project` unchanged: `pytest tests/` 3,165 passed, 3 failed (the three LISS-0612 tests for those two operations); spec verification 161/161; `examples/` differ only in B16 rounding and in A02 `inspect`, which no longer lists `marked` after `grover_diffuse` takes its wire.
 
-Proposed: remove `phase` and `project` from this Issue and its tests; handle `phase` after LISS-0610 merges and `project` separately. Not yet approved; no test was changed.
+Approved by the Adjudicator: `phase` and `project` are removed from this Issue, with their three tests. `phase` is to be handled after LISS-0610 merges, `project` separately.
+
+## Result
+
+- `runtime/evaluation/wire_moves.py`: `take_wire` renames the transformed wire and marks the old name as moved.
+- A bare statement call (discard name `__...`) leaves the wire where it is.
+- When the bound name is another operand (`State c = cnot(c, t)`), behaviour is unchanged.
+- `Evolve` seeds, `phase` and `project` still copy.
+- `calls.py` and `unitary_ops.py` were already over 300 lines; the new logic is in its own module.

@@ -1,6 +1,8 @@
 # Acceptance: an operation's result takes over its wire (LISS-0612)
 
 Plan approved by the Adjudicator on 2026-12-28. Basis: ADR 0168.
+`phase` and `project` were removed from scope with the Adjudicator's approval
+on 2026-12-28: existing programs read their source again.
 
 ```gherkin
 Feature: binding an operation to a new name does not change its physics
@@ -14,7 +16,6 @@ Feature: binding an operation to a new name does not change its physics
       | operation                          |
       | hadamard                           |
       | identity apply                     |
-      | phase with angle zero              |
       | grover_diffuse                     |
       | a pipe into hadamard               |
       | cnot, on its target                |
@@ -22,7 +23,7 @@ Feature: binding an operation to a new name does not change its physics
       | a two-wire apply, on its first wire |
 
   Scenario: a renamed source cannot be read
-    Given a source renamed by hadamard, phase, project, cnot or walk_shift
+    Given a source renamed by hadamard, cnot or walk_shift
     When it is read again
     Then execution fails saying that it was moved
 

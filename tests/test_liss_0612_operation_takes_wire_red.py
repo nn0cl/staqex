@@ -44,10 +44,6 @@ _INTERFERENCE = {
         "State a = |+>\n State b = apply(I, a)\n State b = apply(H, b)\n Measure b",
         0,
     ),
-    "phase_zero": (
-        "State a = |+>\n State b = phase(a, 0.0)\n State b = apply(H, b)\n Measure b",
-        0,
-    ),
     "grover_diffuse": (
         "State a = |->\n State b = grover_diffuse(a)\n"
         " State b = apply(H, b)\n Measure b",
@@ -96,8 +92,6 @@ def test_new_name_keeps_interference(case: str) -> None:
 # `d` reads a source after the operation on the line above has taken its wire.
 _MOVED_READS = {
     "hadamard": ("State a = |0>\n State b = hadamard(a)", "a", "b"),
-    "phase": ("State a = |0>\n State b = phase(a, 0.0)", "a", "b"),
-    "project": ("State a = |+>\n State b = project(a, 0)", "a", "b"),
     "cnot": (
         "State c = |0>\n State t = |0>\n State b = cnot(c, t)",
         "t",
