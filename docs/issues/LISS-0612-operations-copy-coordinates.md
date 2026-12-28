@@ -1,7 +1,7 @@
 # LISS-0612: State operations bound to a new name copy the coordinate
 
-- Status: proposed (plan awaiting Adjudicator approval). Opened 2026-12-28.
-- Phase: phase-0-design. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
+- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0612-operation-coordinate-moves`, stacked on LISS-0611.
 - Depends on: LISS-0611 (uses its `rename_coords` and moved-read check). Related: LISS-0610 (`phase_copy`).
 - Related decision: ADR 0168 (DEC-0002).
@@ -63,10 +63,14 @@ Borrowing operations (`Math.*`, arithmetic, `expect`, `map`) are unchanged. Read
 
 ## AI planning record PR-0612-1
 
-Accepted: not yet. Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A. Created 2026-12-28. Size M. Route: single agent, Red/Green/Refactor with approvals. Token estimate: N/A (no comparable baseline). Assumption: no existing program reads a source after these operations. Confidence: medium.
+Accepted: 2026-12-28 (plan). Agent: Claude Code (Claude Sonnet 5.6), reasoning setting N/A. Created 2026-12-28. Size M. Route: single agent, Red/Green/Refactor with approvals. Token estimate: N/A (no comparable baseline). Assumption: no existing program reads a source after these operations. Confidence: medium.
 
-## Adjudicator decision points
+## Phase 1 record
 
-1. Approve the plan and Phase 1.
-2. The wire rule above, in particular that controls stay (recommended).
-3. Reading a renamed source: runtime error (recommended, matches LISS-0611).
+Spec: `docs/specs/staqex-operation-result-takes-wire-acceptance.md`. Tests: `tests/test_liss_0612_operation_takes_wire_red.py`. Python 3.12, macOS: 15 failed, 2 passed. The two that pass are the borrowing cases, which must stay unchanged.
+
+Findings from the probes:
+
+- `check` does not treat an `Evolve` seed under another name as consumed, unlike the plan assumed. `Evolve` seeds are therefore not in the tests or the planned change; decide separately.
+- `check` consumes `cnot` controls and the other wire of a two-wire `apply`, so those can no longer be measured. They stay as coordinates, as approved.
+- A two-wire `apply` bound to one name has the defect (confirmed with `X[0] * X[1]`).
