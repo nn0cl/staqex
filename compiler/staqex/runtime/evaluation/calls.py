@@ -20,12 +20,22 @@ from ...stdlib import math_ops
 from ..quantum_ops import cnot_bit, expect_pauli, expect_zz
 from ..unitaries import apply_unitary_on_wires, hadamard, shift_position
 from .values import evaluate_value
-from .wire_moves import take_wire
+from .wire_moves import is_moved_away, take_wire
 
 
 def _is_named_type(value: Any, type_name: str) -> bool:
     """Recognize evaluator-owned runtime values without importing the facade."""
     return type(value).__name__ == type_name
+
+
+def _traces_moved_name(context: EvaluatorContext, joint: Joint, expr: Call) -> bool:
+    return (
+        isinstance(expr.callee, Var)
+        and expr.callee.name == "trace_out"
+        and len(expr.args) == 1
+        and isinstance(expr.args[0], Var)
+        and is_moved_away(context, joint, expr.args[0].name)
+    )
 
 
 def resolve_call_target(context: EvaluatorContext, callee: Any) -> str | None:
@@ -53,6 +63,8 @@ def bind_method_call(
 
 
 def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) -> Joint:
+    if _traces_moved_name(context, joint, expr):
+        return joint.bind_const(name, 0)
     reject_moved_reads(context, joint, expr)
     callee = expr.callee
     classes = context._class_environment()
@@ -294,6 +306,10 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
         only = None
         if len(expr.args) >= 3:
             only = evaluate_value(context, expr.args[2], {})
+        # A physical phase takes the wire; a path phase makes a second path.
+        if op == "phase":
+            joint = take_wire(context, joint, src, name)
+            src = name
         return joint.phase_copy(
             src, name, theta, only=only, path=op == "path_phase"
         )

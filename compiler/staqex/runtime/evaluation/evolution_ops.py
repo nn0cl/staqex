@@ -20,6 +20,7 @@ from .context import EvaluatorContext
 from .errors import KernelDiagnosticError, KernelError
 from ..joint import Joint
 from .values import evaluate_value
+from .wire_moves import movable_seeds, take_wires
 
 
 @dataclass(frozen=True)
@@ -132,7 +133,13 @@ def bind_evolve(
             init[name] = lambda a, sn=sn: a[sn]
         else:
             init[name] = lambda a, s=seed: evaluate_value(context, s, a)
-    joint = joint.bind_multi(init)
+    # The body names the seeds, so iterate on the seed wires and hand them
+    # to the result names once, after the last step (LISS-0613).
+    results, sources = names, movable_seeds(joint, expr.seeds, expr.body)
+    if sources is None:
+        joint = joint.bind_multi(init)
+    else:
+        names = sources
 
     if expr.body is None:
         raise KernelError("block evolve requires a `{ … }` body")
@@ -172,8 +179,10 @@ def bind_evolve(
                 joint = joint.bind_pushforward(
                     names[0], lambda a, e=res: evaluate_value(context, e, a)
                 )
+    if sources is not None:
+        joint = take_wires(context, joint, sources, results)
     # ADR 0142: drop evolve-local let axes (and other non-live coords).
-    return context._trace_out_dead_fn_locals(joint, pre_live, names)
+    return context._trace_out_dead_fn_locals(joint, pre_live, results)
 
 
 def bind_explicit_evolve(
@@ -236,6 +245,7 @@ def bind_explicit_evolve(
             )
         if seed.name != name:
             joint = joint.rename_coord(seed.name, name)
+            context._moved_coordinates.add(seed.name)
         normalized_seeds.append(Var(name=name, span=seed.span))
     lowered = EvolveExpr(
         seeds=normalized_seeds,

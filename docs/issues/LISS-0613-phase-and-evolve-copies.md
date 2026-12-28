@@ -1,7 +1,7 @@
 # LISS-0613: `phase` and `Evolve` results copy the coordinate
 
 - Status: in_progress. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended options.
-- Phase: phase-1-red (awaiting test review). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
+- Phase: phase-2-green (awaiting a decision on the Evolve rule). Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0613-phase-project-copies` (LISS-0612 plus a local merge of `codex/liss-0610-phase-design` at `8494615d`).
 - Depends on: LISS-0610, LISS-0611, LISS-0612, all unmerged. The Adjudicator approved starting on the stacked branch on 2026-12-28.
 - Related decisions: ADR 0168, ADR 0232.
@@ -84,3 +84,11 @@ The `times` block body names the seed. Its bare `apply(Z, a)` is bound to the re
 | `times 2` (want 0) | random | runtime error: `a` was moved |
 
 Rebinding the same name is unchanged and correct. Both new-name results were already wrong on main, but LISS-0612 changed how they fail and its tests did not cover this. Scope item 2 must keep the seed name as the working coordinate during the iterations and rename it once at the end. LISS-0612 should not merge without this.
+
+## Phase 2: the `Evolve` rule needs a narrower form (2026-12-28, awaiting decision)
+
+`Evolve ... times n` has two kinds of body. An arithmetic body (`let` bindings or expressions) borrows its seeds, which stay readable: accepted tests (`tests/test_evolve_trace_out_gc_red.py`, LISS-0174, ADR 0142) and spec suite SV-13 depend on it. Moving every seed, as planned, failed 3 tests and 1 spec suite.
+
+Implemented and awaiting approval: seeds move only when the body is a single gate call (`apply`, `hadamard`, `phase`, `cnot` and the other LISS-0612 operations) with no `let`. This matches the LISS-0612 rule that gates take a wire and arithmetic borrows. A body with a `let` followed by a gate still copies.
+
+Trial result: `pytest tests/` 3,193 passed, spec verification 161/161. The only `examples/` difference from the stacked base is that A02 `inspect` no longer lists `route` after `phase` takes its wire.
