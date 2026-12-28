@@ -1,6 +1,8 @@
 # LISS-0614: a gate after discarding an entangled coordinate gives a wrong result
 
-- Status: proposed (found 2026-12-28); not designed.
+- Status: design approved 2026-12-29, not implemented
+  ([ADR 0234](../architecture/adr/0234-discard-keeps-environment.md),
+  [specification](../specs/staqex-discard-keeps-environment-acceptance.md)).
 - Priority P0 (silent wrong result). Architecture Path.
 
 ## Observed
@@ -27,4 +29,10 @@ Expected `{0: 0.5, 1: 0.5}`: `x` is half of an entangled pair. The simulator giv
 - A. Represent the reduced state faithfully (density matrix or kept environment).
 - B. Reject gates and evolution on a state after an inexact discard.
 
-Not decided. Related: LISS-0611 to LISS-0613 keep amplitudes exact only when the discarded coordinate is independent. Other sources of the same reduction (function-local cleanup, liveness) have not been checked for this.
+ADR 0234 recommends keeping the environment (A). It also records the routes
+affected, including rebinding a name, requires `project` to take over its
+source first, and records a related defect on live entangled
+coordinates that is proposed as a separate Issue.
+
+Related: LISS-0611 to LISS-0613 keep amplitudes exact only when the discarded
+coordinate is independent.

@@ -36,6 +36,9 @@ authoritative until the migration register is accepted.
   ([`ADR 0232`](adr/0232-phase-is-a-physical-phase.md)).
 - Observed amplitudes are shown only while the stored state is exact (accepted,
   not implemented; [`ADR 0233`](adr/0233-observed-amplitudes.md)).
+- A discard that is not a product keeps the coordinate as hidden environment,
+  and `project` takes over its source (accepted, not implemented;
+  [`ADR 0234`](adr/0234-discard-keeps-environment.md)).
 
 ## Runtime and external boundaries
 
