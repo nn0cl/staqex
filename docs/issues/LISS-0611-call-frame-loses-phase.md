@@ -81,3 +81,18 @@ The recommended options were approved: the trace-out item belongs to this Issue,
 Spec: `docs/specs/staqex-fn-call-move-and-phase-acceptance.md`. Tests: `tests/test_liss_0611_call_move_keeps_phase_red.py`. Python 3.12, macOS, on base `9fe8ccc6`: 13 failed, 4 passed. The four that pass are the three direct-return cases that are already correct and the entangled trace-out case, which must stay unchanged.
 
 Seen while writing the tests: `run` executes a program whose callee local raises `LINEAR_IMPLICIT_DISCARD` in `check`, while `run_source` refuses it. The tests use programs without hard diagnostics.
+
+## Found after Phase 1 (2026-12-28, not in approved scope)
+
+Some operations bound to a new name also copy the coordinate, without any `fn`. On main `9fe8ccc6`, `check` reports nothing and this measures 0 or 1 with equal weight, although `H H |0> = |0>`:
+
+```staqex
+fn main() -> Unit {
+    State a = |0>
+    State b = hadamard(a)
+    State b = apply(H, b)
+    Measure b
+}
+```
+
+The planned frame changes do not cover such copies inside a callee. On `codex/liss-0610-phase-design`, `phase_copy` also copies `src` to `dest` and there the phase is in the shared amplitude. That branch does not change `Joint.trace_out`; the change planned here must be rechecked after whichever branch merges second. Proposed: a separate Issue for operation-level copies.
