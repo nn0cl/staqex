@@ -101,6 +101,7 @@ See `docs/collaboration/project-conventions.md`.
 - [`adr/0231-simulator-stage-observation.md`](adr/0231-simulator-stage-observation.md)
 - [`adr/0232-phase-is-a-physical-phase.md`](adr/0232-phase-is-a-physical-phase.md) (Accepted)
 - [`adr/0233-observed-amplitudes.md`](adr/0233-observed-amplitudes.md) (Accepted)
+- [`adr/0234-discard-keeps-environment.md`](adr/0234-discard-keeps-environment.md) (Accepted)
 
 ## Remaining Technology Evaluation
 
