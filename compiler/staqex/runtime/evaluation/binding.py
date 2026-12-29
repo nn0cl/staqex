@@ -44,6 +44,7 @@ from ..joint import Joint
 from .calls import bind_call
 from .context import EvaluatorContext
 from .errors import KernelDiagnosticError, KernelError
+from .frame_moves import reject_moved_reads
 
 
 def bind_names(
@@ -172,6 +173,9 @@ def bind(
         )
     if isinstance(expr, (LitInt, LitFloat, LitBool, LitString)):
         return joint.bind_const(name, context._lit(expr))
+    # These forms read rows directly, so check for moved names first.
+    if isinstance(expr, (Var, BinOp, Attr, UnitConvert)):
+        reject_moved_reads(context, joint, expr)
     if isinstance(expr, Var):
         return joint.bind_pushforward(
             name, lambda a: a[resolve_scientific_binding(expr.name, a)]

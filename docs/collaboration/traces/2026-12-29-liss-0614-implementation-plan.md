@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: Phase 1 Red for the binding-read finding of step 1.
+- Current phase: Phase 2 Green for the binding-read finding of step 1.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -162,6 +162,14 @@ arithmetic on a moved name must say the name was moved, after `project` and
 after a function call (the latter also fails on `origin/main`). Four cases
 fail; one guard passes. The wording "into a function call" is not asserted.
 
+## Phase 2 Green, binding read of a moved name
+
+2026-12-30: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+`binding.py` runs the existing `reject_moved_reads` before a binding that reads
+rows directly (name, arithmetic, attribute, unit conversion). The message still
+says "into a function call" after `project`.
+
 ## Next Safe Action
 
-- Review the tests, then ask for Phase 2.
+- Ask for Phase 3 or Phase 1 of step 2.
