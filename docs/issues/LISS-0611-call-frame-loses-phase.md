@@ -1,6 +1,6 @@
 # LISS-0611: calling a `fn` on a State silently loses phase
 
-- Status: review (awaiting completion approval). Opened 2026-12-28. Plan, Phase 1, and Phase 2/3 approved 2026-12-28.
+- Status: done. Completion approved by the Adjudicator on 2026-12-29. In [PR #647](https://github.com/nn0cl/staqex/pull/647), not yet merged.
 - Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0611-call-frame-phase-loss`.
 - Depends on: none. Related: LISS-0610 (found during its verification; independent).
@@ -105,3 +105,9 @@ The planned frame changes do not cover such copies inside a callee. On `codex/li
 - A binding whose result is never used is still skipped by the runtime, so its argument is not moved (`check` reports `LINEAR_IMPLICIT_DISCARD` there).
 - Over 300 lines before this change and grown by it: `calls.py`, `unitary_ops.py`, `joint.py`, `frames.py` (which shrank). New logic is in the two new modules.
 - Not covered: `evolve` seeds and `tracing_out` naming a moved coordinate are not checked; class methods are unchanged; operation-level copies (above).
+
+## Completion
+
+Approved by the Adjudicator on 2026-12-29, with the known gaps recorded in this Issue and LISS-0613.
+
+Process review: see LISS-0613, which records the findings for all three Issues.

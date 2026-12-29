@@ -1,6 +1,6 @@
 # LISS-0612: State operations bound to a new name copy the coordinate
 
-- Status: review (implementation complete; not pushed or merged). `phase` and `project` removed from scope 2026-12-28. Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended rule.
+- Status: done. Completion approved by the Adjudicator on 2026-12-29. In [PR #647](https://github.com/nn0cl/staqex/pull/647), not yet merged.
 - Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0612-operation-coordinate-moves`, stacked on LISS-0611.
 - Depends on: LISS-0611 (uses its `rename_coords` and moved-read check). Related: LISS-0610 (`phase_copy`).
@@ -97,3 +97,9 @@ Approved by the Adjudicator: `phase` and `project` are removed from this Issue, 
 ## Found after completion (2026-12-28)
 
 This change also affects `Evolve ... times n` bound to a new name: `times 2` now fails with a moved-read error and `times 1` always measures 0 (both were random on main). Fixed under LISS-0613; do not merge this Issue without that fix.
+
+## Completion
+
+Approved by the Adjudicator on 2026-12-29, with the known gaps recorded in this Issue and LISS-0613.
+
+Process review: see LISS-0613, which records the findings for all three Issues.

@@ -1,6 +1,6 @@
 # LISS-0613: `phase` and `Evolve` results copy the coordinate
 
-- Status: review (implementation complete; not pushed or merged). Opened 2026-12-28. Plan and Phase 1 approved 2026-12-28 with the recommended options.
+- Status: done. Completion approved by the Adjudicator on 2026-12-29. In [PR #647](https://github.com/nn0cl/staqex/pull/647), not yet merged.
 - Phase: phase-3-refactor. Type: bug fix (Feature Path). Priority P1. Size M (initial M).
 - Owner: Claude Code. Branch: `claude/liss-0613-phase-project-copies` (LISS-0612 plus a local merge of `codex/liss-0610-phase-design` at `8494615d`).
 - Depends on: LISS-0610, LISS-0611, LISS-0612, all unmerged. The Adjudicator approved starting on the stacked branch on 2026-12-28.
@@ -107,3 +107,16 @@ Known gaps:
 - A gate or `fn` call bound by `let` inside the body (`let x = apply(Z, a)` then `x`) is not covered; under a new result name, `times 2` or more fails with a moved-read error where main was random.
 - A body that applies a gate to a `State` that is not a seed (`Evolve a times 2 { apply(X, o) }`) fails with a moved-read error at the second step. It ran on main (with random results) and has failed since LISS-0612. Not fixed here: it needs a rule for what such a body means.
 - `project` is unchanged.
+
+## Completion
+
+Approved by the Adjudicator on 2026-12-29, with the known gaps recorded in this Issue and LISS-0613.
+
+## Process review (2026-12-29, LISS-0611 to 0613)
+
+Two operating problems. Disposition: pending with the Adjudicator.
+
+1. LISS-0612 changed how a gate treats its operand but did not inventory every place that lowers to a gate. `Evolve` bodies regressed while all blocking suites passed, and it was found only while writing LISS-0613 tests.
+2. In LISS-0613 the `Evolve` rule was widened past the approved wording, with its tests, before asking again. It was disclosed at Phase 3 completion.
+
+Path, phase approvals, push and PR approval, and traces followed the contract. Review isolation was `same_context`.

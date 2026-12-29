@@ -7,3 +7,4 @@
 - Attempts: the first implementation failed 8 existing tests (a bare statement call, and two operations whose source is read again). The second followed the narrowed scope.
 - Verification: results on the final commit are reported with completion, so this file does not change the tested SHA.
 - Next safe action: Adjudicator decides on push and PR for LISS-0611 and LISS-0612.
+- Completion: approved 2026-12-29.
