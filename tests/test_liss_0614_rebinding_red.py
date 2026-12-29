@@ -139,3 +139,26 @@ def test_partner_stays_mixed_when_correlation_remains(rebind: str) -> None:
     result = _accepted(_partner_after_h(rebind))
 
     assert result.measure.marginal == pytest.approx(_EVEN)
+
+
+# A math function called by its bare name computes a value too.
+
+_SIGNED_BELL = _BELL + "State b = b * 2 - 1\n "
+
+
+def test_bare_math_function_leaves_its_partner_mixed() -> None:
+    # `abs` maps the partner's -1 and 1 to the same value.
+    result = _accepted(
+        _SIGNED_BELL + "State b = abs(b)\n State x = apply(H, c)\n"
+        " Measure x tracing_out b"
+    )
+
+    assert result.measure.marginal == pytest.approx(_EVEN)
+
+
+def test_reversible_bare_math_function_is_replaced_in_place() -> None:
+    # Guard: true before and after the change.
+    result = _accepted("State x = |+>\n State x = abs(x)\n Measure x")
+
+    assert _masses(result, "x") == pytest.approx(_EVEN)
+    assert all(set(world.assign) == {"x"} for world in result.joint.worlds)

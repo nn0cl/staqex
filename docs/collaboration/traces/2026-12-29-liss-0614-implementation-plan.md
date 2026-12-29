@@ -355,6 +355,13 @@ Residual risks:
 - `joint.py` is 669 lines, over the budget, mostly contracts; splitting it is
   not part of this Issue.
 
+## Phase 1 Red, bare math function
+
+2026-12-30: approved by the Adjudicator ("Red から直す"). Two tests added to
+`test_liss_0614_rebinding_red.py`: `abs(b)` on a partner holding -1 and 1 fails
+(H on the other half measures only 0); a reversible `abs(x)` on a lone name is
+a guard and passes. 1 failed, 18 passed. No production code changed.
+
 ## Next Safe Action
 
-- Ask for a Red test and the fix for the bare math function case.
+- Review the tests, then ask for Phase 2.
