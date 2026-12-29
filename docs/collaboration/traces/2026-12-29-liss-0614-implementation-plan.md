@@ -295,12 +295,27 @@ support" is read this way: judged on the rows alone, `b * 0` on a Bell pair
 would count as reversible. The check tries every value against every assignment
 of the other coordinates, which grows with their product.
 
-Three tests fail on this commit, both test-side:
-- `...leaves_its_partner_mixed[ket-sum]`: a `Sigma` ket-sum is unnormalized by
-  design (LISS-0422), so the marginal is 1.0 and 1.0, not 0.5 and 0.5.
+Checks on 517ca75f (Python 3.12.6, macOS): sanity and PR checks pass, spec
+161/161, `pytest tests/` 3236 passed and 6 failed. Official examples (`run` and
+`inspect`, seed 0): only traceback paths differ from `origin/main`.
+
+The six failures:
+- `test_liss_0614_rebinding_red.py`, `...leaves_its_partner_mixed[ket-sum]`:
+  the test is wrong. A `Sigma` ket-sum is unnormalized by design (LISS-0422),
+  so each value has mass 1.0, not 0.5.
 - both cases of `test_c06_actual_dirac_constant_and_pushforward_paths`: the
   pinned `binding.py` line moved again.
+- `test_liss_0610_physical_phase_red.py`, `...still_amplifies_a_marked_value`,
+  and two tests in `test_prelude_pi.py`: each computes `idx` from `b0`, `b1`
+  and then writes `|0>` over them. By ADR 0234 item 1 that discards `b0`, `b1`
+  and leaves `idx` mixed, so `grover_diffuse` gives four equal outcomes. The
+  expected single outcome came from the overwrite dropping the correlation.
+  Without the two overwriting lines the checker rejects `b0`, `b1` as
+  implicitly discarded. Without them and with
+  `Measure amplified tracing_out b0, b1`, it is accepted and gives `{2: 1.0}`.
+  That result still relies on `grover_diffuse` adding across the live `b0`,
+  `b1`, which LISS-0615 proposes to change.
 
 ## Next Safe Action
 
-- Ask before changing those tests.
+- Ask before changing those six tests.
