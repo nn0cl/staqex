@@ -71,41 +71,43 @@ Each local issue should record:
 - a same-context process review when status becomes `done` (see
   `docs/collaboration/process-review.md`).
 
-## Bug Planning
+## Newly Found Problems
 
-Record a discovered bug in a local issue or an existing work plan before
-fixing it. Use exactly one durable planning artifact as the canonical record;
-other artifacts should link to its issue ID or AI planning record ID rather
-than copying mutable details.
+A newly found problem is a defect, gap, or inconsistency that the approved
+scope, specification, or tests of the current step do not already cover. It
+may be found while implementing, testing, reviewing, or probing behavior, and
+it includes a defect already present on the trunk.
 
-A separate issue or work plan is optional only when all of these are true:
+Do not fix a newly found problem where it is found, however small. In order:
 
-- the bug is within the current Adjudicator-approved scope.
-- its planning size is `S`.
-- the expected behavior is explicit in an accepted specification, an accepted
-  test, or established behavior approved by the Adjudicator.
-- the correction remains within one file or one feature area.
-- it does not change an architecture boundary, data model, migration,
-  dependency, security policy, privacy policy, or external contract.
-- a deterministic verification method exists.
-- the correction succeeds in one execution attempt.
+1. **Report** it to the Adjudicator as an issue: what was observed, how to
+   reproduce it, and whether the current work causes it.
+2. **Record** it in a local issue (or add it to the existing issue or work
+   plan for the same problem) before the current task is reported complete.
+   Record observations and mark unchecked causes as unverified.
+3. **Check it in a separate context.** A subagent or a new session receives
+   the record, the specification, and the code, not the finder's reasoning.
+   It fact-checks the report (reproduces it, confirms or refutes the cause,
+   compares with the trunk) and proposes fix options with a recommendation.
+   It changes no production code or tests. Its result goes into the record.
+4. **Wait** for the Adjudicator to decide whether, when, and in which issue to
+   fix it. The fix then follows the normal design intake and phase gates.
 
-This exception waives only the separate planning artifact. It never waives
-design intake, test review, phase gates, branch discipline, or verification.
-Record an exempt correction in the active issue or plan, commit, trace, or
-durable final report with:
+This rule is the standing request for that separate context, whatever
+`runtime-routing.toml` sets for review or implementation. If no separate
+context is available, mark the record `fact check pending` and tell the
+Adjudicator; a same-context check does not replace it.
 
-```text
-Minor bug; fixed within approved scope; separate plan not required
-```
+Keep one durable planning artifact as the canonical record; others link to its
+issue ID. When the fix is approved and no accepted test reproduces the defect,
+add a regression test in Phase 1 and wait for review before Phase 2.
 
-Use the existing approved plan when the bug is already within its scope. If an
-accepted test already reproduces the bug, record the Red result and obtain
-Adjudicator confirmation before Phase 2. If no accepted test reproduces it, add a
-regression test in Phase 1 and wait for review before Phase 2. Create a new
-issue or work-plan entry when scope, expected behavior, dependencies, or
-boundaries are uncertain. Record but do not mix a bug that is outside the
-current scope.
+The current step continues within its approved scope. If the problem blocks
+it, or makes its result wrong or unsafe to merge, stop and say so.
+
+Not a newly found problem: making the current step's approved tests and checks
+pass, and correcting mistakes in what this step is writing that need no new
+test, specification, or scope.
 
 ## Planning Size
 
