@@ -6,6 +6,7 @@ from typing import Any
 from ..joint import Joint
 from .liveness import expr_free_vars as _expr_free_vars
 from .liveness import expr_has_inspect as _expr_has_inspect
+from .wire_moves import is_moved_away
 
 
 def _main_deferred_eligible(stmts: list[Any]) -> bool:
@@ -63,5 +64,6 @@ def _deferred_bind_cone(
 def _apply_measure_tracing_out(context, joint: Joint, stmt: Measure) -> Joint:
     """ADR 0173: Born partial-trace leftovers before terminal measure."""
     for name in stmt.tracing_out:
-        joint = joint.trace_out(name)
+        if not is_moved_away(context, joint, name):
+            joint = joint.trace_out(name)
     return joint

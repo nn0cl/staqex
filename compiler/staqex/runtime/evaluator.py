@@ -308,6 +308,8 @@ class Evaluator:
         # ADR 0231: optional observation between statements of `main`.
         self.observer = observer
         self.data_parallel_workers = max(1, int(data_parallel_workers))
+        # LISS-0611: coordinates consumed by a call in the current frame.
+        self._moved_coordinates: set[str] = set()
         self.operators: dict[str, Any] = {}
         # Typed second-quantized locals (FermionOperator/BosonOperator/...)
         # keyed by name -> raw symbolic expr (create/annihilate atoms),

@@ -5,8 +5,10 @@ from __future__ import annotations
 from ...ast_nodes import Call, Expr, Var
 from .context import EvaluatorContext
 from .errors import KernelError
+from .frame_moves import reject_moved_reads
 from ..joint import Joint
 from .values import evaluate_value
+from .wire_moves import take_wire
 
 
 def bind_apply_multi(
@@ -15,6 +17,7 @@ def bind_apply_multi(
     """apply(U, w…) rebound as ``state (n…) = apply(U, w…)`` (LISS-0228)."""
     from ..unitaries import apply_unitary_on_wires
 
+    reject_moved_reads(context, joint, expr)
     u_expr = expr.args[0]
     wires = [a.name for a in expr.args[1:]]  # type: ignore[union-attr]
     # LISS-0112 Slice B / LISS-0239: bare Identity is a no-op on any
@@ -24,11 +27,7 @@ def bind_apply_multi(
         and u_expr.name.upper() in {"I", "ID", "IDENTITY"}
         and len(wires) == 1
     ):
-        if list(names) == wires:
-            return joint
-        w0 = wires[0]
-        new = names[0]
-        return joint.bind_pushforward(new, lambda a, w=w0: a[w])
+        return take_wire(context, joint, wires[0], names[0])
     u_mat = context._resolve_unitary_matrix(u_expr, len(wires))
     try:
         updated = apply_unitary_on_wires(joint, wires, u_mat)
@@ -229,10 +228,7 @@ def bind_apply(
         and u_expr.name.upper() in {"I", "ID", "IDENTITY"}
         and len(wires) == 1
     ):
-        if name in wires:
-            return joint
-        w0 = wires[0]
-        return joint.bind_pushforward(name, lambda a, w=w0: a[w])
+        return take_wire(context, joint, wires[0], name)
     u_mat = resolve_unitary_matrix(context, u_expr, len(wires))
     try:
         updated = apply_unitary_on_wires(joint, wires, u_mat)
@@ -241,8 +237,7 @@ def bind_apply(
 
     if name in wires:
         return updated
-    w0 = wires[0]
-    return updated.bind_pushforward(name, lambda a, w=w0: a[w])
+    return take_wire(context, updated, wires[0], name)
 
 
 def is_unitary_name(context: EvaluatorContext, name: str) -> bool:
@@ -332,5 +327,5 @@ def bind_capply(
         raise KernelError(str(e)) from e
     if name in wires:
         return updated
-    t0 = tgts[0]
-    return updated.bind_pushforward(name, lambda a, w=t0: a[w])
+    # The result takes the first target wire; controls stay entangled.
+    return take_wire(context, updated, tgts[0], name)

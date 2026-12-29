@@ -1248,3 +1248,18 @@ Record meta-level patterns only. No session transcripts.
 - What later design or implementation must do: before merging, confirm that the Issue and work-plan status describe the change being merged, and search the review records for items due before merge. Put each undecided one to the human as a question and wait for the answer.
 - Source issue or work plan: LISS-0607 / WP-0177
 - Status: applied before merging PR #644 (LISS-0610): the Issue status was updated first, and no item was due before the merge.
+
+## Lesson
+
+- Date: 2026-12-29
+- Class: changing-an-operation-needs-every-lowering-path
+- Pattern: a change to what an operation does with its operand was checked
+  against the direct call forms only. Another construct that lowers to the
+  same operation regressed while every blocking suite passed. The fix for it
+  then went past the approved wording before approval was asked again.
+- What later design or implementation must do: at design intake, list every
+  source form that reaches the changed operation (block bodies, function
+  bodies, bare statements, repetition) and probe each before and after. When
+  the fix needs a rule wider than the approved one, ask before implementing it.
+- Source issue or work plan: LISS-0612 and LISS-0613.
+- Status: open.
