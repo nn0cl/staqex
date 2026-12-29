@@ -236,4 +236,7 @@ Found, not changed:
 
 ## Next Safe Action
 
-- Decide on the test correction and on `grover_diffuse`.
+- 2026-12-30: the Adjudicator approved correcting the cleanup test. It now runs
+  statement by statement and requires a discarded `b`; without the step 2
+  implementation it fails.
+- Then decide on `grover_diffuse` before a pull request.

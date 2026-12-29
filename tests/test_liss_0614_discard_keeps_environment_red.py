@@ -10,6 +10,7 @@ The static checker rejects most programs that discard an entangled coordinate
 
 from __future__ import annotations
 
+import io
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -108,15 +109,31 @@ def test_return_from_a_function_leaves_a_mixed_half() -> None:
 
 
 def test_cleanup_after_a_call_leaves_a_mixed_half() -> None:
-    result = _evaluate(
-        _BELL
-        + "State z = |0>\n State w = id(z)\n State x = apply(H, c)\n"
-        + " Measure (x, w)",
-        _PASS,
+    # A program with functions runs on the terminal-Measure path, which skips
+    # the unused `cnot`. The cleanup after a call runs statement by statement;
+    # the `trace_out` statement keeps that path from deferring again.
+    compiled = compile_source(
+        _source(
+            "State q = |0>\n trace_out(q)\n"
+            + _BELL
+            + "State z = |0>\n State w = id(z)\n State x = apply(H, c)\n"
+            + " Measure (x, w)",
+            _PASS,
+        )
+    )
+    assert compiled.unit is not None, compiled.diagnostics
+
+    joint = (
+        Evaluator(seed=0)
+        ._run_legacy_ast_body(compiled.unit, stdout=io.StringIO())
+        .joint
     )
 
-    assert "b" not in result.joint.variables(), "the cleanup must have run"
-    _assert_distribution(result.joint, _EVEN, "x")
+    assert "b" not in joint.variables()
+    assert any(
+        name.startswith("%env:") for world in joint.worlds for name in world.assign
+    ), "the cleanup must have discarded the entangled `b`"
+    _assert_distribution(joint, _EVEN, "x")
 
 
 def test_reset_in_the_dynamic_lane_leaves_a_mixed_half() -> None:
