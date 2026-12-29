@@ -333,6 +333,28 @@ Adjudicator's request relayed by another session. One conflict, the imports in
 `joint.py`; both kept. The merged docstrings of `trace_out` and `diffuse_copy`
 match the behavior. LISS-0617 to LISS-0625 do not duplicate LISS-0616.
 
+## Phase 3, step 3
+
+2026-12-30: approved by the Adjudicator. Behavior and tests unchanged: in
+`rebinding.py` the construction of the probe joint moved to `_probe_joint`.
+Same-context review.
+
+Found in this review, not fixed (it needs a new test):
+- `State b = abs(b)`, a math function called by its bare name, is not treated
+  as a computed value (`_computes_a_value`), so the old value is not kept. With
+  `b` first set to `b * 2 - 1` on a Bell pair, `H` on the partner then measures
+  0 with probability 1; `Math.abs(b)`, `b.abs()`, `b.map(...)` and `b * b`
+  give equal halves. The checker accepts the program. It is inside this step's
+  rule, so it blocks the PR.
+
+Residual risks:
+- The probe grows with (values of the name) x (assignments of the others).
+- An exception while probing counts as irreversible, which keeps the old value.
+- `_keep_old_value` keeps a path phase recorded under the name, unlike
+  `trace_out`; no program was found where this shows.
+- `joint.py` is 669 lines, over the budget, mostly contracts; splitting it is
+  not part of this Issue.
+
 ## Next Safe Action
 
-- Ask for Phase 3 of step 3, after the full checks pass.
+- Ask for a Red test and the fix for the bare math function case.

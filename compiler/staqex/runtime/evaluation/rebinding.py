@@ -62,24 +62,8 @@ def _is_reversible(
     expr: Expr,
     bind: Callable[..., Joint],
 ) -> bool:
-    """True when, with the other coordinates fixed, old values stay distinct.
-
-    Every value of ``name`` on the support is tried with every assignment of the
-    other coordinates, so a value that merely copies another coordinate is not
-    mistaken for an update.
-    """
-    rows = [w.assign for w in joint.worlds if name in w.assign]
-    values = list(dict.fromkeys(row[name] for row in rows))
-    others = {
-        _key(row, name): {k: v for k, v in row.items() if k != name} for row in rows
-    }
-    probe = Joint(
-        worlds=[
-            World(assign={**rest, name: value}, amp=1.0 + 0j)
-            for rest in others.values()
-            for value in values
-        ]
-    )
+    """True when, with the other coordinates fixed, old values stay distinct."""
+    probe = _probe_joint(joint, name)
     try:
         written = bind(context, probe, _PROBE, expr)
     except (KernelError, ArithmeticError, TypeError, ValueError):
@@ -88,6 +72,26 @@ def _is_reversible(
         (_key(w.assign, name, _PROBE), repr(w.assign[_PROBE])) for w in written.worlds
     }
     return len(written.worlds) == len(images) == len(probe.worlds)
+
+
+def _probe_joint(joint: Joint, name: str) -> Joint:
+    """One row for each value of ``name`` with each assignment of the others.
+
+    Using every combination, not only the rows on the support, keeps a value
+    that merely copies another coordinate from being mistaken for an update.
+    """
+    rows = [w.assign for w in joint.worlds if name in w.assign]
+    values = list(dict.fromkeys(row[name] for row in rows))
+    others = {
+        _key(row, name): {k: v for k, v in row.items() if k != name} for row in rows
+    }
+    return Joint(
+        worlds=[
+            World(assign={**rest, name: value}, amp=1.0 + 0j)
+            for rest in others.values()
+            for value in values
+        ]
+    )
 
 
 def _key(row: dict, *without: str) -> str:
