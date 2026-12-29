@@ -1,6 +1,6 @@
 # LISS-0616: Joint methods disagree or stay silent on unexpected input
 
-- Status: fact checked; awaiting the Adjudicator's decision
+- Status: observation 2 fixed in PR #651; 1 and 3 await the Adjudicator's decision
 - Phase: none (no fix approved)
 - Type: bug (suspected)
 - Priority: to be decided (the checked-program empty result is proposed as high)
@@ -66,3 +66,9 @@ the first commit (inferred from `git log -S`).
    static unbound-name diagnostic.
 3. Reject negative or non-finite port results in `evaluation/continuous.py`;
    low priority.
+
+## Progress
+
+- 2026-12-30, observation 2: the Adjudicator asked for the fix. The four methods
+  raise `unbound coordinate` ([spec](../specs/staqex-unbound-source-acceptance.md),
+  PR #651). No static diagnostic was added.
