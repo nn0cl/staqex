@@ -375,7 +375,15 @@ language specification, the status of the specification and the Issue, the
 decision register, and the trace-out section of the compiler optimizations.
 Not covered by this Issue: Slice B (LISS-0615).
 
+## Phase 1 Red, newly found items 1 and 2
+
+2026-12-30: the Adjudicator asked to fix both in this Issue, starting from Red
+("2件を Red から直す"). Added:
+- `support_rows` lists no environment name; rows stay one per stored row.
+- the moved-read error is "`name` was moved and cannot be read again", for
+  `project` and for a function call.
+3 failed (as expected), 24 passed. No production code changed.
+
 ## Next Safe Action
 
-- Adjudicator: decide newly found items 1 and 2 of the Issue, then ask for the
-  pull request. Process review when the Issue is marked done.
+- Review the tests, then ask for Phase 2.

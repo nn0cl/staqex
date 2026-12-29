@@ -262,3 +262,13 @@ def test_environment_does_not_appear_in_what_the_user_sees(capsys, tmp_path) -> 
     assert "# inspect c" in shown.out, "the steps must have been printed"
     assert set(result.joint.variables()) == {"c"}
     assert "%env" not in shown.out + shown.err
+
+
+def test_support_rows_do_not_list_the_environment() -> None:
+    reduced = _correlated("c", "b").trace_out("b")
+
+    rows = reduced.support_rows()
+
+    # The rows stay apart, because they belong to different environment values.
+    assert [row["assignment"] for row in rows] == [{"c": 0}, {"c": 1}]
+    assert [row["mass"] for row in rows] == pytest.approx([0.5, 0.5])

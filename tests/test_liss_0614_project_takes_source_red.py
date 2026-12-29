@@ -146,6 +146,23 @@ def test_binding_that_reads_a_moved_name_says_it_was_moved(
         run_canonical(compiled, Evaluator(seed=0))
 
 
+@pytest.mark.parametrize("move", sorted(_MOVES))
+def test_moved_read_error_does_not_name_a_cause(move: str) -> None:
+    # Both `project` and a function call move a name, so the text fits both.
+    function, statement = _MOVES[move]
+    compiled = compile_source(
+        f"package t\n{function}\npub fn main() -> Unit {{\n"
+        f"    State psi = |+>\n    {statement}\n"
+        f"    State u = psi\n    Measure (s, u)\n}}\n"
+    )
+    assert compiled.unit is not None, compiled.diagnostics
+
+    with pytest.raises(KernelError) as raised:
+        run_canonical(compiled, Evaluator(seed=0))
+
+    assert str(raised.value) == "`psi` was moved and cannot be read again"
+
+
 # Guards: true before and after the change.
 
 
