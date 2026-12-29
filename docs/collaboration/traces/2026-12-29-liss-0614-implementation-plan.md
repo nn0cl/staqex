@@ -1,0 +1,101 @@
+# AI Work Trace: implementation plan for discarding an entangled coordinate (LISS-0614)
+
+## Request
+
+- Date: 2026-12-29
+- Request: plan the implementation of LISS-0614 before the amplitude display.
+- Current phase: planning only. No phase approval, no tests, no code.
+- Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
+- Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
+  [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
+
+## Context Ledger
+
+- Included: ADR 0234, its specification and trace; on `main` `463a38fe`:
+  `joint.py`, `trace_reduction.py`, `calls.py`, `binding.py`, `liveness.py`,
+  `frame_moves.py`, `wire_moves.py`, `state_ops.py`, `dynamic_lane.py`,
+  `hamiltonian_evolution.py`, `unitaries.py`, `stage_observation.py`.
+- Also read, not on `main`: the uncommitted LISS-0615 issue, specification and
+  ADR 0235 of another session.
+- Omitted: provider adapters, QASM backend, `DensityState` internals.
+
+## Probes on `main` `463a38fe` (Python 3.12.6, `inspect`)
+
+- Bell pair `(x, y)`, then `State y = |0>`, `apply(H, x)`,
+  `Measure u tracing_out y`: `u` is always 0. The rebinding defect reproduces.
+- `State x = |+>`, `State k = cis(0.5)`, `Measure x tracing_out k`: no
+  diagnostic, and `x` is missing from the joint. LISS-0615 covers this.
+- `State x = |+>`, `State x = x + 1`: values 1 and 2 with 0.5 each. An
+  in-place reversible update must stay as it is.
+
+## Scope proposed for this Issue
+
+The prerequisite and Slice A of the specification.
+
+Slice B (ADR 0234 item 3: operations do not add across the environment) is
+proposed to be implemented once, in LISS-0615. ADR 0235 states the same rule
+for every coordinate, environment included, and amends the `interfer` clause.
+Implementing item 3 here would change the same functions twice, and the
+`interfer` behavior would be replaced.
+
+Until LISS-0615 lands, `expect`, `occupation`, `inner`, `outer`, `interfer`,
+`grover_diffuse`, Fock and grid evolution stay wrong after a discard, as today.
+Phase 1 must record what each of them does on an entangled discard, so a change
+from a wrong value to an empty state or an error is seen.
+
+This changes the Issue boundary and needs the Adjudicator's approval.
+
+## Steps
+
+Each step is its own Red, Green and Refactor. Order matters: step 1 first,
+because a faithful discard changes B19 while `project` leaves a copy.
+
+1. **`project` takes over its source** (`calls.py`, `wire_moves.py`).
+   Tests: projected State stays pure; reading the source fails as moved;
+   B19 at seed 0 keeps its selection.
+2. **A discard that is not a product keeps the coordinate.**
+   - New module `runtime/environment.py`: reserved name (`%env:` prefix, as
+     `%caller:` in `frame_moves.py`) and visibility test.
+   - `Joint.trace_out`: remove on a product, otherwise rename. The `sqrt(mass)`
+     branch goes.
+   - `Joint.variables` and `joint_coord_names` hide environment names. Check
+     every other reader of `World.assign`.
+   - `evolve ... until converged(...)` (`evolution_ops.py`), see open point 1.
+   - Tests: the routes explicit, function return, liveness, reset,
+     `tracing_out`; GHZ; twice; independent coordinate; not observable;
+     convergence. Replace
+     `test_trace_out_of_entangled_coordinate_is_unchanged` (already approved).
+3. **Rebinding a live name** (`binding.py`), see open point 2.
+4. **Documentation**: the `trace_out` row of the language specification, the
+   Issue, and `evaluator-coordinate-liveness.md` if it describes the removed
+   behavior.
+
+`joint.py` (467 lines) is over the structure budget, so new logic goes into the
+new module.
+
+## Open points
+
+1. **Convergence.** A body that discards on every step adds a new environment
+   coordinate each time, so comparing amplitude tables never converges.
+   Proposed: when either side has an environment, compare the reduced state of
+   the visible coordinates; otherwise keep the current comparison.
+2. **Self-referential rebinding.** Proposed: if the new expression reads the
+   old value and the update is reversible on the current support (`x = x + 1`),
+   replace in place. Otherwise (`y = |0>`, `x = x * 0`) discard the old value
+   first, by the rule of step 2.
+
+## Coordination
+
+LISS-0615 is designed and approved in another session, its files are
+uncommitted in the shared checkout, and it changes `joint.py` and `calls.py`
+too. Its implementation should start after this one reaches `main`.
+
+## Verification
+
+Per phase: focused tests, then all blocking suites after the final commit
+(`pytest tests/`, spec verification, repository sanity, PR checks), with tested
+SHA and environment. Official examples run at seed 0 before and after.
+
+## Next Safe Action
+
+- Ask for approval of the scope and open points, then Phase 1 Red of step 1.

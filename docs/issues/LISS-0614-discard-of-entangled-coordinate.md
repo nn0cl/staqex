@@ -36,3 +36,8 @@ coordinates that is proposed as a separate Issue.
 
 Related: LISS-0611 to LISS-0613 keep amplitudes exact only when the discarded
 coordinate is independent.
+
+## Implementation plan
+
+Proposed 2026-12-29, not yet approved:
+[plan](../collaboration/traces/2026-12-29-liss-0614-implementation-plan.md).
