@@ -50,6 +50,14 @@ allowed paths. CI success is not Adjudicator approval. When writing or
 executing a bounded batch, follow `.agents/skills/execution-batch/SKILL.md`.
 
 
+## Newly Found Problems
+
+Do not fix a newly found problem (one outside the current step's approved
+scope, specification, or tests) on the spot, however small. Report it as an
+issue, record it in `docs/issues/`, have a separate context fact-check it and
+propose a fix, then wait for the human decision. Canonical rule:
+`docs/collaboration/local-issue-planning.md`.
+
 ## Refactor-only AI approval exception
 
 A human may authorize one bounded, behavior-preserving source-structure

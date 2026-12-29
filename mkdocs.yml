@@ -1,0 +1,10 @@
+site_name: Staqex internal API
+docs_dir: docs/api-reference
+site_dir: site
+plugins:
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
