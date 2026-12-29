@@ -56,22 +56,25 @@ def _partner_after_h(rebind: str) -> str:
 
 
 @pytest.mark.parametrize(
-    "rebind",
+    ("rebind", "total"),
     [
-        "State b = |+>",
-        "State b = Dirac(0)",
-        "State b = Coin()",
-        "State b = Sigma (i In {0,1}^1) { |i> }",
-        "State b = b * 0",
-        "State b = Inspect(|0>)",
-        "State b = 0",
+        ("State b = |+>", 1.0),
+        ("State b = Dirac(0)", 1.0),
+        ("State b = Coin()", 1.0),
+        # A Sigma ket-sum is unnormalized by design (LISS-0422).
+        ("State b = Sigma (i In {0,1}^1) { |i> }", 2.0),
+        ("State b = b * 0", 1.0),
+        ("State b = Inspect(|0>)", 1.0),
+        ("State b = 0", 1.0),
     ],
     ids=["ket", "dirac", "coin", "ket-sum", "times-zero", "inspect", "literal"],
 )
-def test_rebinding_a_name_leaves_its_partner_mixed(rebind: str) -> None:
+def test_rebinding_a_name_leaves_its_partner_mixed(rebind: str, total: float) -> None:
     result = _accepted(_partner_after_h(rebind))
 
-    assert result.measure.marginal == pytest.approx(_EVEN)
+    assert result.measure.marginal == pytest.approx(
+        {value: share * total for value, share in _EVEN.items()}
+    )
 
 
 def test_rebinding_to_zero_ket_leaves_its_partner_mixed() -> None:

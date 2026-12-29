@@ -136,7 +136,7 @@ def test_c06_actual_dirac_constant_and_pushforward_paths(closed):
     assert result.marginal('out') == {(7 if closed else 2): 1.0}
     assert evaluated == [(expr, {} if closed else {'q': 2})]
     assert joint.marginal('q') == {2: 1.0}
-    assert any(path.endswith('/evaluation/binding.py') and line == 169 for path, line, _ in calls)
+    assert any(path.endswith('/evaluation/binding.py') and line == 171 for path, line, _ in calls)
 
 
 @pytest.mark.parametrize('local_object', [False, True])

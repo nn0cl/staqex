@@ -316,6 +316,16 @@ The six failures:
   That result still relies on `grover_diffuse` adding across the live `b0`,
   `b1`, which LISS-0615 proposes to change.
 
+## Test corrections, step 3
+
+2026-12-30: the Adjudicator approved changing the six failing tests ("テストを直す").
+
+- `ket-sum` case: expects each value at mass 1.0 (the sum is unnormalized).
+- 0588 audit: pinned `binding.py` line 169 to 171.
+- three `grover_diffuse` tests: the two overwriting lines are removed and the
+  program ends with `Measure amplified tracing_out b0, b1`; `_distribution` in
+  the 0610 file takes an optional `tracing_out`.
+
 ## Next Safe Action
 
-- Ask before changing those six tests.
+- Phase 3 of step 3, after the full checks pass.
