@@ -10,7 +10,6 @@ Coalescing **sums amplitudes** (interference); vacuum when Σ|c|² = 0.
 from __future__ import annotations
 
 import cmath
-import math
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -19,6 +18,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Iterator
 
+from .environment import is_environment_name, next_environment_name
 from .trace_reduction import factorized_rest
 
 EPS = 1e-12
@@ -95,7 +95,7 @@ class Joint:
         keys: set[str] = set()
         for w in self.worlds:
             keys.update(w.assign.keys())
-        return sorted(keys)
+        return sorted(k for k in keys if not is_environment_name(k))
 
     def marginal(self, name: str) -> dict[Any, float]:
         """Born marginal: Σ |c|² over worlds with given coordinate value."""
@@ -288,10 +288,9 @@ class Joint:
     def trace_out(self, name: str) -> Joint:
         """Partial trace over coordinate `name`.
 
-        If `name` factorizes from the rest, the rest keeps its exact
-        amplitudes (up to a global phase). Otherwise, for each remaining
-        assignment, mass = Σ |amp|² over traced values and the reduced state
-        carries real amplitude √mass (diagonal of ρ).
+        If `name` factorizes from the rest, it is removed and the rest keeps
+        its exact amplitudes (up to a global phase). Otherwise it stays in the
+        rows as part of the hidden environment (ADR 0234).
         """
         if self.is_vacuum():
             return Joint.empty()
@@ -304,19 +303,19 @@ class Joint:
                     if abs(amp) ** 2 > EPS
                 ]
             )
-        masses: dict[tuple, float] = defaultdict(float)
-        assign_of: dict[tuple, dict[str, Any]] = {}
-        for w in self.worlds:
-            assign = {k: v for k, v in w.assign.items() if k != name}
-            key = tuple(sorted(assign.items()))
-            masses[key] += abs(w.amp) ** 2
-            assign_of[key] = assign
-        out = [
-            World(assign=assign_of[k], amp=complex(math.sqrt(m), 0.0))
-            for k, m in masses.items()
-            if m > EPS
-        ]
-        return Joint(worlds=out)
+        hidden = next_environment_name(self.worlds)
+        return Joint(
+            worlds=[
+                World(
+                    assign={hidden if k == name else k: v for k, v in w.assign.items()},
+                    amp=w.amp,
+                    coord_phase={
+                        k: v for k, v in w.coord_phase.items() if k != name
+                    },
+                )
+                for w in self.worlds
+            ]
+        )
 
     def replace_coord(self, name: str, f: Callable[[Any], Any]) -> Joint:
         return self.map_coord(name, name, f)

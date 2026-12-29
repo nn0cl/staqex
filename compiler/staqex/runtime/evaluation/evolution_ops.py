@@ -18,6 +18,7 @@ from ...ast_nodes import (
 )
 from .context import EvaluatorContext
 from .errors import KernelDiagnosticError, KernelError
+from ..environment import has_environment, reduced_state_distance
 from ..joint import Joint
 from .values import evaluate_value
 from .wire_moves import movable_seeds, take_wires
@@ -68,7 +69,14 @@ def explicit_propagator(expr: Expr) -> ExplicitPropagator | None:
 
 
 def joint_l2_distance(left: Joint, right: Joint) -> float:
-    """Return the Euclidean distance between two joint amplitude maps."""
+    """Return the Euclidean distance between two joint amplitude maps.
+
+    With a hidden environment, rows differ by discarded values that do not
+    matter, so the states of the visible coordinates are compared instead.
+    """
+    if has_environment(left.worlds) or has_environment(right.worlds):
+        return reduced_state_distance(left.worlds, right.worlds)
+
     def amplitudes(joint: Joint) -> dict[str, complex]:
         result: dict[str, complex] = {}
         for world in joint.worlds:

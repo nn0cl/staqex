@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: Phase 2 Green for the binding-read finding of step 1.
+- Current phase: Phase 2 Green of step 2.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -205,6 +205,35 @@ Bell pair, one half discarded by `trace_out`. They stay LISS-0615 work.
 | `grover_diffuse(c)` | runs, same as pure |
 | Fock and grid evolution | not run; the code reads one coordinate's `amplitude_marginal`, which adds across other coordinates |
 
+## Phase 2 Green, step 2
+
+2026-12-30: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+- New `runtime/environment.py`: reserved `%env:` names and the comparison of
+  visible states. `joint.py`: `trace_out` renames instead of `sqrt(mass)`, and
+  `variables` hides the names. `liveness.py` hides them too.
+  `evolution_ops.py` compares visible states when an environment exists.
+- `Joint.support_rows` still returns the hidden names. Only spec verification
+  suites read it; none of them filters by name.
+
+One new test still fails: `test_cleanup_after_a_call_leaves_a_mixed_half`. The
+test is wrong. A program with functions runs on the terminal-`Measure` path,
+which skips the unused `cnot`, so the cleanup never runs, and the assertion
+that `b` is gone holds vacuously. On the statement-by-statement path
+(`_run_legacy_ast_body`, with one `trace_out` statement in `main`) the cleanup
+traces `b` and `H c` measures 0 and 1 with 0.5 each; before the change, always 0.
+
+Found, not changed:
+- That path skips an unused entangling `cnot`, so the evaluator alone gives a
+  wrong result for a program the static checker rejects.
+- `grover_diffuse` on a coordinate with an environment now loses half the
+  probability (0.25 and 0.25). Before, the pure `sqrt(mass)` state gave 0.5 and
+  0.5, which is also the right answer. LISS-0615 is to apply it per
+  environment value.
+- `expect`, `occupation`, `inner`, `outer`, `interfer` give the same values as
+  in the Phase 1 table on the Bell case. With phases across environment values,
+  operations that add across rows can now differ.
+
 ## Next Safe Action
 
-- Review the Red tests, then ask for Phase 2 of step 2.
+- Decide on the test correction and on `grover_diffuse`.
