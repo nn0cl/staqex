@@ -18,7 +18,12 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Iterator
 
-from .environment import is_environment_name, next_environment_name
+from .environment import (
+    diffuse_per_branch,
+    has_environment,
+    is_environment_name,
+    next_environment_name,
+)
 from .trace_reduction import factorized_rest
 
 EPS = 1e-12
@@ -391,6 +396,18 @@ class Joint:
         """
         if self.is_vacuum():
             return Joint.empty()
+        if has_environment(self.worlds):
+            rows = diffuse_per_branch(self.worlds, src, dest)
+            total = sum(abs(amp) ** 2 for _, amp, _ in rows)
+            if total <= EPS:
+                return Joint.empty()
+            scale = 1.0 / cmath.sqrt(total)
+            return Joint(
+                worlds=_coalesce(
+                    World(assign=assign, amp=amp * scale, coord_phase=phases)
+                    for assign, amp, phases in rows
+                )
+            )
         amps = self.amplitude_marginal(src)
         if not amps:
             return Joint.empty()

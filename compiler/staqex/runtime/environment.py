@@ -33,6 +33,45 @@ def has_environment(worlds: list[Any]) -> bool:
     return any(is_environment_name(name) for world in worlds for name in world.assign)
 
 
+def diffuse_per_branch(
+    worlds: list[Any], src: str, dest: str
+) -> list[tuple[dict[str, Any], complex, dict[str, complex]]]:
+    """Inversion about the mean of ``src``, separately per other values.
+
+    Rows that differ in another coordinate, hidden or visible, never add.
+    Returns (assign, amp, coord_phase) rows before normalization.
+    """
+    values = list(dict.fromkeys(w.assign[src] for w in worlds if src in w.assign))
+    branches: dict[str, dict[Any, Any]] = defaultdict(dict)
+    for world in worlds:
+        if src not in world.assign:
+            continue
+        rest = sorted(
+            (k, v) for k, v in world.assign.items() if k not in {src, dest}
+        )
+        phases = sorted(
+            (k, v.real, v.imag) for k, v in world.coord_phase.items() if k != src
+        )
+        branches[repr((rest, phases))][world.assign[src]] = world
+
+    rows = []
+    for branch in branches.values():
+        amps = {value: world.amp_of(src) for value, world in branch.items()}
+        mu = sum(amps.values()) / len(values)
+        template = next(iter(branch.values()))
+        for value in values:
+            world = branch.get(value)
+            phases = dict((world or template).coord_phase)
+            if world is None:
+                phases.pop(src, None)
+            if src in phases and dest != src:
+                phases[dest] = phases[src]
+            flipped = 2 * mu - amps.get(value, 0j)
+            assign = {**template.assign, src: value, dest: value}
+            rows.append((assign, flipped / phases.get(src, 1), phases))
+    return rows
+
+
 def reduced_state_distance(left: list[Any], right: list[Any]) -> float:
     """Frobenius distance between the states of the visible coordinates."""
     lhs = _density(left)

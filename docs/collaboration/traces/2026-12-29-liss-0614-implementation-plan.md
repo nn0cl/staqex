@@ -256,6 +256,17 @@ the outcome 0 with probability 0.5. Before step 2 the `sqrt(mass)` state gave
 0.5 and 0.5, which is correct here, so this is a regression of step 2. Two
 tests fail, two guards pass.
 
+## Phase 2 Green, diffusion with a discarded partner
+
+2026-12-30: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+`environment.py` has the per-branch diffusion and `joint.py` uses it when an
+environment exists; without one, nothing changes. A branch is one assignment of
+all other coordinates, hidden and visible: the environment alone is not enough
+to build the rows for a value that a branch lacks. 200 random three-coordinate
+states match the exact reduced state. `joint.py` is 483 lines (467 before this
+Issue), over budget; splitting it is left to a refactor Issue.
+
 ## Next Safe Action
 
-- Review the tests, then ask for Phase 2.
+- Ask for Phase 3 of step 2 or Phase 1 of step 3.
