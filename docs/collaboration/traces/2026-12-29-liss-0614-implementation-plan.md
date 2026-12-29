@@ -110,9 +110,13 @@ these documents, Python 3.12.6: 4 failed, 2 passed.
   the source can still be read (Operator and label forms); the source stays in
   the joint.
 - Pass, guards: projecting onto the same name; B19 at seed 0.
-- Found: the static checker reports `PREDICATE_PROJECTOR_ERROR` for `project`
-  on an evolved State. The phase test therefore runs on the evaluator only.
-  This is not part of this Issue.
+- Revised at the Adjudicator's request: every program the tests expect to run
+  has no hard diagnostic. The phase test applies `apply(I, rot)` first, because
+  the static checker reports `PREDICATE_PROJECTOR_ERROR` for `project` on an
+  `Evolve` result. That checker limitation is not part of this Issue.
+- The static checker already rejects reading a projected source
+  (`LINEAR_DUPLICATE_USE`); only the evaluator allows it. The read tests now
+  assert both.
 
 ## Next Safe Action
 

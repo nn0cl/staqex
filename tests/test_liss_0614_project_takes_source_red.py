@@ -18,15 +18,26 @@ if str(_REPO) not in sys.path:
 from canonical_execution import run_canonical  # noqa: E402
 
 from compiler.staqex.host import submit_path  # noqa: E402
-from compiler.staqex.pipeline import compile_source  # noqa: E402
+from compiler.staqex.pipeline import HARD_CODES, compile_source  # noqa: E402
 from compiler.staqex.runtime.evaluator import Evaluator, KernelError  # noqa: E402
 
 _B19 = _REPO / "examples/basics/B19_constrained_selection"
 
 
-def _run(body: str):
+def _compile(body: str):
     compiled = compile_source(f"package t\npub fn main() -> Unit {{ {body} }}\n")
     assert compiled.unit is not None, compiled.diagnostics
+    return compiled
+
+
+def _hard_codes(compiled) -> set[str]:
+    return {d["code"] for d in compiled.diagnostics if d.get("code") in HARD_CODES}
+
+
+def _run(body: str):
+    """Run a program that the static checker accepts."""
+    compiled = _compile(body)
+    assert not _hard_codes(compiled), compiled.diagnostics
     return run_canonical(compiled, Evaluator(seed=0))
 
 
@@ -37,9 +48,9 @@ def _amplitudes(result, name: str) -> dict[object, complex]:
     return {value: amp / amps[(0, 1)] for value, amp in amps.items()}
 
 
-# A tuple State with relative phases. The static checker reports
-# PREDICATE_PROJECTOR_ERROR for `project` on an evolved State, so these two
-# programs run on the evaluator only, as the LISS-0431 tests do.
+# A tuple State with relative phases. `apply(I, rot)` changes nothing; it is
+# there because the static checker does not treat an `Evolve` result as a State
+# and would reject `project rot`.
 _PHASED = """
     Operator Zs = Sigma (i In 0..1) { 1.0 * Z[i] }
     Energy scale = 1.0.eV to J
@@ -48,19 +59,20 @@ _PHASED = """
     Operator U = exp(-i * H * dur / hbar)
     State psi = (1.0 / 2.0) * Sigma (x In {0,1}^2) { |x> }
     State rot = Evolve() { U * psi }.run()
+    State r = apply(I, rot)
 """
 
 
 def test_projected_state_keeps_relative_phases_after_source_is_discarded() -> None:
-    reference = _amplitudes(_run(_PHASED + "Measure rot"), "rot")
+    reference = _amplitudes(_run(_PHASED + "Measure r"), "r")
     projected = _amplitudes(
         _run(
             _PHASED
             + """
             Set F = { x In {0,1}^2 : Sigma (i In 0..1) { x[i] } >= 1 }
             Operator P_F = Sigma (x In F) { |x><x| }
-            State sel = (project rot onto P_F) / ||project rot onto P_F||
-            trace_out(rot)
+            State sel = (project r onto P_F) / ||project r onto P_F||
+            trace_out(r)
             Measure sel
             """
         ),
@@ -89,8 +101,12 @@ _BY_LABEL = """
 
 @pytest.mark.parametrize("body", [_BY_OPERATOR, _BY_LABEL], ids=["operator", "label"])
 def test_projected_source_cannot_be_read_again(body: str) -> None:
+    compiled = _compile(body)
+    # The static rules already reject this; the evaluator must agree.
+    assert "LINEAR_DUPLICATE_USE" in _hard_codes(compiled)
+
     with pytest.raises(KernelError, match="was moved"):
-        _run(body)
+        run_canonical(compiled, Evaluator(seed=0))
 
 
 def test_projected_source_leaves_the_joint() -> None:
