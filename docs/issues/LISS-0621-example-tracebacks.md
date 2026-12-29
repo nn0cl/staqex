@@ -1,6 +1,6 @@
 # LISS-0621: `run` and `inspect` end in a Python traceback on some official examples
 
-- Status: fact check pending
+- Status: fact checked; awaiting the Adjudicator's decision
 - Phase: none (no fix approved)
 - Type: bug (suspected)
 - Priority: to be decided
@@ -43,4 +43,18 @@ Whether, when, and in which issue to fix this.
 
 ## Fact check
 
-Pending.
+2026-12-30, separate context (subagent) on the branch at 240468a2 and on
+`origin/main` 7e0c3017. It received the records, specifications and code. It ran
+no test suite and prototyped no fix. "Accepted" means the static checker reports
+no hard diagnostic. Paths are relative to `compiler/staqex/`.
+
+**Confirmed on both trees**, on all 100 `.sqx` files; every traceback
+file passes `check`. Causes: the four `AssertionError` cases come from
+`cli_local.py:123` removing `Measure` while the plan still takes the deferred
+path (`observation_deferred.py:135`; reproducible with `a |> f` in three
+statements); `compose.sqx` has no `main` (`observation_deferred.py:39`);
+`cmd_inspect` does not catch `KernelError`, unlike `inspect --steps`. LISS-0608
+noted these without fixing them.
+
+Proposed (not approved), total S: run a stripped `main` statement by statement;
+report a missing `main`; catch `KernelError`; add an example smoke test.

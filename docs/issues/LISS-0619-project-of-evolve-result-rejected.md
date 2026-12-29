@@ -1,6 +1,6 @@
 # LISS-0619: The static checker rejects `project` on an Evolve result
 
-- Status: fact check pending
+- Status: fact checked; awaiting the Adjudicator's decision
 - Phase: none (no fix approved)
 - Type: bug (suspected)
 - Priority: to be decided
@@ -46,4 +46,20 @@ Whether, when, and in which issue to fix this.
 
 ## Fact check
 
-Pending.
+2026-12-30, separate context (subagent) on the branch at 240468a2 and on
+`origin/main` 7e0c3017. It received the records, specifications and code. It ran
+no test suite and prototyped no fix. "Accepted" means the static checker reports
+no hard diagnostic. Paths are relative to `compiler/staqex/`.
+
+**Confirmed on both trees.** Correction to the observation:
+`apply(I, rot)` only removes the diagnostic; in that two-qubit program the
+projection is then silently empty (see LISS-0623). On one qubit the workaround
+works.
+
+Cause: `unitarity_lineage.py:153-158` classes the explicit
+`Evolve() { U * psi }.run()` result as non-quantum; `unitarity_expression.py`
+then rejects `project`. The same cause gives a false negative: `map(rot, ...)`
+gets no `NON_UNITARY_TRANSFORM_ERROR`.
+
+Proposed (not approved): recommended, S: inspect the Evolve body result when
+`explicit_transform` is set.

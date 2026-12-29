@@ -44,7 +44,7 @@ Approved 2026-12-29 up to Phase 1 Red of step 1:
 This Issue covers the prerequisite and Slice A; Slice B is implemented with
 LISS-0615.
 
-## Newly found problems (fact check pending)
+## Newly found problems (fact checked; awaiting decision)
 
 Observed 2026-12-30 on 16e92aea. No fix approved.
 
@@ -55,3 +55,23 @@ Observed 2026-12-30 on 16e92aea. No fix approved.
 3. With a second live State, `grover_diffuse` loses half the probability and
    `inner` of two `|+>` States gives 2.0, on `origin/main` as well. Whether
    LISS-0615 covers both is to be checked.
+
+### Fact check
+
+2026-12-30, separate context (subagent) on the branch at 240468a2 and on
+`origin/main` 7e0c3017. It received the records, specifications and code. It ran
+no test suite and prototyped no fix. "Accepted" means the static checker reports
+no hard diagnostic. Paths are relative to `compiler/staqex/`.
+
+1. **Confirmed; introduced by this branch.** `joint.py` `support_rows` copies
+   names unfiltered. Only Python callers see it (spec verification suites).
+   Proposed: filter them there (S).
+2. **Behavior is intended** (ADR 0234 item 4, the specification); only the
+   wording is wrong (`frame_moves.py:55-59`). Proposed: "was moved and cannot be
+   read again" (S). Separately, the checker accepts `apply`, `expect` and `cnot`
+   on a projected source and they fail only at run time.
+3. **Confirmed on both trees, from accepted programs.** `grover_diffuse` with a
+   second State `|+>` keeps norm 0.5, with `|->` norm 0. Correction: `inner` of
+   two `|+>` gives 2.0 with no third State; the right value is 1.0. LISS-0615,
+   ADR 0235 and its specification cover both (not approved for implementation).
+   Proposed: fix there, no new issue.

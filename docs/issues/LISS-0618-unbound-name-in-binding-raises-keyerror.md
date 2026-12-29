@@ -1,6 +1,6 @@
 # LISS-0618: Binding a name that does not exist raises a raw KeyError
 
-- Status: fact check pending
+- Status: fact checked; awaiting the Adjudicator's decision
 - Phase: none (no fix approved)
 - Type: bug (suspected)
 - Priority: to be decided
@@ -40,4 +40,19 @@ Whether, when, and in which issue to fix this.
 
 ## Fact check
 
-Pending.
+2026-12-30, separate context (subagent) on the branch at 240468a2 and on
+`origin/main` 7e0c3017. It received the records, specifications and code. It ran
+no test suite and prototyped no fix. "Accepted" means the static checker reports
+no hard diagnostic. Paths are relative to `compiler/staqex/`.
+
+**Confirmed, reachable from an accepted program.** Same on both trees.
+Cause: `runtime/evaluation/binding.py:179-182` reads the row without a check;
+there is no static unbound-name diagnostic. `Float u = nope` also raises
+`KeyError`. By form: `nope + 1` "unbound variable"; `apply(H, nope)` misleading
+"apply expects qubit bits"; `phase(nope, 1.0)` "unbound coordinate";
+`Math.sin(nope)` silent empty state (fixed by PR 651, which leaves the plain
+binding); `Measure nope` silent vacuum.
+
+Proposed (not approved): A, recommended, M: static unbound-name diagnostic.
+B, S: raise `KernelError` in the binding and in `_expr_marginal`. B then A is
+reasonable.
