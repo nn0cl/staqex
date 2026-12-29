@@ -441,7 +441,7 @@ sample. `coin()` splits amplitudes with factor $1/\sqrt{2}$ on $\{0,1\}$.
 | Form | Behavior |
 |------|----------|
 | `map` | Pushforward on labels |
-| `project(psi, k)` | Hilbert $\|k\rangle\langle k\|$ (Lüders + renorm); not a predicate |
+| `project(psi, k)` | Hilbert $\|k\rangle\langle k\|$ (Lüders, no implicit renormalization); not a predicate. The result takes over `psi`, which cannot be read again (LISS-0614) |
 | `interfer(a,b,…)` | Sum amplitude marginals; cancel → empty support; then renorm |
 | `phase(src, θ[, only])` | Physical phase: multiplies the amplitude of the matching components by $e^{i\theta}$; without `only` it is a global phase |
 | `path_phase(src, θ[, only])` | Relative phase of a branch value; the result may be used only as an operand of `interfer` (ADR 0232) |

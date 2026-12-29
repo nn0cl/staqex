@@ -6,7 +6,7 @@ from typing import Any
 from ..joint import Joint
 from .liveness import expr_free_vars as _expr_free_vars
 from .liveness import expr_has_inspect as _expr_has_inspect
-from .wire_moves import is_moved_away
+from .wire_moves import binds_projection, is_moved_away
 
 
 def _main_deferred_eligible(stmts: list[Any]) -> bool:
@@ -35,6 +35,9 @@ def _is_deferred_state_bind(stmt: StateBind) -> bool:
         return False
     # inspect / snapshot force a read boundary (ADR 0030 / 0029).
     if _expr_has_inspect(stmt.expr):
+        return False
+    # LISS-0614: skipping a projection would leave its source readable.
+    if binds_projection(stmt.expr):
         return False
     return True
 

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ...ast_nodes import Call, Expr, Var
-from ..joint import Joint
+from ...ast_nodes import BinOp, Call, Expr, Var
+from ..joint import Joint, World
 from .context import EvaluatorContext
 from .errors import KernelError
 from .frame_moves import moves_arguments, rename_coords
@@ -90,6 +90,58 @@ def take_wires(
         consumed.update(mapping)
         consumed.difference_update(mapping.values())
     return rename_coords(joint, mapping)
+
+
+def drop_projected_source(
+    context: EvaluatorContext, joint: Joint, expr: Expr, name: str
+) -> Joint:
+    """Let the result of ``project(source, ...)`` take over ``source``.
+
+    ``name`` must already hold the projected value of ``source``, so removing
+    ``source`` merges no rows. A temporary name leaves the source in place:
+    a norm reads it, and the enclosing binding takes it over.
+    """
+    if not _is_projection(expr) or name.startswith("__") or joint.is_vacuum():
+        return joint
+    source = expr.args[0].name
+    if source == name:
+        return joint
+    consumed = getattr(context, "_moved_coordinates", None)
+    if consumed is not None:
+        consumed.add(source)
+        consumed.discard(name)
+    return Joint(
+        worlds=[_without_duplicate(world, source, name) for world in joint.worlds]
+    )
+
+
+def binds_projection(expr: Expr) -> bool:
+    """True when a binding takes over a wire by projecting it.
+
+    Covers the direct, scaled and norm-divided forms. Such a statement has an
+    effect even when its result is unused, so it must not be skipped.
+    """
+    if isinstance(expr, BinOp):
+        return _is_projection(expr.lhs) or _is_projection(expr.rhs)
+    return _is_projection(expr)
+
+
+def _is_projection(expr: Expr) -> bool:
+    return (
+        isinstance(expr, Call)
+        and isinstance(expr.callee, Var)
+        and expr.callee.name == "project"
+        and bool(expr.args)
+        and isinstance(expr.args[0], Var)
+    )
+
+
+def _without_duplicate(world: World, source: str, name: str) -> World:
+    assign = {key: value for key, value in world.assign.items() if key != source}
+    phases = dict(world.coord_phase)
+    if source in phases:
+        phases[name] = phases.pop(source)
+    return World(assign, world.amp, phases)
 
 
 def is_moved_away(

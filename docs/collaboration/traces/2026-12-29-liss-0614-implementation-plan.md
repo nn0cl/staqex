@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: Phase 1 Red of step 1. No production code.
+- Current phase: Phase 2 Green of step 1.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -118,6 +118,19 @@ these documents, Python 3.12.6: 4 failed, 2 passed.
   (`LINEAR_DUPLICATE_USE`); only the evaluator allows it. The read tests now
   assert both.
 
+## Phase 2 Green, step 1
+
+2026-12-29: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+- `wire_moves.py`: `drop_projected_source`, used by `project` in `calls.py` and
+  by the scaled and norm-divided forms in `state_ops.py`.
+- `observation_eligibility.py`: a binding that projects is no longer skipped on
+  the terminal-`Measure` path; skipping it left the source readable.
+- Found, not changed: that path still skips unused `apply` and `phase`
+  bindings, so the evaluator alone allows a read the static checker rejects.
+- Structure budget: `calls.py` (already over 300 lines) grows by a few lines;
+  the logic is in `wire_moves.py`. Splitting it is left to a refactor Issue.
+
 ## Next Safe Action
 
-- Review the Red tests, then ask for Phase 2 of step 1.
+- Ask for Phase 3 or Phase 1 of step 2.

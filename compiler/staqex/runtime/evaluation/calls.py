@@ -20,7 +20,7 @@ from ...stdlib import math_ops
 from ..quantum_ops import cnot_bit, expect_pauli, expect_zz
 from ..unitaries import apply_unitary_on_wires, hadamard, shift_position
 from .values import evaluate_value
-from .wire_moves import is_moved_away, take_wire
+from .wire_moves import drop_projected_source, is_moved_away, take_wire
 
 
 def _is_named_type(value: Any, type_name: str) -> bool:
@@ -266,7 +266,8 @@ def bind_call(context: EvaluatorContext, joint: Joint, name: str, expr: Call) ->
         # `/ ||...||` (LISS-0426), matching the equation's own
         # separate $/\lVert\cdot\rVert$ factor instead of folding it
         # silently into every `project`.
-        return projected.bind_pushforward(name, lambda a: a[src_expr.name])
+        projected = projected.bind_pushforward(name, lambda a: a[src_expr.name])
+        return drop_projected_source(context, projected, expr, name)
 
     if op == "interfer":
         if not expr.args:
