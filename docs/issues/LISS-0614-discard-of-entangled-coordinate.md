@@ -39,5 +39,7 @@ coordinate is independent.
 
 ## Implementation plan
 
-Proposed 2026-12-29, not yet approved:
+Approved 2026-12-29 up to Phase 1 Red of step 1:
 [plan](../collaboration/traces/2026-12-29-liss-0614-implementation-plan.md).
+This Issue covers the prerequisite and Slice A; Slice B is implemented with
+LISS-0615.

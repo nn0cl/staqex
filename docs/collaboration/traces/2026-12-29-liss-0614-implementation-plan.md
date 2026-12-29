@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: planning only. No phase approval, no tests, no code.
+- Current phase: Phase 1 Red of step 1. No production code.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -43,7 +43,7 @@ Until LISS-0615 lands, `expect`, `occupation`, `inner`, `outer`, `interfer`,
 Phase 1 must record what each of them does on an entangled discard, so a change
 from a wrong value to an empty state or an error is seen.
 
-This changes the Issue boundary and needs the Adjudicator's approval.
+The Adjudicator approved this boundary change on 2026-12-29.
 
 ## Steps
 
@@ -73,13 +73,13 @@ because a faithful discard changes B19 while `project` leaves a copy.
 `joint.py` (467 lines) is over the structure budget, so new logic goes into the
 new module.
 
-## Open points
+## Decided points
 
 1. **Convergence.** A body that discards on every step adds a new environment
    coordinate each time, so comparing amplitude tables never converges.
-   Proposed: when either side has an environment, compare the reduced state of
+   When either side has an environment, compare the reduced state of
    the visible coordinates; otherwise keep the current comparison.
-2. **Self-referential rebinding.** Proposed: if the new expression reads the
+2. **Self-referential rebinding.** If the new expression reads the
    old value and the update is reversible on the current support (`x = x + 1`),
    replace in place. Otherwise (`y = |0>`, `x = x * 0`) discard the old value
    first, by the rule of step 2.
@@ -96,6 +96,24 @@ Per phase: focused tests, then all blocking suites after the final commit
 (`pytest tests/`, spec verification, repository sanity, PR checks), with tested
 SHA and environment. Official examples run at seed 0 before and after.
 
+## Approval
+
+2026-12-29: the Adjudicator approved the scope (Slice B moves to LISS-0615),
+both decided points and Phase 1 Red of step 1. Phase 2 is not approved.
+
+## Phase 1 Red, step 1
+
+`tests/test_liss_0614_project_takes_source_red.py` on `main` `463a38fe` plus
+these documents, Python 3.12.6: 4 failed, 2 passed.
+
+- Fail as intended: relative phases are lost after the source is discarded;
+  the source can still be read (Operator and label forms); the source stays in
+  the joint.
+- Pass, guards: projecting onto the same name; B19 at seed 0.
+- Found: the static checker reports `PREDICATE_PROJECTOR_ERROR` for `project`
+  on an evolved State. The phase test therefore runs on the evaluator only.
+  This is not part of this Issue.
+
 ## Next Safe Action
 
-- Ask for approval of the scope and open points, then Phase 1 Red of step 1.
+- Review the Red tests, then ask for Phase 2 of step 1.
