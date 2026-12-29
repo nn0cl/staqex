@@ -13,3 +13,6 @@ venv/
 # measure/snapshot dump leftovers
 /sink
 sink
+
+# MkDocs build output
+/site/

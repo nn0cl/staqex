@@ -28,7 +28,14 @@ _world_workers: ContextVar[int] = ContextVar("staqex_world_workers", default=1)
 
 @contextmanager
 def world_workers(n: int) -> Iterator[None]:
-    """ADR 0159: opt-in CPU workers for independent Joint world maps."""
+    """Run joint maps in this context with up to `n` CPU threads.
+
+    Args:
+        n: Worker count. Values below 1 are treated as 1.
+
+    Yields:
+        None. The previous worker count is restored on exit, also after an error.
+    """
     token = _world_workers.set(max(1, int(n)))
     try:
         yield
@@ -125,12 +132,31 @@ class Joint:
         ]
 
     def merge_support(self) -> Joint:
-        """ADR 0139: merge equal atoms (sum amplitudes) and prune |amp|² ≤ EPS."""
+        """Merge rows with equal assignment and equal coordinate phases.
+
+        Returns:
+            A new joint whose equal rows have their amplitudes added. Rows with
+            `|amp|^2 <= EPS` are dropped. A vacuum input gives an empty joint.
+        """
         if self.is_vacuum():
             return Joint.empty()
         return Joint(worlds=_coalesce(self.worlds))
 
     def bind_const(self, name: str, value: Any) -> Joint:
+        """Give every row the same value for `name`.
+
+        Args:
+            name: Coordinate to add. It should not already exist.
+            value: Value to bind. A `Fraction` is stored as `float`.
+
+        Returns:
+            A new joint with the same amplitudes and phases. A vacuum input gives an
+            empty joint.
+
+        Warning:
+            An existing `name` is overwritten without merging rows, so two rows may
+            end up with equal assignments.
+        """
         if self.is_vacuum():
             return Joint.empty()
         coerced = _coerce_joint_atom(value)
@@ -146,6 +172,20 @@ class Joint:
         )
 
     def bind_pushforward(self, name: str, f: Callable[[dict[str, Any]], Any]) -> Joint:
+        """Bind `name` to a function of each row's assignment.
+
+        Args:
+            name: Coordinate to add. It should not already exist.
+            f: Pure function of the assignment. It may run on worker threads.
+
+        Returns:
+            A new joint with the same amplitudes and phases. A vacuum input gives an
+            empty joint.
+
+        Warning:
+            An existing `name` is overwritten without merging rows. `bind_multi` and
+            `bind_split` do merge rows in the same case, which changes the norm.
+        """
         if self.is_vacuum():
             return Joint.empty()
         workers = current_world_workers()
@@ -176,6 +216,19 @@ class Joint:
         return Joint(worlds=out)
 
     def bind_multi(self, updates: dict[str, Callable[[dict[str, Any]], Any]]) -> Joint:
+        """Bind several coordinates from each row's assignment at once.
+
+        Args:
+            updates: Coordinate name to pure function. Every function sees the
+                assignment as it was before this call.
+
+        Returns:
+            A new joint with equal rows merged. A vacuum input gives an empty joint.
+
+        Warning:
+            Overwriting a coordinate can make rows equal; their amplitudes are then
+            added and the norm may change.
+        """
         if self.is_vacuum():
             return Joint.empty()
         workers = current_world_workers()
@@ -198,7 +251,21 @@ class Joint:
     def bind_split(
         self, name: str, dist: dict[Any, float] | Callable[[dict[str, Any]], dict[Any, float]]
     ) -> Joint:
-        """Split with probability weights p: new amp = parent_amp * √p."""
+        """Split each row into one row per value in a probability table.
+
+        Args:
+            name: Coordinate to add. It should not already exist.
+            dist: Value to probability weight, or a function of the assignment that
+                returns such a table.
+
+        Returns:
+            A new joint where each child amplitude is `parent * sqrt(p)`, with equal
+            rows merged. Values with `p <= EPS` are skipped without an error. A vacuum
+            input gives an empty joint.
+
+        Warning:
+            The weights are not checked to sum to 1, so the norm follows their sum.
+        """
         if self.is_vacuum():
             return Joint.empty()
         out: list[World] = []
@@ -219,6 +286,18 @@ class Joint:
         return Joint(worlds=_coalesce(out))
 
     def project_coord(self, name: str, pred: Callable[[Any], bool]) -> Joint:
+        """Keep the rows whose value of `name` satisfies `pred`.
+
+        Args:
+            name: Coordinate to test.
+            pred: Predicate on that coordinate's value.
+
+        Returns:
+            A new joint with the kept rows, without renormalizing.
+
+        Warning:
+            A missing `name` gives an empty joint, not an error.
+        """
         kept = [
             World(
                 assign=dict(w.assign),
@@ -233,6 +312,15 @@ class Joint:
         return Joint(worlds=_coalesce(kept))
 
     def project_world(self, pred: Callable[[dict[str, Any]], bool]) -> Joint:
+        """Keep the rows whose whole assignment satisfies `pred`.
+
+        Args:
+            pred: Predicate on a row's assignment.
+
+        Returns:
+            A new joint with the kept rows, without renormalizing. It is empty when no
+            row matches.
+        """
         kept = [
             World(
                 assign=dict(w.assign),
@@ -247,6 +335,21 @@ class Joint:
         return Joint(worlds=_coalesce(kept))
 
     def map_coord(self, src: str, dest: str, f: Callable[[Any], Any]) -> Joint:
+        """Set `dest` to `f(value of src)` in every row.
+
+        Args:
+            src: Coordinate to read.
+            dest: Coordinate to write. It may equal `src`.
+            f: Pure function of one value.
+
+        Returns:
+            A new joint with the same amplitudes. Rows are not merged, even when `f`
+            maps different inputs to the same output.
+
+        Warning:
+            Rows without `src` are dropped, so a missing `src` gives an empty joint.
+            Unlike the `bind_*` methods, a `Fraction` result is not converted.
+        """
         if self.is_vacuum():
             return Joint.empty()
         return Joint(
@@ -262,7 +365,22 @@ class Joint:
         )
 
     def rename_coord(self, src: str, dest: str) -> Joint:
-        """Rename a live coordinate without tracing or changing amplitudes."""
+        """Rename coordinate `src` to `dest`, keeping amplitudes and phases.
+
+        Args:
+            src: Existing coordinate.
+            dest: New name. No row may already use it.
+
+        Returns:
+            A new joint, or this same object when `src == dest` or the joint is
+            vacuum.
+
+        Raises:
+            ValueError: `dest` is already used and differs from `src`.
+
+        Warning:
+            A missing `src` gives an empty joint, not an error.
+        """
         if src == dest or self.is_vacuum():
             return self
         if any(dest in w.assign for w in self.worlds):
@@ -286,12 +404,22 @@ class Joint:
         )
 
     def trace_out(self, name: str) -> Joint:
-        """Partial trace over coordinate `name`.
+        """Discard coordinate `name`.
 
-        If `name` factorizes from the rest, the rest keeps its exact
-        amplitudes (up to a global phase). Otherwise, for each remaining
-        assignment, mass = Σ |amp|² over traced values and the reduced state
-        carries real amplitude √mass (diagonal of ρ).
+        If `name` factorizes from the other coordinates, they keep their amplitudes
+        up to a global phase.
+
+        Args:
+            name: Coordinate to discard. A missing name leaves the rows as they are.
+
+        Returns:
+            A new joint without `name`. A vacuum input gives an empty joint.
+
+        Warning:
+            If `name` does not factorize, each remaining assignment gets the real
+            amplitude `sqrt(sum of |amp|^2)`. Relative phases and coordinate phases are
+            lost, so later interference on the other coordinates can be wrong. See
+            LISS-0614 and ADR 0234.
         """
         if self.is_vacuum():
             return Joint.empty()
@@ -319,9 +447,29 @@ class Joint:
         return Joint(worlds=out)
 
     def replace_coord(self, name: str, f: Callable[[Any], Any]) -> Joint:
+        """Replace each value of `name` with `f(value)`.
+
+        Equivalent to `map_coord(name, name, f)`, with the same warnings.
+
+        Args:
+            name: Coordinate to rewrite.
+            f: Pure function of one value.
+
+        Returns:
+            A new joint.
+        """
         return self.map_coord(name, name, f)
 
     def scale_amp(self, factor: complex) -> Joint:
+        """Multiply every amplitude by `factor`.
+
+        Args:
+            factor: Complex multiplier. The result is not renormalized.
+
+        Returns:
+            A new joint. A vacuum input gives an empty joint. A zero factor keeps
+            rows with zero amplitude, which `is_vacuum` reports as vacuum.
+        """
         if self.is_vacuum():
             return Joint.empty()
         return Joint(
@@ -344,14 +492,25 @@ class Joint:
         *,
         path: bool = False,
     ) -> Joint:
-        """Copy src→dest and apply e^{iθ} (ADR 0232).
+        """Copy `src` to `dest` and apply `e^(i*theta)` (ADR 0232).
 
-        By default the factor multiplies the shared amplitude (a physical
-        phase). With `path`, it is kept as dest's coordinate phase, which only
-        `interfer` may read.
+        Args:
+            src: Coordinate to copy.
+            dest: Coordinate that receives the value.
+            theta: Phase angle in radians.
+            only: If given, only rows where `src` equals this value get the
+                phase (oracle mark).
+            path: If false, the factor multiplies the row amplitude (a physical
+                phase). If true, it is stored as `dest`'s coordinate phase,
+                which only `interfer` reads.
 
-        If `only` is set, apply the phase solely when src's value equals `only`
-        (Grover-style oracle mark); other values keep phase 1.
+        Returns:
+            A new joint with equal rows merged. A vacuum input gives an empty
+            joint.
+
+        Warning:
+            Rows without `src` are dropped, so a missing `src` gives an empty
+            joint.
         """
         factor = cmath.exp(1j * float(theta))
         if self.is_vacuum():
@@ -384,11 +543,23 @@ class Joint:
         return Joint(worlds=_coalesce(out))
 
     def diffuse_copy(self, src: str, dest: str) -> Joint:
-        """Grover diffusion on amplitude marginal: c ↦ 2μ − c, then renorm.
+        """Apply Grover diffusion to the values of `src` and copy them to `dest`.
 
-        ADR 0060: preserve unrelated `assign` keys. Diffusion acts on the
-        marginal of `src`; within each value bucket, world amplitudes are
-        rescaled proportionally so sibling wires / classical coords survive.
+        The amplitudes of `src` are summed per value, each sum `c` becomes `2*mean - c`
+        over the values present, and the result is normalized. Rows are rescaled in
+        proportion within their value.
+
+        Args:
+            src: Coordinate to diffuse.
+            dest: Coordinate that receives the value. It may equal `src`.
+
+        Returns:
+            A new joint with equal rows merged. It is empty when the joint is vacuum or
+            `src` has no nonzero amplitude.
+
+        Warning:
+            The mean is taken over values that are present, not over the full domain
+            of `src`. Values whose summed amplitude is zero lose their rows.
         """
         if self.is_vacuum():
             return Joint.empty()
