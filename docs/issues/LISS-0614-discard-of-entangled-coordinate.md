@@ -43,3 +43,15 @@ Approved 2026-12-29 up to Phase 1 Red of step 1:
 [plan](../collaboration/traces/2026-12-29-liss-0614-implementation-plan.md).
 This Issue covers the prerequisite and Slice A; Slice B is implemented with
 LISS-0615.
+
+## Newly found problems (fact check pending)
+
+Observed 2026-12-30 on 16e92aea. No fix approved.
+
+1. `Joint.support_rows()` returns the hidden `%env:` names. ADR 0234 says
+   environment coordinates are never listed.
+2. After `project psi`, reading `psi` says it was "moved into a function call".
+   Caused by this Issue's step 1; on `origin/main` the read succeeds.
+3. With a second live State, `grover_diffuse` loses half the probability and
+   `inner` of two `|+>` States gives 2.0, on `origin/main` as well. Whether
+   LISS-0615 covers both is to be checked.
