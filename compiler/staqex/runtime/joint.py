@@ -24,6 +24,7 @@ from .environment import (
     is_environment_name,
     next_environment_name,
 )
+from .errors import UnboundCoordinateError
 from .trace_reduction import factorized_rest
 
 EPS = 1e-12
@@ -290,6 +291,11 @@ class Joint:
                     )
         return Joint(worlds=_coalesce(out))
 
+    def _require_coord(self, name: str) -> None:
+        """Reject a source that no row holds; an empty result would hide it."""
+        if not any(name in w.assign for w in self.worlds):
+            raise UnboundCoordinateError(name)
+
     def project_coord(self, name: str, pred: Callable[[Any], bool]) -> Joint:
         """Keep the rows whose value of `name` satisfies `pred`.
 
@@ -300,9 +306,12 @@ class Joint:
         Returns:
             A new joint with the kept rows, without renormalizing.
 
-        Warning:
-            A missing `name` gives an empty joint, not an error.
+        Raises:
+            ValueError: The joint is not vacuum and no row holds `name`.
         """
+        if self.is_vacuum():
+            return Joint.empty()
+        self._require_coord(name)
         kept = [
             World(
                 assign=dict(w.assign),
@@ -351,12 +360,16 @@ class Joint:
             A new joint with the same amplitudes. Rows are not merged, even when `f`
             maps different inputs to the same output.
 
+        Raises:
+            ValueError: The joint is not vacuum and no row holds `src`.
+
         Warning:
-            Rows without `src` are dropped, so a missing `src` gives an empty joint.
-            Unlike the `bind_*` methods, a `Fraction` result is not converted.
+            If only some rows hold `src`, the others are dropped. Unlike the
+            `bind_*` methods, a `Fraction` result is not converted.
         """
         if self.is_vacuum():
             return Joint.empty()
+        self._require_coord(src)
         return Joint(
             worlds=[
                 World(
@@ -381,13 +394,13 @@ class Joint:
             vacuum.
 
         Raises:
-            ValueError: `dest` is already used and differs from `src`.
-
-        Warning:
-            A missing `src` gives an empty joint, not an error.
+            ValueError: `dest` is already used and differs from `src`, or the
+                joint is not vacuum and no row holds `src`. Neither is checked
+                when `src == dest`.
         """
         if src == dest or self.is_vacuum():
             return self
+        self._require_coord(src)
         if any(dest in w.assign for w in self.worlds):
             raise ValueError(f"cannot rename `{src}` to occupied coordinate `{dest}`")
         return Joint(
@@ -450,7 +463,7 @@ class Joint:
     def replace_coord(self, name: str, f: Callable[[Any], Any]) -> Joint:
         """Replace each value of `name` with `f(value)`.
 
-        Equivalent to `map_coord(name, name, f)`, with the same warnings.
+        Equivalent to `map_coord(name, name, f)`, with the same errors and warnings.
 
         Args:
             name: Coordinate to rewrite.
@@ -509,13 +522,16 @@ class Joint:
             A new joint with equal rows merged. A vacuum input gives an empty
             joint.
 
+        Raises:
+            ValueError: The joint is not vacuum and no row holds `src`.
+
         Warning:
-            Rows without `src` are dropped, so a missing `src` gives an empty
-            joint.
+            If only some rows hold `src`, the others are dropped.
         """
         factor = cmath.exp(1j * float(theta))
         if self.is_vacuum():
             return Joint.empty()
+        self._require_coord(src)
         out: list[World] = []
         for w in self.worlds:
             if src not in w.assign:
