@@ -362,6 +362,12 @@ Residual risks:
 (H on the other half measures only 0); a reversible `abs(x)` on a lone name is
 a guard and passes. 1 failed, 18 passed. No production code changed.
 
+## Phase 2 Green, bare math function
+
+2026-12-30: approved by the Adjudicator. `_computes_a_value` also counts a math
+function called by its bare name, unless a user function has that name. Tests
+unchanged since the Red.
+
 ## Next Safe Action
 
-- Review the tests, then ask for Phase 2.
+- Step 4 documentation.

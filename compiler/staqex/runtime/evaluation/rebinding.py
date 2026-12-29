@@ -38,12 +38,12 @@ def prepare_rebinding(
         return joint
     if name not in expr_free_vars(expr):
         return joint.trace_out(name)
-    if not _computes_a_value(expr) or _is_reversible(context, joint, name, expr, bind):
+    if not _computes_a_value(context, expr) or _is_reversible(context, joint, name, expr, bind):
         return joint
     return _keep_old_value(joint, name)
 
 
-def _computes_a_value(expr: Expr) -> bool:
+def _computes_a_value(context: EvaluatorContext, expr: Expr) -> bool:
     """True for forms that compute a classical function of each row."""
     if binds_projection(expr):
         return False
@@ -51,7 +51,9 @@ def _computes_a_value(expr: Expr) -> bool:
         callee = expr.callee
         if isinstance(callee, Attr):
             return callee.name == "map" or math_ops.known_math_op(callee.name)
-        return isinstance(callee, Var) and callee.name == "map"
+        if not isinstance(callee, Var) or callee.name in context._function_environment():
+            return False  # A user function takes over its argument itself.
+        return callee.name == "map" or math_ops.known_math_op(callee.name)
     return isinstance(expr, (Var, BinOp, Attr, UnitConvert, Dirac, WhenExpr))
 
 
