@@ -170,6 +170,11 @@ fail; one guard passes. The wording "into a function call" is not asserted.
 rows directly (name, arithmetic, attribute, unit conversion). The message still
 says "into a function call" after `project`.
 
+Full run at e40d97c7: 3206 passed, 2 failed (spec 161/161, document checks
+pass). `test_c06_actual_dirac_constant_and_pushforward_paths` (both cases) in
+`tests/test_liss_0588_closed_consumers_red.py` requires a call at
+`binding.py` line 168. The added import moved that unchanged line to 169.
+
 ## Next Safe Action
 
-- Ask for Phase 3 or Phase 1 of step 2.
+- Stopped: ask before changing the pinned line number in that test.
