@@ -175,8 +175,36 @@ pass). `test_c06_actual_dirac_constant_and_pushforward_paths` (both cases) in
 `tests/test_liss_0588_closed_consumers_red.py` requires a call at
 `binding.py` line 168. The added import moved that unchanged line to 169.
 
+## Phase 1 Red, step 2
+
+2026-12-30: approved by the Adjudicator. Tests only, plus the approved
+replacement of the `sqrt(mass)` test in `test_liss_0611_call_move_keeps_phase_red.py`.
+On this commit: 10 fail (9 new, 1 replaced), 4 new guards pass.
+
+The static checker rejects (`LINEAR_IMPLICIT_DISCARD`) an entangled discard by
+`trace_out`, liveness cleanup and reset, so those tests use the evaluator.
+Return from a function and `measure tracing_out` are accepted programs.
+
+No source form discards inside an `evolve ... until` body (the explicit form
+takes only `propagator * state`), so convergence is tested at the predicate.
+
+`measure tracing_out` cannot show the defect: nothing runs after it. Its test
+is a guard.
+
+### Operations after an entangled discard, before the change
+
+Bell pair, one half discarded by `trace_out`. They stay LISS-0615 work.
+
+| Operation | Now (`sqrt(mass)`, same as a pure `\|+>`) |
+|---|---|
+| `expect(Z, c)` | 0.0 (also 0.0 for `\|+>`) |
+| `occupation(c, 0)` | 1.0, rows summed across a second State |
+| `inner(c, d)` with `d = \|+>` | 2.0, also 2.0 for two pure States |
+| `outer(c, d)` | runs, same as pure |
+| `interfer(c, d)` | rejected statically; the evaluator runs it, same as pure |
+| `grover_diffuse(c)` | runs, same as pure |
+| Fock and grid evolution | not run; the code reads one coordinate's `amplitude_marginal`, which adds across other coordinates |
+
 ## Next Safe Action
 
-- 2026-12-30: the Adjudicator approved changing the pinned line from 168 to 169.
-  No other assertion changed.
-- Then ask for Phase 3 or Phase 1 of step 2.
+- Review the Red tests, then ask for Phase 2 of step 2.
