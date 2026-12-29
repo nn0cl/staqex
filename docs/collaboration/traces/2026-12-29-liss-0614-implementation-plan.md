@@ -384,6 +384,11 @@ Not covered by this Issue: Slice B (LISS-0615).
   `project` and for a function call.
 3 failed (as expected), 24 passed. No production code changed.
 
+## Phase 2 Green, newly found items 1 and 2
+
+2026-12-30: approved by the Adjudicator. `support_rows` filters environment
+names; the moved-read error names no cause. Tests unchanged since the Red.
+
 ## Next Safe Action
 
-- Review the tests, then ask for Phase 2.
+- Ask for the pull request. Process review when the Issue is marked done.

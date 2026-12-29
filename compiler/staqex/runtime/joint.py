@@ -127,9 +127,17 @@ class Joint:
         return {k: v for k, v in acc.items() if abs(v) ** 2 > EPS}
 
     def support_rows(self) -> list[dict[str, Any]]:
+        """Describe each stored row, without the hidden environment names.
+
+        Returns:
+            One entry per row. Rows that differ only in the environment stay
+            separate, so two entries may show the same assignment.
+        """
         return [
             {
-                "assignment": dict(w.assign),
+                "assignment": {
+                    k: v for k, v in w.assign.items() if not is_environment_name(k)
+                },
                 "mass": w.mass,
                 "amp": w.amp,
                 "coord_phase": dict(w.coord_phase),

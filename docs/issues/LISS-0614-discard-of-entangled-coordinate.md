@@ -45,9 +45,10 @@ Each phase was approved by the Adjudicator in turn; the trace records them:
 This Issue covers the prerequisite and Slice A; Slice B is implemented with
 LISS-0615.
 
-## Newly found problems (fact checked; awaiting decision)
+## Newly found problems (fact checked)
 
-Observed 2026-12-30 on 16e92aea. No fix approved.
+Observed 2026-12-30 on 16e92aea. Items 1 and 2 fixed in this Issue (Adjudicator, 2026-12-30); item 3 is left to
+LISS-0615.
 
 1. `Joint.support_rows()` returns the hidden `%env:` names. ADR 0234 says
    environment coordinates are never listed.
