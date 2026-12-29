@@ -267,6 +267,22 @@ to build the rows for a value that a branch lacks. 200 random three-coordinate
 states match the exact reduced state. `joint.py` is 483 lines (467 before this
 Issue), over budget; splitting it is left to a refactor Issue.
 
+## Phase 1 Red, step 3
+
+2026-12-30: approved by the Adjudicator. Tests only, in
+`tests/test_liss_0614_rebinding_red.py`: 12 fail, 5 guards pass.
+
+Accepted programs give wrong results today, beyond the Bell case in the plan:
+rebinding a lone `|+>` (`x = x * 0`, `|0>`, `Dirac(0)`) and then applying H
+gives total probability 2.
+
+Probes with the rebound name unused showed correct-looking results because the
+binding is skipped, so every test reads or traces out the rebound name.
+
+Not covered: rebinding to `vacuum` (retired spelling, raises `KeyError`),
+classical `Float` or `Int` binds over a State name, and block or `when`
+expressions (the probe spellings did not parse).
+
 ## Next Safe Action
 
-- Ask for Phase 3 of step 2 or Phase 1 of step 3.
+- Review the tests, then ask for Phase 2 of step 3.
