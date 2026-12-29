@@ -226,22 +226,36 @@ traces `b` and `H c` measures 0 and 1 with 0.5 each; before the change, always 0
 Found, not changed:
 - That path skips an unused entangling `cnot`, so the evaluator alone gives a
   wrong result for a program the static checker rejects.
-- `grover_diffuse` on a coordinate with an environment now loses half the
-  probability (0.25 and 0.25). Before, the pure `sqrt(mass)` state gave 0.5 and
-  0.5, which is also the right answer. LISS-0615 is to apply it per
-  environment value.
+- `grover_diffuse` adds amplitudes across environment values. (Corrected
+  2026-12-30: the loss of half the probability first recorded here came from a
+  second live State, happens on `origin/main` too, and is LISS-0615 work.)
 - `expect`, `occupation`, `inner`, `outer`, `interfer` give the same values as
   in the Phase 1 table on the Bell case. With phases across environment values,
   operations that add across rows can now differ.
 
-## Next Safe Action
+## Step 2 test correction and verification
 
 - 2026-12-30: the Adjudicator approved correcting the cleanup test. It now runs
   statement by statement and requires a discarded `b`; without the step 2
   implementation it fails.
-- Then decide on `grover_diffuse` before a pull request.
 
 At 88533c7a, Python 3.12.6, macOS: 3221 tests passed, spec verification 161/161,
 document checks pass. All 100 `examples/**/*.sqx` with `run` and `inspect` at
 seed 0 give the same exit code and output as `origin/main`, apart from the
 checkout path inside tracebacks. Examples that fail, fail on both.
+
+## Phase 1 Red, diffusion with a discarded partner
+
+2026-12-30: the Adjudicator moved the `grover_diffuse` part of ADR 0234 item 3
+back into this Issue. Fock and grid evolution, `expect`, `occupation`, `inner`,
+`outer` and `interfer` stay in LISS-0615, as does diffusion beside another live
+State.
+
+When the two environment values hold `|+>` and `|->`, diffusion now keeps only
+the outcome 0 with probability 0.5. Before step 2 the `sqrt(mass)` state gave
+0.5 and 0.5, which is correct here, so this is a regression of step 2. Two
+tests fail, two guards pass.
+
+## Next Safe Action
+
+- Review the tests, then ask for Phase 2.
