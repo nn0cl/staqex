@@ -114,7 +114,7 @@ Approved by the Adjudicator on 2026-12-29, with the known gaps recorded in this 
 
 ## Process review (2026-12-29, LISS-0611 to 0613)
 
-Two operating problems. Disposition: pending with the Adjudicator.
+Two operating problems. Disposition agreed 2026-12-29: lesson only (`docs/collaboration/process-lessons-log.md`).
 
 1. LISS-0612 changed how a gate treats its operand but did not inventory every place that lowers to a gate. `Evolve` bodies regressed while all blocking suites passed, and it was found only while writing LISS-0613 tests.
 2. In LISS-0613 the `Evolve` rule was widened past the approved wording, with its tests, before asking again. It was disclosed at Phase 3 completion.
