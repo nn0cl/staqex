@@ -56,3 +56,9 @@ binding); `Measure nope` silent vacuum.
 Proposed (not approved): A, recommended, M: static unbound-name diagnostic.
 B, S: raise `KernelError` in the binding and in `_expr_marginal`. B then A is
 reasonable.
+
+## After main 1230a557 (d6580e81, 2026-12-30)
+
+Not a duplicate of LISS-0616. PR #651 fixed only its observation 2: here
+`Math.sin(nope)` now raises `unbound coordinate`. `State u = nope` still raises
+`KeyError`, and `apply(H, nope)` still reports "apply expects qubit bits".

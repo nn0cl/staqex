@@ -326,6 +326,13 @@ The six failures:
   program ends with `Measure amplified tracing_out b0, b1`; `_distribution` in
   the 0610 file takes an optional `tracing_out`.
 
+## Main merge
+
+2026-12-30: main 1230a557 (PR #650, #651) merged as d6580e81, on the
+Adjudicator's request relayed by another session. One conflict, the imports in
+`joint.py`; both kept. The merged docstrings of `trace_out` and `diffuse_copy`
+match the behavior. LISS-0617 to LISS-0625 do not duplicate LISS-0616.
+
 ## Next Safe Action
 
-- Phase 3 of step 3, after the full checks pass.
+- Ask for Phase 3 of step 3, after the full checks pass.
