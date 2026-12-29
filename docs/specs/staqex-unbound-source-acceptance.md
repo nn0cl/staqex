@@ -1,6 +1,6 @@
 # Acceptance: reading an undefined coordinate is an error (LISS-0616, item 2)
 
-Proposed 2026-12-30, not yet approved. Requested by the Adjudicator: make an
+Proposed and approved 2026-12-30. Requested by the Adjudicator: make an
 undefined name a runtime error.
 
 ## Scope

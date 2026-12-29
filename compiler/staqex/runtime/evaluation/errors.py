@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-
-class KernelError(Exception):
-    """Base error raised while evaluating a Staqex kernel."""
+from ..errors import KernelError
 
 
 class KernelDiagnosticError(KernelError, ValueError):

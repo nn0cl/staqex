@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Iterator
 
+from .errors import UnboundCoordinateError
 from .trace_reduction import factorized_rest
 
 EPS = 1e-12
@@ -218,7 +219,15 @@ class Joint:
                     )
         return Joint(worlds=_coalesce(out))
 
+    def _require_coord(self, name: str) -> None:
+        """Reject a source that no row holds; an empty result would hide it."""
+        if not any(name in w.assign for w in self.worlds):
+            raise UnboundCoordinateError(name)
+
     def project_coord(self, name: str, pred: Callable[[Any], bool]) -> Joint:
+        if self.is_vacuum():
+            return Joint.empty()
+        self._require_coord(name)
         kept = [
             World(
                 assign=dict(w.assign),
@@ -249,6 +258,7 @@ class Joint:
     def map_coord(self, src: str, dest: str, f: Callable[[Any], Any]) -> Joint:
         if self.is_vacuum():
             return Joint.empty()
+        self._require_coord(src)
         return Joint(
             worlds=[
                 World(
@@ -265,6 +275,7 @@ class Joint:
         """Rename a live coordinate without tracing or changing amplitudes."""
         if src == dest or self.is_vacuum():
             return self
+        self._require_coord(src)
         if any(dest in w.assign for w in self.worlds):
             raise ValueError(f"cannot rename `{src}` to occupied coordinate `{dest}`")
         return Joint(
@@ -356,6 +367,7 @@ class Joint:
         factor = cmath.exp(1j * float(theta))
         if self.is_vacuum():
             return Joint.empty()
+        self._require_coord(src)
         out: list[World] = []
         for w in self.worlds:
             if src not in w.assign:
