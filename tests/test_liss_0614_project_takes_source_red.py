@@ -121,6 +121,31 @@ def test_projected_source_leaves_the_joint() -> None:
     assert "psi" not in result.joint.variables()
 
 
+_FLIP = "pub fn flip(q: State) -> State { return apply(X, q) }"
+_MOVES = {
+    "project": ("", "State s = project psi onto 0"),
+    "call": (_FLIP, "State s = flip(psi)"),
+}
+
+
+@pytest.mark.parametrize("read", ["psi", "psi + 1"], ids=["copy", "arithmetic"])
+@pytest.mark.parametrize("move", sorted(_MOVES))
+def test_binding_that_reads_a_moved_name_says_it_was_moved(
+    move: str, read: str
+) -> None:
+    function, statement = _MOVES[move]
+    compiled = compile_source(
+        f"package t\n{function}\npub fn main() -> Unit {{\n"
+        f"    State psi = |+>\n    {statement}\n"
+        f"    State u = {read}\n    Measure (s, u)\n}}\n"
+    )
+    assert compiled.unit is not None, compiled.diagnostics
+
+    # `u` is measured, so the binding cannot be skipped.
+    with pytest.raises(KernelError, match="was moved"):
+        run_canonical(compiled, Evaluator(seed=0))
+
+
 # Guards: true before and after the change.
 
 
@@ -134,6 +159,22 @@ def test_projection_onto_the_same_name_still_reads() -> None:
     )
 
     assert set(result.measure.marginal) == {0}
+
+
+def test_name_taken_back_by_the_projection_can_be_read_in_a_binding() -> None:
+    # Evaluator only: the static checker treats `psi + 1` as discarding `psi`.
+    compiled = _compile(
+        """
+        State psi = |+>
+        State psi = project psi onto 0
+        State u = psi + 1
+        Measure u
+        """
+    )
+
+    result = run_canonical(compiled, Evaluator(seed=0))
+
+    assert set(result.measure.marginal) == {1}
 
 
 def test_official_constrained_selection_is_unchanged_at_seed_0() -> None:

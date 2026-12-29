@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: Phase 3 Refactor of step 1.
+- Current phase: Phase 1 Red for the binding-read finding of step 1.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -155,6 +155,13 @@ beyond the tests were run before and after.
 `scripts/review-change.py` (base 463a38fe): module ownership is not configured,
 so its module assessment is unknown; `calls.py` is 561 lines (560 before).
 
+## Phase 1 Red, binding read of a moved name
+
+2026-12-29: the Adjudicator asked to fix it. A binding that copies or does
+arithmetic on a moved name must say the name was moved, after `project` and
+after a function call (the latter also fails on `origin/main`). Four cases
+fail; one guard passes. The wording "into a function call" is not asserted.
+
 ## Next Safe Action
 
-- Decide on the open findings, then ask for Phase 1 of step 2.
+- Review the tests, then ask for Phase 2.
