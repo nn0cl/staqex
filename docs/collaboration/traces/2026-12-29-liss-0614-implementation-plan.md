@@ -177,4 +177,6 @@ pass). `test_c06_actual_dirac_constant_and_pushforward_paths` (both cases) in
 
 ## Next Safe Action
 
-- Stopped: ask before changing the pinned line number in that test.
+- 2026-12-30: the Adjudicator approved changing the pinned line from 168 to 169.
+  No other assertion changed.
+- Then ask for Phase 3 or Phase 1 of step 2.
