@@ -452,7 +452,7 @@ sample. `coin()` splits amplitudes with factor $1/\sqrt{2}$ on $\{0,1\}$.
 | `wavepacket(xmin,xmax,n,x0,σ)` | Gaussian on a uniform Position grid |
 | `vacuum()` / `empty()` | $\|0\rangle$ prep / empty support |
 | `left *|* right` | Tensor product of independent states / wire relabel (ADR 0041) |
-| `trace_out(coord)` | Born partial trace over a coordinate; $\sqrt{p}$ amps on remainder |
+| `trace_out(coord)` | Born partial trace over a coordinate. A coordinate leaves the joint only when the state is a product of it and the rest; otherwise it is kept as a hidden environment that source cannot read. Rebinding a live name follows the same rule unless the new value is a reversible update of the old one. `expect`, `occupation`, `inner`, `outer`, `interfer`, Fock and grid evolution do not yet keep environment values apart (LISS-0614, LISS-0615) |
 | `apply(U, w…)` / `hadamard(w)` | Unitary on wires ($U\otimes I$); not $e^{-iHt}$ (ADR 0042) |
 | `walk_shift(coin, pos)` | DTQW conditional shift |
 | `capply(c, U, t…)` | Controlled-$U$ ($|0\rangle\langle0|\otimes I+|1\rangle\langle1|\otimes U$); ADR 0043 |

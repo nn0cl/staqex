@@ -368,6 +368,14 @@ a guard and passes. 1 failed, 18 passed. No production code changed.
 function called by its bare name, unless a user function has that name. Tests
 unchanged since the Red.
 
+## Step 4, documentation
+
+2026-12-30: approved by the Adjudicator. Updated the `trace_out` row of the
+language specification, the status of the specification and the Issue, the
+decision register, and the trace-out section of the compiler optimizations.
+Not covered by this Issue: Slice B (LISS-0615).
+
 ## Next Safe Action
 
-- Step 4 documentation.
+- Adjudicator: decide newly found items 1 and 2 of the Issue, then ask for the
+  pull request. Process review when the Issue is marked done.

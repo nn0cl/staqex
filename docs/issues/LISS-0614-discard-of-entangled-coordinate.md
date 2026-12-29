@@ -1,6 +1,7 @@
 # LISS-0614: a gate after discarding an entangled coordinate gives a wrong result
 
-- Status: design approved 2026-12-29, not implemented
+- Status: prerequisite and Slice A implemented on
+  `codex/liss-0614-discard-environment`, not merged
   ([ADR 0234](../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../specs/staqex-discard-keeps-environment-acceptance.md)).
 - Priority P0 (silent wrong result). Architecture Path.
@@ -39,7 +40,7 @@ coordinate is independent.
 
 ## Implementation plan
 
-Approved 2026-12-29 up to Phase 1 Red of step 1:
+Each phase was approved by the Adjudicator in turn; the trace records them:
 [plan](../collaboration/traces/2026-12-29-liss-0614-implementation-plan.md).
 This Issue covers the prerequisite and Slice A; Slice B is implemented with
 LISS-0615.
