@@ -283,6 +283,24 @@ Not covered: rebinding to `vacuum` (retired spelling, raises `KeyError`),
 classical `Float` or `Int` binds over a State name, and block or `when`
 expressions (the probe spellings did not parse).
 
+## Phase 2 Green, step 3
+
+2026-12-30: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+`evaluation/rebinding.py`, called from `binding.py`: a value that does not read
+the name discards the old one first; a computed value that reads it replaces it
+in place only if, with the other coordinates fixed, old values stay distinct,
+and otherwise keeps the old value as environment. "Reversible on the current
+support" is read this way: judged on the rows alone, `b * 0` on a Bell pair
+would count as reversible. The check tries every value against every assignment
+of the other coordinates, which grows with their product.
+
+Three tests fail on this commit, both test-side:
+- `...leaves_its_partner_mixed[ket-sum]`: a `Sigma` ket-sum is unnormalized by
+  design (LISS-0422), so the marginal is 1.0 and 1.0, not 0.5 and 0.5.
+- both cases of `test_c06_actual_dirac_constant_and_pushforward_paths`: the
+  pinned `binding.py` line moved again.
+
 ## Next Safe Action
 
-- Review the tests, then ask for Phase 2 of step 3.
+- Ask before changing those tests.

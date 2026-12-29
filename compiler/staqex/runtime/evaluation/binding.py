@@ -45,6 +45,7 @@ from .calls import bind_call
 from .context import EvaluatorContext
 from .errors import KernelDiagnosticError, KernelError
 from .frame_moves import reject_moved_reads
+from .rebinding import prepare_rebinding
 
 
 def bind_names(
@@ -149,6 +150,7 @@ def bind(
         if logs is not None:
             logs.append(f"inspect:{expr.label or ''}:{marg}")
         return bind(context, joint, name, expr.expr, logs=logs, inspect_out=inspect_out)
+    joint = prepare_rebinding(context, joint, name, expr, bind)
     if isinstance(expr, Coin):
         return joint.bind_split(name, {0: 0.5, 1: 0.5})
     if isinstance(expr, Vacuum):
