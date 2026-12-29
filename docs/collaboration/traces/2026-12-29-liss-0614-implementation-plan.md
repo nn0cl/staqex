@@ -240,3 +240,8 @@ Found, not changed:
   statement by statement and requires a discarded `b`; without the step 2
   implementation it fails.
 - Then decide on `grover_diffuse` before a pull request.
+
+At 88533c7a, Python 3.12.6, macOS: 3221 tests passed, spec verification 161/161,
+document checks pass. All 100 `examples/**/*.sqx` with `run` and `inspect` at
+seed 0 give the same exit code and output as `origin/main`, apart from the
+checkout path inside tracebacks. Examples that fail, fail on both.
