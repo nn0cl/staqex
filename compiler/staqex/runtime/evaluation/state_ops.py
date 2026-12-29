@@ -77,8 +77,7 @@ def bind_scaled_state(
                 coord_phase=dict(world.coord_phase),
             )
         )
-    scaled = Joint(worlds=_coalesce(out))
-    return drop_projected_source(context, scaled, state_expr, name)
+    return Joint(worlds=_coalesce(out))
 
 
 def bind_state_divided_by_norm(

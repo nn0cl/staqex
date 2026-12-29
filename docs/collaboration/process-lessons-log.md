@@ -1262,4 +1262,6 @@ Record meta-level patterns only. No session transcripts.
   bodies, bare statements, repetition) and probe each before and after. When
   the fix needs a rule wider than the approved one, ask before implementing it.
 - Source issue or work plan: LISS-0612 and LISS-0613.
-- Status: open.
+- Status: open. Recurred in LISS-0614 step 1: a form was reported as handled
+  without being run (scaled projection), and a binding read of a moved name was
+  found only at review.

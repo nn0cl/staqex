@@ -7,6 +7,7 @@ coordinate is renamed instead (ADR 0168).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from ...ast_nodes import BinOp, Call, Expr, Var
@@ -15,6 +16,16 @@ from .context import EvaluatorContext
 from .errors import KernelError
 from .frame_moves import moves_arguments, rename_coords
 from .liveness import joint_coord_names
+
+
+def _record_move(
+    context: EvaluatorContext, sources: Iterable[str], names: Iterable[str]
+) -> None:
+    """Mark ``sources`` as moved; ``names`` now hold wires again."""
+    consumed = getattr(context, "_moved_coordinates", None)
+    if consumed is not None:
+        consumed.update(sources)
+        consumed.difference_update(names)
 
 
 def take_wire(
@@ -29,10 +40,7 @@ def take_wire(
         raise KernelError(f"unbound coordinate `{source}`")
     if name in live:
         joint = joint.trace_out(name)
-    consumed = getattr(context, "_moved_coordinates", None)
-    if consumed is not None:
-        consumed.add(source)
-        consumed.discard(name)
+    _record_move(context, [source], [name])
     return rename_coords(joint, {source: name})
 
 
@@ -85,10 +93,7 @@ def take_wires(
     for name in sorted(set(mapping.values()) - set(mapping)):
         if name in joint_coord_names(joint):
             joint = joint.trace_out(name)
-    consumed = getattr(context, "_moved_coordinates", None)
-    if consumed is not None:
-        consumed.update(mapping)
-        consumed.difference_update(mapping.values())
+    _record_move(context, mapping.keys(), mapping.values())
     return rename_coords(joint, mapping)
 
 
@@ -106,20 +111,18 @@ def drop_projected_source(
     source = expr.args[0].name
     if source == name:
         return joint
-    consumed = getattr(context, "_moved_coordinates", None)
-    if consumed is not None:
-        consumed.add(source)
-        consumed.discard(name)
+    _record_move(context, [source], [name])
     return Joint(
-        worlds=[_without_duplicate(world, source, name) for world in joint.worlds]
+        worlds=[_without_source(world, source, name) for world in joint.worlds]
     )
 
 
 def binds_projection(expr: Expr) -> bool:
     """True when a binding takes over a wire by projecting it.
 
-    Covers the direct, scaled and norm-divided forms. Such a statement has an
-    effect even when its result is unused, so it must not be skipped.
+    Covers a projection alone or as an operand of an arithmetic expression.
+    Such a statement has an effect even when its result is unused, so it must
+    not be skipped.
     """
     if isinstance(expr, BinOp):
         return _is_projection(expr.lhs) or _is_projection(expr.rhs)
@@ -136,7 +139,7 @@ def _is_projection(expr: Expr) -> bool:
     )
 
 
-def _without_duplicate(world: World, source: str, name: str) -> World:
+def _without_source(world: World, source: str, name: str) -> World:
     assign = {key: value for key, value in world.assign.items() if key != source}
     phases = dict(world.coord_phase)
     if source in phases:

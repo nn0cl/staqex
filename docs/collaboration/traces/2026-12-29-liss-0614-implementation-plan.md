@@ -4,7 +4,7 @@
 
 - Date: 2026-12-29
 - Request: plan the implementation of LISS-0614 before the amplitude display.
-- Current phase: Phase 2 Green of step 1.
+- Current phase: Phase 3 Refactor of step 1.
 - Canonical issue: [LISS-0614](../../issues/LISS-0614-discard-of-entangled-coordinate.md)
 - Design: [ADR 0234](../../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../../specs/staqex-discard-keeps-environment-acceptance.md)
@@ -123,7 +123,7 @@ these documents, Python 3.12.6: 4 failed, 2 passed.
 2026-12-29: approved by the Adjudicator. Tests unchanged since Phase 1.
 
 - `wire_moves.py`: `drop_projected_source`, used by `project` in `calls.py` and
-  by the scaled and norm-divided forms in `state_ops.py`.
+  by the norm-divided form in `state_ops.py`.
 - `observation_eligibility.py`: a binding that projects is no longer skipped on
   the terminal-`Measure` path; skipping it left the source readable.
 - Found, not changed: that path still skips unused `apply` and `phase`
@@ -131,6 +131,30 @@ these documents, Python 3.12.6: 4 failed, 2 passed.
 - Structure budget: `calls.py` (already over 300 lines) grows by a few lines;
   the logic is in `wire_moves.py`. Splitting it is left to a refactor Issue.
 
+## Phase 3 Refactor and review, step 1
+
+2026-12-29: approved by the Adjudicator. Behavior and tests unchanged.
+
+- Removed the call added to the scaled form in `state_ops.py`. That path only
+  receives ket literals, so the call never did anything. A scaled projection
+  (`2.0 * (project psi onto k)`) fails in the evaluator, before and after.
+- `wire_moves.py`: one helper records a moved name for all three moves.
+
+Review isolation: `same_context` (weaker than `separate_context`). Re-read: the
+diff 761232e6..8296f0ac, the step 1 tests, `calls.py`, `state_ops.py`,
+`wire_moves.py`, `observation_eligibility.py`, `frame_moves.py`. Projection forms
+beyond the tests were run before and after.
+
+| Finding | Disposition |
+|---|---|
+| The scaled-form call was unreachable | Applied: removed. |
+| `State u = psi` after `project psi` raises a raw `KeyError`, not the "was moved" error. Reading a wire moved into a call already does this on `origin/main`; only `Measure` checks moved names. The static checker rejects such programs. | Open: changes the error, so it needs a Red test and approval. |
+| The "was moved" message says "into a function call" also after `project` | Open: diagnostic wording, same approval. |
+| With only the source measured, a function that projects its argument is still skipped, and the evaluator reads the source | Out of scope: the known skip of unused bindings; the static checker rejects it. |
+
+`scripts/review-change.py` (base 463a38fe): module ownership is not configured,
+so its module assessment is unknown; `calls.py` is 561 lines (560 before).
+
 ## Next Safe Action
 
-- Ask for Phase 3 or Phase 1 of step 2.
+- Decide on the open findings, then ask for Phase 1 of step 2.
