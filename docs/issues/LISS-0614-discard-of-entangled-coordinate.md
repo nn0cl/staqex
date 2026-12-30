@@ -82,8 +82,9 @@ no hard diagnostic. Paths are relative to `compiler/staqex/`.
 
 ## Process review
 
-2026-12-30, same context. Operational problems found; disposition not yet
-agreed with the Adjudicator.
+2026-12-30, same context. Operational problems found. Disposition agreed
+by the Adjudicator: record as a lesson
+(`approval-and-record-before-observation` in the process lessons log).
 
 1. Red tests with a wrong precondition or expectation passed review and were
    found only at Green or later: a cleanup assertion that held because the

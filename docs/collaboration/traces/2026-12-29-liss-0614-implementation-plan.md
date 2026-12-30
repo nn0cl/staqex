@@ -393,4 +393,4 @@ names; the moved-read error names no cause. Tests unchanged since the Red.
 
 - Done: PR #652 merged as 93686ad6 on the Adjudicator's instruction, after its
   three CI checks passed; its tree equals the verified head e8362daf.
-- Process review: see the Issue. Its disposition is the Adjudicator's.
+- Process review: see the Issue; recorded as a lesson (Adjudicator, 2026-12-30).
