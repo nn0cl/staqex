@@ -1,7 +1,9 @@
 # LISS-0614: a gate after discarding an entangled coordinate gives a wrong result
 
-- Status: prerequisite and Slice A implemented on
-  `codex/liss-0614-discard-environment`, not merged
+- Status: done. Completion approved by the Adjudicator on 2026-12-30. Merged
+  into main with [PR #652](https://github.com/nn0cl/staqex/pull/652) (merge
+  commit `93686ad6`) after its three CI checks passed. The prerequisite and
+  Slice A are implemented
   ([ADR 0234](../architecture/adr/0234-discard-keeps-environment.md),
   [specification](../specs/staqex-discard-keeps-environment-acceptance.md)).
 - Priority P0 (silent wrong result). Architecture Path.
@@ -77,3 +79,19 @@ no hard diagnostic. Paths are relative to `compiler/staqex/`.
    two `|+>` gives 2.0 with no third State; the right value is 1.0. LISS-0615,
    ADR 0235 and its specification cover both (not approved for implementation).
    Proposed: fix there, no new issue.
+
+## Process review
+
+2026-12-30, same context. Operational problems found; disposition not yet
+agreed with the Adjudicator.
+
+1. Red tests with a wrong precondition or expectation passed review and were
+   found only at Green or later: a cleanup assertion that held because the
+   cleanup never ran, a ket-sum mass that ignored that the sum is unnormalized,
+   and a guard committed while failing. Each needed a further approval to change
+   the test.
+2. Statements were recorded before they were run or counted: a form reported as
+   handled, the cause of a probability loss, the result of a program the checker
+   rejects, and a test count. All were corrected. The first is the recurrence
+   already noted on the open lesson
+   `changing-an-operation-needs-every-lowering-path`.
