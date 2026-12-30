@@ -1,8 +1,10 @@
 # Acceptance: discarding a coordinate keeps the state correct (LISS-0614)
 
 Proposed 2026-12-28 under [ADR 0234](../architecture/adr/0234-discard-keeps-environment.md) (Accepted).
-Approved 2026-12-29 (not yet implemented), including the change to the existing
-test listed below.
+Approved 2026-12-29, including the change to the existing test listed below.
+The prerequisite and Slice A are implemented (LISS-0614). Slice B is not: it is
+implemented with LISS-0615, except that `grover_diffuse` already acts separately
+per environment value.
 
 ## Scope
 

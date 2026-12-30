@@ -10,7 +10,6 @@ Coalescing **sums amplitudes** (interference); vacuum when Σ|c|² = 0.
 from __future__ import annotations
 
 import cmath
-import math
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -19,6 +18,12 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Callable, Iterable, Iterator
 
+from .environment import (
+    diffuse_per_branch,
+    has_environment,
+    is_environment_name,
+    next_environment_name,
+)
 from .errors import UnboundCoordinateError
 from .trace_reduction import factorized_rest
 
@@ -103,7 +108,7 @@ class Joint:
         keys: set[str] = set()
         for w in self.worlds:
             keys.update(w.assign.keys())
-        return sorted(keys)
+        return sorted(k for k in keys if not is_environment_name(k))
 
     def marginal(self, name: str) -> dict[Any, float]:
         """Born marginal: Σ |c|² over worlds with given coordinate value."""
@@ -122,9 +127,17 @@ class Joint:
         return {k: v for k, v in acc.items() if abs(v) ** 2 > EPS}
 
     def support_rows(self) -> list[dict[str, Any]]:
+        """Describe each stored row, without the hidden environment names.
+
+        Returns:
+            One entry per row. Rows that differ only in the environment stay
+            separate, so two entries may show the same assignment.
+        """
         return [
             {
-                "assignment": dict(w.assign),
+                "assignment": {
+                    k: v for k, v in w.assign.items() if not is_environment_name(k)
+                },
                 "mass": w.mass,
                 "amp": w.amp,
                 "coord_phase": dict(w.coord_phase),
@@ -419,20 +432,16 @@ class Joint:
     def trace_out(self, name: str) -> Joint:
         """Discard coordinate `name`.
 
-        If `name` factorizes from the other coordinates, they keep their amplitudes
-        up to a global phase.
+        If `name` factorizes from the other coordinates, it is removed and they
+        keep their amplitudes up to a global phase. Otherwise it stays in the
+        rows as part of the hidden environment (ADR 0234).
 
         Args:
             name: Coordinate to discard. A missing name leaves the rows as they are.
 
         Returns:
-            A new joint without `name`. A vacuum input gives an empty joint.
-
-        Warning:
-            If `name` does not factorize, each remaining assignment gets the real
-            amplitude `sqrt(sum of |amp|^2)`. Relative phases and coordinate phases are
-            lost, so later interference on the other coordinates can be wrong. See
-            LISS-0614 and ADR 0234.
+            A new joint in which `name` cannot be read or listed. A vacuum input
+            gives an empty joint.
         """
         if self.is_vacuum():
             return Joint.empty()
@@ -445,19 +454,19 @@ class Joint:
                     if abs(amp) ** 2 > EPS
                 ]
             )
-        masses: dict[tuple, float] = defaultdict(float)
-        assign_of: dict[tuple, dict[str, Any]] = {}
-        for w in self.worlds:
-            assign = {k: v for k, v in w.assign.items() if k != name}
-            key = tuple(sorted(assign.items()))
-            masses[key] += abs(w.amp) ** 2
-            assign_of[key] = assign
-        out = [
-            World(assign=assign_of[k], amp=complex(math.sqrt(m), 0.0))
-            for k, m in masses.items()
-            if m > EPS
-        ]
-        return Joint(worlds=out)
+        hidden = next_environment_name(self.worlds)
+        return Joint(
+            worlds=[
+                World(
+                    assign={hidden if k == name else k: v for k, v in w.assign.items()},
+                    amp=w.amp,
+                    coord_phase={
+                        k: v for k, v in w.coord_phase.items() if k != name
+                    },
+                )
+                for w in self.worlds
+            ]
+        )
 
     def replace_coord(self, name: str, f: Callable[[Any], Any]) -> Joint:
         """Replace each value of `name` with `f(value)`.
@@ -563,7 +572,9 @@ class Joint:
 
         The amplitudes of `src` are summed per value, each sum `c` becomes `2*mean - c`
         over the values present, and the result is normalized. Rows are rescaled in
-        proportion within their value.
+        proportion within their value. When a discarded coordinate is held as
+        environment, this is done separately for each assignment of all other
+        coordinates (ADR 0234), and the warning about lost rows does not apply.
 
         Args:
             src: Coordinate to diffuse.
@@ -579,6 +590,18 @@ class Joint:
         """
         if self.is_vacuum():
             return Joint.empty()
+        if has_environment(self.worlds):
+            rows = diffuse_per_branch(self.worlds, src, dest)
+            total = sum(abs(amp) ** 2 for _, amp, _ in rows)
+            if total <= EPS:
+                return Joint.empty()
+            scale = 1.0 / cmath.sqrt(total)
+            return Joint(
+                worlds=_coalesce(
+                    World(assign=assign, amp=amp * scale, coord_phase=phases)
+                    for assign, amp, phases in rows
+                )
+            )
         amps = self.amplitude_marginal(src)
         if not amps:
             return Joint.empty()

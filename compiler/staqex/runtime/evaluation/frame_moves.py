@@ -54,8 +54,7 @@ def _is_linear_param(param: Any) -> bool:
 
 def moved_read_error(name: str) -> KernelError:
     return KernelError(
-        f"`{name}` was moved into a function call "
-        "and cannot be read again"
+        f"`{name}` was moved and cannot be read again"
     )
 
 

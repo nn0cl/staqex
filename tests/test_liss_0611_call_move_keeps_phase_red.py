@@ -159,13 +159,16 @@ def test_trace_out_of_independent_coordinate_keeps_relative_phase() -> None:
     assert abs(reduced[0]) == pytest.approx(abs(a[0]))
 
 
-def test_trace_out_of_entangled_coordinate_is_unchanged() -> None:
+def test_trace_out_of_entangled_coordinate_keeps_it_as_environment() -> None:
+    # LISS-0614 (ADR 0234) replaces the sqrt(mass) reduction.
     joint = Joint(
         worlds=[
             World(assign={"a": 0, "b": 0}, amp=1 / math.sqrt(2) + 0j),
             World(assign={"a": 1, "b": 1}, amp=-1 / math.sqrt(2) + 0j),
         ]
     )
-    reduced = _amplitudes(joint.trace_out("b"))
-    assert reduced[0] == pytest.approx(1 / math.sqrt(2))
-    assert reduced[1] == pytest.approx(1 / math.sqrt(2))
+    reduced = joint.trace_out("b")
+    assert reduced.variables() == ["a"]
+    assert reduced.marginal("a") == pytest.approx({0: 0.5, 1: 0.5})
+    assert len(reduced.worlds) == 2
+    assert all(len(world.assign) == 2 for world in reduced.worlds)

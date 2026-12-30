@@ -23,10 +23,11 @@ def _codes(body: str) -> set[str]:
     }
 
 
-def _distribution(body: str, name: str) -> dict:
+def _distribution(body: str, name: str, tracing_out: str = "") -> dict:
     """Pre-measurement distribution of `name`; the program ends by measuring it."""
+    tail = f" tracing_out {tracing_out}" if tracing_out else ""
     result = run_source(
-        _program(f"{body}\nMeasure {name}"), seed=0, stdout=io.StringIO()
+        _program(f"{body}\nMeasure {name}{tail}"), seed=0, stdout=io.StringIO()
     )
     assert result.compile_ok, result.diagnostics
     marginal = result.eval.joint.marginal(name)
@@ -76,13 +77,11 @@ def test_grover_diffuse_still_amplifies_a_marked_value() -> None:
         State b0 = Coin()
         State b1 = Coin()
         State idx = b0 * 2 + b1
-        State b0 = |0>
-        State b1 = |0>
         State marked = phase(idx, pi, 2)
         State amplified = grover_diffuse(marked)
     """
 
-    assert _distribution(body, "amplified") == {2: 1.0}
+    assert _distribution(body, "amplified", "b0, b1") == {2: 1.0}
 
 
 def test_interfer_cancels_a_path_phase() -> None:

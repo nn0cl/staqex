@@ -11,6 +11,7 @@ from ..qft_dense import DenseMatrixOp
 from ..quantum_ops import ket_support
 from .context import EvaluatorContext
 from .errors import KernelError
+from .wire_moves import drop_projected_source
 
 
 def bind_ket(context: EvaluatorContext, joint: Joint, name: str, expr: KetLit) -> Joint:
@@ -100,7 +101,8 @@ def bind_state_divided_by_norm(
                 coord_phase=dict(world.coord_phase),
             )
         )
-    return Joint(worlds=_coalesce(out))
+    normalized = Joint(worlds=_coalesce(out))
+    return drop_projected_source(context, normalized, state_expr, name)
 
 
 def compute_norm(context: EvaluatorContext, joint: Joint, state_expr: Expr) -> float:

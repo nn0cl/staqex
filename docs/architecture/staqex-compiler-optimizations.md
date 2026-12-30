@@ -94,7 +94,9 @@ Zero intermediate joint copies for fused pure chains.
 ## 2. Trace-Out GC (Partial Trace of Dead Axes)
 
 **Shipped MVP (ADR 0138 / 0142):** library `fn` Call exit and block `evolve`
-exit drop axes outside pre-live ∪ result binds via `Joint.trace_out`.
+exit drop axes outside pre-live ∪ result binds via `Joint.trace_out`. An axis
+that is not a product factor of the rest is kept as hidden environment
+([ADR 0234](adr/0234-discard-keeps-environment.md)), so its rows are not freed.
 
 ### Physics idea
 

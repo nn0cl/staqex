@@ -58,15 +58,19 @@ from ...ast_nodes import (
     Var,
     WhenExpr,
 )
+from ..environment import is_environment_name
 from ..joint import Joint
 
 
 def joint_coord_names(joint: Joint) -> set[str]:
-    """Return the coordinate names appearing in a joint support."""
+    """Return the coordinate names appearing in a joint support.
+
+    The hidden environment of discarded coordinates is not listed.
+    """
     names: set[str] = set()
     for world in joint.worlds:
         names.update(world.assign)
-    return names
+    return {name for name in names if not is_environment_name(name)}
 
 
 def trace_out_dead_fn_locals(

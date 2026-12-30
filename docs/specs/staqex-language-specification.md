@@ -441,7 +441,7 @@ sample. `coin()` splits amplitudes with factor $1/\sqrt{2}$ on $\{0,1\}$.
 | Form | Behavior |
 |------|----------|
 | `map` | Pushforward on labels |
-| `project(psi, k)` | Hilbert $\|k\rangle\langle k\|$ (Lüders + renorm); not a predicate |
+| `project(psi, k)` | Hilbert $\|k\rangle\langle k\|$ (Lüders, no implicit renormalization); not a predicate. The result takes over `psi`, which cannot be read again (LISS-0614) |
 | `interfer(a,b,…)` | Sum amplitude marginals; cancel → empty support; then renorm |
 | `phase(src, θ[, only])` | Physical phase: multiplies the amplitude of the matching components by $e^{i\theta}$; without `only` it is a global phase |
 | `path_phase(src, θ[, only])` | Relative phase of a branch value; the result may be used only as an operand of `interfer` (ADR 0232) |
@@ -452,7 +452,7 @@ sample. `coin()` splits amplitudes with factor $1/\sqrt{2}$ on $\{0,1\}$.
 | `wavepacket(xmin,xmax,n,x0,σ)` | Gaussian on a uniform Position grid |
 | `vacuum()` / `empty()` | $\|0\rangle$ prep / empty support |
 | `left *|* right` | Tensor product of independent states / wire relabel (ADR 0041) |
-| `trace_out(coord)` | Born partial trace over a coordinate; $\sqrt{p}$ amps on remainder |
+| `trace_out(coord)` | Born partial trace over a coordinate. A coordinate leaves the joint only when the state is a product of it and the rest; otherwise it is kept as a hidden environment that source cannot read. Rebinding a live name follows the same rule unless the new value is a reversible update of the old one. `expect`, `occupation`, `inner`, `outer`, `interfer`, Fock and grid evolution do not yet keep environment values apart (LISS-0614, LISS-0615) |
 | `apply(U, w…)` / `hadamard(w)` | Unitary on wires ($U\otimes I$); not $e^{-iHt}$ (ADR 0042) |
 | `walk_shift(coin, pos)` | DTQW conditional shift |
 | `capply(c, U, t…)` | Controlled-$U$ ($|0\rangle\langle0|\otimes I+|1\rangle\langle1|\otimes U$); ADR 0043 |

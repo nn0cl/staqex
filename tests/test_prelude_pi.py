@@ -36,11 +36,9 @@ pub fn main() -> Unit {
     State b0 = Coin()
     State b1 = Coin()
     State idx = b0 * 2 + b1
-    State b0 = |0>
-    State b1 = |0>
     State marked = phase(idx, pi, 2)
     State amplified = grover_diffuse(marked)
-    Measure amplified
+    Measure amplified tracing_out b0, b1
 }
 """
     src_lit = """
@@ -49,11 +47,9 @@ pub fn main() -> Unit {
     State b0 = Coin()
     State b1 = Coin()
     State idx = b0 * 2 + b1
-    State b0 = |0>
-    State b1 = |0>
     State marked = phase(idx, 3.141592653589793, 2)
     State amplified = grover_diffuse(marked)
-    Measure amplified
+    Measure amplified tracing_out b0, b1
 }
 """
     a = run_source(src_pi, seed=0, stdout=io.StringIO())
@@ -84,11 +80,9 @@ pub fn main() -> Unit {
     State b0 = Coin()
     State b1 = Coin()
     State idx = b0 * 2 + b1
-    State b0 = |0>
-    State b1 = |0>
     State marked = phase(idx, Math.pi, 2)
     State amplified = grover_diffuse(marked)
-    Measure amplified
+    Measure amplified tracing_out b0, b1
 }
 """
     r = run_source(src, seed=0, stdout=io.StringIO())

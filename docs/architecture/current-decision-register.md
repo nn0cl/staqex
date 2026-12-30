@@ -37,8 +37,10 @@ authoritative until the migration register is accepted.
 - Observed amplitudes are shown only while the stored state is exact (accepted,
   not implemented; [`ADR 0233`](adr/0233-observed-amplitudes.md)).
 - A discard that is not a product keeps the coordinate as hidden environment,
-  and `project` takes over its source (accepted, not implemented;
-  [`ADR 0234`](adr/0234-discard-keeps-environment.md)).
+  and `project` takes over its source
+  ([`ADR 0234`](adr/0234-discard-keeps-environment.md)). Implemented by
+  LISS-0614, except decision 3 (operations on a mixed operand), which moved to
+  LISS-0615.
 
 ## Runtime and external boundaries
 
