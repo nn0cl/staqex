@@ -161,6 +161,12 @@ as at dd84bc77 (Python 3.12.6).
 
 No code change. Method and attribute spellings still pass (LISS-0627).
 
+## Delivery (2027-01-01)
+
+Merged with PR #654 (merge commit `b8f9a161`). The Adjudicator approved
+completion the same day; the attribute spellings are delivered as a recorded
+gap (LISS-0627).
+
 ## Next Safe Action
 
-The Adjudicator decides whether to fix that gap or deliver with it recorded.
+The Adjudicator decides the disposition of the process review in LISS-0627.
