@@ -1,0 +1,84 @@
+# AI Work Trace: implementation plan for the amplitude display (LISS-0104)
+
+## Request
+
+- Date: 2026-12-31
+- Request: proceed to the amplitude display (ADR 0233) after LISS-0614.
+- Phase: planning. No test or production code is written; Red is not approved.
+- Canonical issue: [LISS-0104](../../issues/LISS-0104-compiler-simulator-hardware-debugging.md)
+- Design: [ADR 0233](../../architecture/adr/0233-observed-amplitudes.md),
+  [specification](../../specs/staqex-simulator-amplitude-observation.md)
+- Branch: `codex/liss-0104-amplitude-display` from `548bd5b6`.
+
+## Observed at 548bd5b6 (Python 3.12.6)
+
+Stored rows seen by wrapping the statement observer:
+
+- Bell pair, one half discarded: the rows keep the discarded coordinate as
+  `%env:0`; its amplitudes are exact. No `sqrt(mass)` reduction happens.
+- `path_phase(x, 1.0)`: the factor is in `coord_phase["y"]` and the amplitude
+  is unchanged.
+
+## Proposed decisions (need the Adjudicator's approval)
+
+1. **When amplitudes are withheld.** ADR 0233 decision 2 has the kernel record
+   an inexact reduction. LISS-0614 removed that reduction, so the rule becomes:
+   withhold when a row carries a hidden environment coordinate. The state is
+   then mixed for the visible coordinates. No kernel flag is added, and
+   scenario 5 is unchanged. An environment coordinate is not removed by
+   `trace_out`, so later blocks stay withheld, also when a newly bound State is
+   pure by itself. Showing that case would need factoring the environment out;
+   it is not proposed. ADR 0233 gets an amendment note saying this.
+2. **Internal `__` coordinates** are not columns. If dropping them would leave
+   two rows with the same values, amplitudes are withheld.
+3. **Table.** One table per block: the live coordinates by name, `amplitude`,
+   `mass` (|c|², as in the marginal tables), and one `path_phase(name)` column
+   where such a factor exists. Rows with equal values and factors are added
+   first (`Joint.merge_support`). Rows are sorted by value. A state that is not
+   normalized (`project`, `Sigma`) is printed as stored.
+4. **Option without `--steps`** is rejected on standard error with
+   `E_AMPLITUDES_REQUIRES_STEPS`.
+
+## Changes
+
+| File | Change |
+|---|---|
+| `stage_observation_port.py` | amplitude rows and the withheld reason, as values |
+| `runtime/evaluation/stage_observation.py` | build them from the joint |
+| `cli_steps.py` | print them when asked |
+| `cli.py`, `cli_local.py` | `--amplitudes`, the diagnostic |
+
+`joint.py` is not changed. Observation stays on the statement loop, so what the
+simulator computes does not change.
+
+## Phases
+
+1. Red: `tests/test_liss_0104_amplitude_observation_red.py`, the nine scenarios,
+   the case where a new State is bound after an entangled discard, and that no
+   `%env:` name is printed. Each test is run, and why it fails or passes is
+   recorded, before approval of Green is asked.
+2. Green.
+3. Refactor and same-context review.
+
+## Process lessons applied
+
+- `approval-and-record-before-observation`: the statement under Red above.
+- `changing-an-operation-needs-every-lowering-path`: no operation changes; the
+  step output is checked on block, function and `foreach` forms.
+
+## Limits
+
+The table shows what the simulator stores. Where a recorded defect makes that
+state wrong (LISS-0615, LISS-0617 to LISS-0625), the table shows the wrong
+state. LISS-0615's Fock and grid evolution may also drop the environment rows,
+after which amplitudes would be shown again.
+
+## Context
+
+Read: ADR 0233, the specification, LISS-0104, `environment.py`,
+`stage_observation.py`, its port, `cli_steps.py`, parts of `joint.py` and
+`trace_reduction.py`. Omitted: provider adapters and QASM.
+
+## Next Safe Action
+
+- The Adjudicator decides the four points and approves Red.
