@@ -1,7 +1,8 @@
 # LISS-0627: `ForEach` blocks with the same loop variable share qubits
 
 - Status: implemented 2027-01-01 (Phase 2); Phase 3 done; R06 is met for
-  one spelling only (see below). Delivery pending.
+  one spelling only (see below). Fix designed and Red written.
+  Delivery pending.
   Priority P0 (silent wrong result). Found 2026-12-31 by the separate context that checked
   [LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md).
 

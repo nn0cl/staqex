@@ -53,10 +53,10 @@ Scenario: R07 programs without ForEach are unchanged
   Then the output is the same as before this change
 ```
 
-## Proposed revision of R06 (2027-01-01, not approved)
+## Revision of R06 (approved 2027-01-01, not yet implemented)
 
 R06 above stays. These are added, for
-[the proposed amendment of ADR 0236](../architecture/adr/0236-register-element-layout.md).
+[the amendment of ADR 0236](../architecture/adr/0236-register-element-layout.md).
 
 ```gherkin
 Scenario: R06b any other use of a declared Fourier operator is rejected

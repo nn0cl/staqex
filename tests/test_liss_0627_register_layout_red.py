@@ -1,4 +1,4 @@
-"""R01–R07 register element layout (ADR 0236)."""
+"""R01–R07 register element layout (ADR 0236, with the amended decision 3)."""
 
 import io
 import re
@@ -195,6 +195,129 @@ def test_r06_a_fourier_operator_applied_to_states_is_rejected():
     assert not emitted.ok
     assert emitted.qasm == ""
     assert any("E_QPU_CANONICAL_PROJECTION_UNAVAILABLE" in note for note in emitted.notes)
+
+
+FOURIER_REGISTERS = (
+    "    QubitRegister<1> ctrl = system()\n"
+    "    QubitRegister<2> register = system()\n"
+) + each("register", "H")
+DECLARE_F = "    Operator F = qft(register)\n"
+STATES = "    State x = |1>\n    State y = |0>\n"
+PAIR_END = "    Measure y tracing_out x\n"
+ONE_STATE = "    State x = |1>\n"
+ONE_END = "    Measure x\n"
+CONTROLLED = "    State c = |1>\n    State x = |1>\n"
+CONTROLLED_END = "    Measure x tracing_out c\n"
+
+USE = (
+    "fn use(G: Operator, a: State, b: State) -> (State, State) {\n"
+    "    State (a, b) = apply(G, a, b)\n"
+    "    return (a, b)\n"
+    "}\n"
+)
+BUILDS_INSIDE = (
+    "fn use(a: State, b: State) -> (State, State) {\n"
+    "    Operator G = qft(register)\n"
+    "    State (a, b) = apply(G, a, b)\n"
+    "    return (a, b)\n"
+    "}\n"
+)
+
+
+def pair(operator):
+    return STATES + f"    State (x, y) = apply({operator}, x, y)\n" + PAIR_END
+
+
+def fourier_program(body, functions=""):
+    return program(FOURIER_REGISTERS + body, functions=functions)
+
+
+def assert_projection_unavailable(source):
+    emitted = emit(source)
+    assert not emitted.ok, emitted.qasm
+    assert emitted.qasm == ""
+    assert any(
+        "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE" in note for note in emitted.notes
+    )
+
+
+DECLARED_THEN_USED = {
+    "another name": "    Operator G = F\n" + pair("G"),
+    "dagger": pair("dagger(F)"),
+    "adjoint": pair("adjoint(F)"),
+    "power": "    Operator G = F * F * F\n" + pair("G"),
+    "scaled": "    Operator G = 1.0 * F\n" + pair("G"),
+    "composed": "    Operator G = compose(F, F)\n" + pair("G"),
+    "apply statement": STATES + "    apply(F, x, y)\n" + PAIR_END,
+    "one-qubit statement": ONE_STATE + "    apply(F, x)\n" + ONE_END,
+    "one-qubit binding": ONE_STATE + "    State x = apply(F, x)\n" + ONE_END,
+    "capply statement": CONTROLLED + "    capply(c, F, x)\n" + CONTROLLED_END,
+    "capply binding": CONTROLLED + "    State (c, x) = capply(c, F, x)\n" + CONTROLLED_END,
+    "ForEach body": "    ForEach r in register {\n        apply(F, r)\n    }\n" + END,
+}
+
+
+@pytest.mark.parametrize("use", DECLARED_THEN_USED.values(), ids=DECLARED_THEN_USED)
+def test_r06b_any_other_use_of_a_declared_operator_is_rejected(use):
+    assert_projection_unavailable(fourier_program(DECLARE_F + use))
+
+
+@pytest.mark.parametrize(
+    "declaration,operator",
+    [
+        ("    Operator F = iqft(register)\n", "F"),
+        ("    Operator F = cqft(ctrl, register)\n", "F"),
+        ("    Operator F = ciqft(ctrl, register)\n", "F"),
+    ],
+    ids=["iqft", "cqft", "ciqft"],
+)
+def test_r06b_every_fourier_constructor_is_covered(declaration, operator):
+    body = declaration + STATES + f"    apply({operator}, x, y)\n" + PAIR_END
+    assert_projection_unavailable(fourier_program(body))
+
+
+@pytest.mark.parametrize(
+    "call",
+    ["    State (x, y) = use(F, x, y)\n", "    use(F, x, y)\n"],
+    ids=["binding", "statement"],
+)
+def test_r06b_passing_the_operator_to_a_function_is_rejected(call):
+    body = DECLARE_F + STATES + call + PAIR_END
+    assert_projection_unavailable(fourier_program(body, functions=USE))
+
+
+CONSTRUCTED_ELSEWHERE = {
+    "inline apply": pair("qft(register)"),
+    "inline capply": CONTROLLED
+    + "    State (c, x) = capply(c, qft(register), x)\n"
+    + CONTROLLED_END,
+    "inside an expression": "    Operator G = 1.0 * qft(register)\n" + END,
+}
+
+
+@pytest.mark.parametrize("body", CONSTRUCTED_ELSEWHERE.values(), ids=CONSTRUCTED_ELSEWHERE)
+def test_r06c_a_constructor_outside_a_declaration_is_rejected(body):
+    assert_projection_unavailable(fourier_program(body))
+
+
+def test_r06c_a_constructor_in_a_user_function_is_rejected():
+    body = STATES + "    State (x, y) = use(x, y)\n" + PAIR_END
+    assert_projection_unavailable(fourier_program(body, functions=BUILDS_INSIDE))
+
+
+def test_r06d_declaring_fourier_operators_is_still_emitted():
+    body = (
+        DECLARE_F
+        + "    Operator I = iqft(register)\n"
+        + "    Operator CF = cqft(ctrl, register)\n"
+        + END
+    )
+    source = fourier_program(body)
+    emitted = emit(source)
+    assert emitted.ok, emitted.notes
+    operations = compiled(source).scientific_semantic_ir.qpu_projection.operations
+    fourier = [op.kind for op in operations if op.kind in {"qft", "cqft"}]
+    assert fourier == ["qft", "qft", "cqft"]
 
 
 HEADER = 'OPENQASM 3.0;\ninclude "stdgates.inc";\n// Staqex QASM3Emitter (Phase 4.1)\n'

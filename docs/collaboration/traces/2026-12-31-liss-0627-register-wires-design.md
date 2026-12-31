@@ -118,6 +118,17 @@ rejected 23 of 23 other uses and constructions and emitted the two
 declaration-only programs; on ed46444f itself, 2 of the 23 were rejected. B11
 QASM is the same, and S01 `main_burst_spectrum` stays rejected.
 
+## Phase 1 Red for R06b-R06d (2027-01-01)
+
+The Adjudicator accepted the amendment and approved Red. Tests added to
+`tests/test_liss_0627_register_layout_red.py`; no other test changed.
+
+- 20 new cases fail, each because QASM is emitted where the rejection is
+  expected.
+- Two new cases pass: `State x = apply(F, x)`, which the current check already
+  rejects, and R06d, which guards emission of declarations.
+- The throwaway prototype, in its scratch copy, passes the whole file.
+
 ## Next Safe Action
 
-The Adjudicator accepts the amendment and approves Red, or changes it.
+Phase 2 when the Adjudicator approves.

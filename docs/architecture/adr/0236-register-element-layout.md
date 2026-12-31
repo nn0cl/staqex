@@ -6,7 +6,8 @@ Accepted by the Adjudicator on 2026-12-31 with the specification (LISS-0627).
 Phase 1 Red approved
 the same day; Phase 2 implementation approved on 2027-01-01.
 
-Amendment to decision 3 proposed 2027-01-01, not accepted yet (see below).
+Amendment to decision 3 accepted by the Adjudicator on 2027-01-01 (see below);
+its Phase 1 Red is approved, its implementation is not.
 
 ## Context
 
@@ -58,7 +59,7 @@ later `apply` of that operator to States emits nothing.
 - `ForEach` programs and other programs follow two layout rules. A later
   decision on register operators should remove that split.
 
-## Proposed amendment to decision 3 (2027-01-01)
+## Amendment to decision 3 (accepted 2027-01-01)
 
 Why: the implementation rejects only `State ... = apply(F, ...)`. Many other
 spellings still emit QASM that disagrees with the simulator
