@@ -13,6 +13,8 @@ from .limits import (
     MIXTURE_PROJECTION_REJECTION_REASON,
 )
 from .evolution_operations import _finite_evolution_operations
+from .fourier_eligibility import fourier_used_beyond_declaration
+from .register_layout import register_layout, shift_qubits
 
 
 def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpuProjection:
@@ -41,17 +43,17 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
             )
         )
 
+    layout = register_layout(unit.main.body.stmts, register_sizes)
     operations.extend(
-        _finite_evolution_operations(
-            unit,
-            core,
-            register_sizes=register_sizes,
+        shift_qubits(
+            _finite_evolution_operations(unit, core, register_sizes=register_sizes),
+            layout.state_base,
         )
     )
 
     gate_names = {"H", "X", "Y", "Z", "S", "T", "CX", "RX", "RY", "RZ"}
     state_qubits: dict[str, int] = {}
-    next_state_qubit = 0
+    next_state_qubit = layout.state_base
     for stmt in unit.main.body.stmts:
         if isinstance(stmt, StateBind) and stmt.names:
             state_name = stmt.names[0]
@@ -188,7 +190,7 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
                                 provenance=provenance(body_stmt.span, "ForEach.apply"),
                                 source_node_id=source_node_id(body_stmt.span),
                                 opcode=opcode,
-                                qubits=(index,),
+                                qubits=(layout.offsets[stmt.collection.name] + index,),
                                 parameter=parameter,
                             )
                         )
@@ -224,6 +226,7 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
                         provenance=provenance(stmt.span, stmt.expr.callee.name),
                         source_node_id=source_node_id(stmt.span),
                         size=size,
+                        target_offset=layout.offsets.get(register, 0),
                         inverse=stmt.expr.callee.name == "iqft",
                     )
                 )
@@ -251,9 +254,9 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
                         provenance=provenance(stmt.span, stmt.expr.callee.name),
                         source_node_id=source_node_id(stmt.span),
                         size=size,
-                        control=0,
+                        control=layout.offsets.get(control_name, 0),
                         control_width=control_size,
-                        target_offset=control_size,
+                        target_offset=layout.offsets.get(target_name, control_size),
                         inverse=stmt.expr.callee.name == "ciqft",
                     )
                 )
@@ -262,7 +265,7 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
         next_state_qubit,
         max(
             (
-                len(stmt.expr.seeds)
+                layout.state_base + len(stmt.expr.seeds)
                 for stmt in unit.main.body.stmts
                 if isinstance(stmt, StateBind)
                 and isinstance(stmt.expr, EvolveExpr)
@@ -280,6 +283,10 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
         projection_error = (
             "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE:"
             "semantic_operation_projection_unavailable"
+        )
+    elif fourier_used_beyond_declaration(unit):
+        projection_error = (
+            "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE:register_fourier_operator_use"
         )
     elif any(node.kind == "WhenExpr" for node in core.nodes):
         projection_error = (

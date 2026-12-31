@@ -1264,7 +1264,8 @@ Record meta-level patterns only. No session transcripts.
 - Source issue or work plan: LISS-0612 and LISS-0613.
 - Status: open. Recurred in LISS-0614 step 1: a form was reported as handled
   without being run (scaled projection), and a binding read of a moved name was
-  found only at review.
+  found only at review. Recurred in LISS-0627: a rejection was keyed on one
+  source spelling and the other spellings were probed only at Phase 3 review.
 
 ## Lesson
 

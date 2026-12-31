@@ -9,7 +9,7 @@ import pytest
 from compiler.staqex.codegen_qasm import OpenQASM3Generator
 from compiler.staqex.pipeline import compile_source
 from compiler.staqex.runtime.evaluator import Evaluator
-from tests.test_liss_0583_static_foreach_behavior_red import loop
+from tests.test_liss_0583_static_foreach_behavior_red import J, loop
 
 ROOT = Path(__file__).resolve().parents[1]
 SUCCESSOR = "compiler.staqex.runtime.evaluation.static_foreach"
@@ -67,9 +67,9 @@ def test_successor_uses_live_context_and_threads_joint(recording):
     # Fixture patches the currently installed owner. The proposed owner is
     # required to be installed too, so both calls must use that same seam.
     assert Evaluator._run_foreach is module.execute_static_foreach
-    assert module.execute_static_foreach(context, 1, loop(body=[])) == 3
+    assert module.execute_static_foreach(context, J(1), loop(body=[])) == 3
     context.static_register_sizes["reg"] = 1
-    assert module.execute_static_foreach(context, 4, loop(body=[])) == 5
+    assert module.execute_static_foreach(context, J(4), loop(body=[])) == 5
     assert len(events) == 3
 
 
