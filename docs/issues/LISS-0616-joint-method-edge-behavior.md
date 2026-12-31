@@ -72,7 +72,7 @@ the first commit (inferred from `git log -S`).
 - 2026-12-30, observation 2: the Adjudicator asked for the fix. The four methods
   raise `unbound coordinate` ([spec](../specs/staqex-unbound-source-acceptance.md),
   PR #651). No static diagnostic was added.
-- 2026-12-30, observation 1: on the LISS-0614 branch (d6580e81, not merged),
+- 2026-12-30, observation 1: with LISS-0614 (PR #652, merged 2026-12-30),
   `|->` then `|+>`, and the reverse, now measure 0 and 1 equally, because the
   evaluator discards the old value before rebinding. The `Joint` methods
   themselves are unchanged. ADR 0216 rule 3 (redeclaration) is not decided.

@@ -1265,3 +1265,19 @@ Record meta-level patterns only. No session transcripts.
 - Status: open. Recurred in LISS-0614 step 1: a form was reported as handled
   without being run (scaled projection), and a binding read of a moved name was
   found only at review.
+
+## Lesson
+
+- Date: 2026-12-30
+- Class: approval-and-record-before-observation
+- Pattern: tests offered for Red approval had a wrong precondition or expected
+  value, including a guard committed while failing and an assertion that held
+  because the code under test never ran. Separately, records stated results,
+  causes and counts that had not been run or counted. Each was found only later
+  and needed correction or a further approval.
+- What later design or implementation must do: before asking for Red approval,
+  run every new test and state from the output why each Red one fails and why
+  each guard passes; show that an asserted absence is caused by the code under
+  test. Write into a record only what was run or counted.
+- Source issue or work plan: LISS-0614
+- Status: open
