@@ -146,3 +146,22 @@ is a design decision.
 
 Closed 2027-01-01 by the amendment of ADR 0236 decision 3 (R06b-R06d): in a
 `main` with `ForEach`, the spellings above are now rejected.
+
+## Open: a constructor named without a call is not seen (fact checked)
+
+Found 2027-01-01 in the Phase 3 review of R06b-R06d, at f8b66394, Python
+3.12.6. ADR 0236 decision 3 lets a constructor appear only as the whole value of
+an `Operator` declaration. The check looks for calls, so these compile with no
+hard diagnostic, are emitted with the `ForEach` block, and reach submission to a
+fake adapter, with nothing on `x` or `y`:
+
+- `State (x, y) = apply(register |> qft, x, y)`
+- `Operator make = qft`, `Operator F = make(register)`, then
+  `State (x, y) = apply(F, x, y)`
+- bare `Operator F = qft`, then `apply(F, x, y)`
+- `apply(register |> qft, x, y)` as a statement
+
+The binding forms stop in the simulator (for the pipe form, `run` reports an
+unrelated ``unknown function `system` ``). The statement form runs with exit 0
+and ignores the `apply`, as the QASM does; see
+[LISS-0629](LISS-0629-pipe-in-main-drops-statements.md).

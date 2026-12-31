@@ -13,7 +13,8 @@ from .limits import (
     MIXTURE_PROJECTION_REJECTION_REASON,
 )
 from .evolution_operations import _finite_evolution_operations
-from .register_layout import fourier_used_beyond_declaration, register_layout, shift_qubits
+from .fourier_eligibility import fourier_used_beyond_declaration
+from .register_layout import register_layout, shift_qubits
 
 
 def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpuProjection:

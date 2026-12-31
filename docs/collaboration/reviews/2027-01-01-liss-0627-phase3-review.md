@@ -71,3 +71,26 @@ layout rules went to `register_layout.py` (76). Other changed files are under
 ## Blockers
 
 Finding 2: R06 is not met for the other spellings.
+
+## Second packet: R06b-R06d
+
+2027-01-01, approved by the Adjudicator, `same_context`. Scope: 447d25dc to this
+commit under `compiler/staqex/`.
+
+- Refactor: the rejection rule moved from `register_layout.py` to
+  `fourier_eligibility.py` (layout 44 lines, rule 61). No behavior change
+  intended; no test changed. This closes finding 2 above for called
+  constructors.
+- Consumers: `fourier_used_beyond_declaration` and `has_foreach` are used by
+  `operation_projection.py`, `register_layout.py` and `fourier_eligibility.py`
+  only (static search).
+- Finding A: a constructor named without a call passes the rule (ADR 0236
+  decision 3 is not fully met). Not fixed: it needs a Red test. Recorded in
+  LISS-0627, fact checked. For the Adjudicator.
+- Finding B: a `|>` in `main` makes the simulator drop statement operations.
+  Outside this change; recorded as LISS-0629.
+- Finding C: functions of imported modules were not probed.
+- Uncommitted refactor: 385 passed (LISS-0627, LISS-058*, `test_*qft*`);
+  `inspect`, `emit-qasm` and `run --seed 1` of the 100 examples are unchanged.
+  All-blocking results for the commit are reported outside this file.
+

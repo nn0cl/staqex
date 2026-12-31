@@ -137,6 +137,11 @@ The Adjudicator approved the implementation. No test was changed.
 Compared with 447d25dc over the 100 `.sqx` files under `examples/`, Python
 3.12.6: `inspect`, `emit-qasm` and `run --seed 1` give the same output.
 
+## Phase 3 for R06b-R06d (2027-01-01)
+
+The rejection rule moved to `fourier_eligibility.py`. The review left one gap
+(a constructor named without a call, LISS-0627) and found LISS-0629.
+
 ## Next Safe Action
 
-Phase 3 and review of this increment when the Adjudicator approves.
+The Adjudicator decides whether to close that gap before delivery.
