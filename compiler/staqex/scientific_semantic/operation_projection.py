@@ -13,7 +13,7 @@ from .limits import (
     MIXTURE_PROJECTION_REJECTION_REASON,
 )
 from .evolution_operations import _finite_evolution_operations
-from .register_layout import fourier_applied_to_states, register_layout, shift_qubits
+from .register_layout import fourier_used_beyond_declaration, register_layout, shift_qubits
 
 
 def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpuProjection:
@@ -283,9 +283,9 @@ def _build_qpu_projection(unit: Any, core: ScientificSemanticIR) -> CanonicalQpu
             "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE:"
             "semantic_operation_projection_unavailable"
         )
-    elif fourier_applied_to_states(unit.main.body.stmts):
+    elif fourier_used_beyond_declaration(unit):
         projection_error = (
-            "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE:register_fourier_on_state"
+            "E_QPU_CANONICAL_PROJECTION_UNAVAILABLE:register_fourier_operator_use"
         )
     elif any(node.kind == "WhenExpr" for node in core.nodes):
         projection_error = (

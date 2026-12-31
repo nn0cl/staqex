@@ -129,6 +129,14 @@ The Adjudicator accepted the amendment and approved Red. Tests added to
   rejects, and R06d, which guards emission of declarations.
 - The throwaway prototype, in its scratch copy, passes the whole file.
 
+## Phase 2 for R06b-R06d (2027-01-01)
+
+The Adjudicator approved the implementation. No test was changed.
+`register_layout.fourier_used_beyond_declaration` walks the whole unit.
+
+Compared with 447d25dc over the 100 `.sqx` files under `examples/`, Python
+3.12.6: `inspect`, `emit-qasm` and `run --seed 1` give the same output.
+
 ## Next Safe Action
 
-Phase 2 when the Adjudicator approves.
+Phase 3 and review of this increment when the Adjudicator approves.

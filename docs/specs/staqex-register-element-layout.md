@@ -53,7 +53,7 @@ Scenario: R07 programs without ForEach are unchanged
   Then the output is the same as before this change
 ```
 
-## Revision of R06 (approved 2027-01-01, not yet implemented)
+## Revision of R06 (approved and implemented 2027-01-01)
 
 R06 above stays. These are added, for
 [the amendment of ADR 0236](../architecture/adr/0236-register-element-layout.md).

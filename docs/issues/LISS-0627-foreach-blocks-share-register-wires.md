@@ -1,8 +1,7 @@
 # LISS-0627: `ForEach` blocks with the same loop variable share qubits
 
-- Status: implemented 2027-01-01 (Phase 2); Phase 3 done; R06 is met for
-  one spelling only (see below). Fix designed and Red written.
-  Delivery pending.
+- Status: implemented 2027-01-01 (Phase 2); Phase 3 done; the R06 gap
+  below is closed (R06b-R06d). Delivery pending.
   Priority P0 (silent wrong result). Found 2026-12-31 by the separate context that checked
   [LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md).
 
@@ -144,3 +143,6 @@ some again. A rule that does not depend on it is: in a main with `ForEach`,
 reject when a register Fourier constructor appears anywhere together with any
 use of an operator that is not a `ForEach` body or a plain gate. Its exact form
 is a design decision.
+
+Closed 2027-01-01 by the amendment of ADR 0236 decision 3 (R06b-R06d): in a
+`main` with `ForEach`, the spellings above are now rejected.

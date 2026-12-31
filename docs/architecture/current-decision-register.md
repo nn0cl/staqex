@@ -43,7 +43,7 @@ authoritative until the migration register is accepted.
   LISS-0615.
 - A register element is one wire, identified by register and index (accepted
   and implemented; [`ADR 0236`](adr/0236-register-element-layout.md)). Its
-  decision 3 is amended (accepted 2027-01-01, not implemented).
+  decision 3 is amended (accepted and implemented 2027-01-01).
 
 ## Runtime and external boundaries
 

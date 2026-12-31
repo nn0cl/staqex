@@ -7,7 +7,7 @@ Phase 1 Red approved
 the same day; Phase 2 implementation approved on 2027-01-01.
 
 Amendment to decision 3 accepted by the Adjudicator on 2027-01-01 (see below);
-its Phase 1 Red is approved, its implementation is not.
+its Phase 1 Red and Phase 2 implementation were approved the same day.
 
 ## Context
 
