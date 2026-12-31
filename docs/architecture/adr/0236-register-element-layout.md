@@ -49,5 +49,7 @@ later `apply` of that operator to States emits nothing.
 - The simulator wire name changes, which amends F01 of
   [the static `forEach` elaboration specification](../../specs/evaluator-static-foreach-elaboration.md).
 - The QASM of `ForEach` programs uses more qubits and different indices.
+- Defects of the same projection stay open (LISS-0628), including B10, whose
+  measured `Coin` State still reads a register element.
 - `ForEach` programs and other programs follow two layout rules. A later
   decision on register operators should remove that split.

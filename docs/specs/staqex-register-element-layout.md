@@ -26,7 +26,7 @@ Scenario: R03 registers do not share wires
   And the emitted QASM applies x to one qubit and h to another
 
 Scenario: R04 a register element and a State do not share a qubit
-  Given a ForEach over a register and a State that is measured
+  Given a ForEach over a register and a measured State declared with a ket
   When QASM is emitted
   Then the measured qubit receives no ForEach gate
 
@@ -60,5 +60,7 @@ and a wire that already exists is not bound again. F02–F08 are unchanged.
 
 `ForEach` inside `ForEach`; the items of
 [LISS-0628](../issues/LISS-0628-qasm-projection-defects-in-registers.md) other
-than the register offset of `qft`; source labels for element wires
+than the register offset of `qft` in `ForEach` programs; a measured name that
+has no qubit of its own, such as a `Coin` State, which still falls back to
+`q[0]` (B10); source labels for element wires
 ([LISS-0626](../issues/LISS-0626-steps-omit-foreach-register-elements.md)).
