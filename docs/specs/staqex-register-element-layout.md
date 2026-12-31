@@ -1,0 +1,64 @@
+# Register element layout
+
+Status: proposed (LISS-0627, [ADR 0236](../architecture/adr/0236-register-element-layout.md)).
+
+## Acceptance
+
+```gherkin
+Scenario: R01 two blocks over one register act on the same wires
+  Given QubitRegister<1> reg
+  And two ForEach blocks over reg, each applying H
+  When the program is simulated
+  Then there is one element wire for reg, with value 0 and mass 1
+  And the total mass of the state is 1
+
+Scenario: R02 the loop variable name does not decide identity
+  Given one register visited by two blocks with different loop variables
+  When the program is simulated
+  Then both blocks act on the same wires
+
+Scenario: R03 registers do not share wires
+  Given QubitRegister<1> a and QubitRegister<1> b
+  And a block applying X over a and a block applying H over b, both with loop variable q
+  When the program is simulated
+  Then the element of a is 1 with mass 1
+  And the element of b is 0 and 1 with mass 0.5 each
+  And the emitted QASM applies x to one qubit and h to another
+
+Scenario: R04 a register element and a State do not share a qubit
+  Given a ForEach over a register and a State that is measured
+  When QASM is emitted
+  Then the measured qubit receives no ForEach gate
+
+Scenario: R05 register Fourier operators follow the layout
+  Given a second register with a ForEach block and qft over that register
+  When QASM is emitted
+  Then the qft gates use the same qubits as the ForEach gates
+
+Scenario: R06 a Fourier operator applied to States is rejected with ForEach
+  Given a program with a ForEach that applies qft(register) to States
+  When QASM is emitted
+  Then emission fails with E_QPU_CANONICAL_PROJECTION_UNAVAILABLE
+  And no QASM is produced
+
+Scenario: R07 programs without ForEach are unchanged
+  Given a program that declares a register and has no ForEach
+  When QASM is emitted
+  Then the output is the same as before this change
+```
+
+The same register identity applies to the compatibility AST lowering
+(`lower_unit_to_circuit`). The direct-AST form `register(N)`, which has no
+register name and which the compiler rejects, keeps its current wire name.
+
+F01 of
+[`evaluator-static-foreach-elaboration.md`](evaluator-static-foreach-elaboration.md)
+is amended for named registers: the wire is `__register_<register>_<index>`,
+and a wire that already exists is not bound again. F02–F08 are unchanged.
+
+## Not covered
+
+`ForEach` inside `ForEach`; the items of
+[LISS-0628](../issues/LISS-0628-qasm-projection-defects-in-registers.md) other
+than the register offset of `qft`; source labels for element wires
+([LISS-0626](../issues/LISS-0626-steps-omit-foreach-register-elements.md)).
