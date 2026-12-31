@@ -167,3 +167,18 @@ and ignores the `apply`, as the QASM does; see
 [LISS-0629](LISS-0629-pipe-in-main-drops-statements.md).
 
 Closed 2027-01-01: a constructor name alone is now rejected too (R06c).
+
+## Open: method and attribute spellings of a constructor (fact checked)
+
+Found 2027-01-01 in the Phase 3 review of cf71bbf3, Python 3.12.6. These
+compile with no hard diagnostic and are emitted with the `ForEach` block,
+because the constructor name sits in an attribute node, not in a name or a
+call: `apply(register.qft(), x, y)`, `Operator F = register.qft()`, and
+`Operator F = lib.qft` followed by `apply(F, x, y)`. The simulator stops on all
+three with a `KernelError`, so no program that runs gives a different value.
+
+A separate context confirmed this and tried 13 receiver spellings in `main`:
+none builds or applies a transform in the simulator. A program still runs when
+such an expression is never used (an unused local in a method, an uncalled
+`fn`); those are emitted too. The only fields the check misses are the names of
+attribute nodes. Whether to reject them is for the Adjudicator.

@@ -58,3 +58,12 @@ noted these without fixing them.
 
 Proposed (not approved), total S: run a stripped `main` statement by statement;
 report a missing `main`; catch `KernelError`; add an example smoke test.
+
+## Added 2027-01-01 (not reproduced by the parent context)
+
+Seen at cf71bbf3 by the separate context that checked a
+[LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md) gap: `inspect`
+ends in the same `AssertionError` on a program with an uncalled plain `fn`,
+while `run` succeeds; and a program with an H1 `theory` block and no
+`experiment` block raises `AssertionError` in `h1_authoring.py` inside
+`compile_source` instead of reporting a diagnostic.

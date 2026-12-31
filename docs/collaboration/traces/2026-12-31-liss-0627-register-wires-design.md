@@ -157,6 +157,10 @@ looks at every name, so a call needs no separate check. Over the 100 `.sqx`
 files under `examples/`, `inspect`, `emit-qasm` and `run --seed 1` are the same
 as at dd84bc77 (Python 3.12.6).
 
+## Phase 3 for constructors named without a call (2027-01-01)
+
+No code change. Method and attribute spellings still pass (LISS-0627).
+
 ## Next Safe Action
 
-Phase 3 of this fix when the Adjudicator approves, then delivery.
+The Adjudicator decides whether to fix that gap or deliver with it recorded.

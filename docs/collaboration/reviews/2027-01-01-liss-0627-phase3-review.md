@@ -94,3 +94,21 @@ commit under `compiler/staqex/`.
   `inspect`, `emit-qasm` and `run --seed 1` of the 100 examples are unchanged.
   All-blocking results for the commit are reported outside this file.
 
+## Third packet: constructors named without a call
+
+2027-01-01, approved by the Adjudicator, `same_context`. Scope: dd84bc77 to
+cf71bbf3, `fourier_eligibility.py` only.
+
+- Re-read the diff against R06c and decision 3. No refactor: the fix replaced
+  the call check and the name collection with one loop. 63 lines.
+- Finding D: method and attribute spellings (`register.qft()`, `lib.qft`) still
+  pass. Not fixed: it needs a Red test. Recorded in LISS-0627, fact checked. For
+  the Adjudicator.
+- Finding E: a user name equal to a constructor name (a `ForEach` element or a
+  parameter called `qft`) makes emission refuse, although the program runs.
+  Accepted over-rejection under decision 3.
+- Finding F: two tracebacks outside this change, added to LISS-0621.
+- No code change in this phase; the results of cf71bbf3 are 3308 passed, spec
+  161/161, sanity and PR checks. All-blocking results for this commit are
+  reported outside this file.
+
