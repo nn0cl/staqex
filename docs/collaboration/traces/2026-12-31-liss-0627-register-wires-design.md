@@ -169,4 +169,5 @@ gap (LISS-0627).
 
 ## Next Safe Action
 
-The Adjudicator decides the disposition of the process review in LISS-0627.
+None for delivery. The process review is agreed and recorded in LISS-0627; the
+attribute-spelling question stays open for the Adjudicator.

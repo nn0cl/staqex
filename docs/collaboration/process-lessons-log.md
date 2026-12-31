@@ -1282,3 +1282,16 @@ Record meta-level patterns only. No session transcripts.
   test. Write into a record only what was run or counted.
 - Source issue or work plan: LISS-0614
 - Status: open
+
+## Lesson
+
+- Date: 2027-01-01
+- Class: record-planning-size-before-design
+- Pattern: an issue opened as a found defect went through design and every
+  phase without a planning size, so the planning record that a size of `M` or
+  larger requires was never written. Nothing checked for it until completion.
+- What later design or implementation must do: at design intake for an existing
+  issue, confirm it states a planning size. When the size is `M` or larger,
+  link the AI planning record before asking for Red approval.
+- Source issue or work plan: LISS-0627
+- Status: open

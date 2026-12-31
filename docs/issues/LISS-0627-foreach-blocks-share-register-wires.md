@@ -191,12 +191,14 @@ attribute nodes. Whether to reject them is for the Adjudicator.
 
 ## Process review
 
-2027-01-01, same context. Operational problems found; disposition not yet
-agreed.
+2027-01-01, same context. Operational problems found. Disposition agreed
+by the Adjudicator: record as lessons in the process lessons log. No planning
+record is written after the fact.
 
 1. The R06 rejection was keyed on one source spelling. The other spellings were
    probed only at the Phase 3 review, which needed an ADR amendment and two
    further rounds. This is a recurrence already noted on the open lesson
    `changing-an-operation-needs-every-lowering-path`.
 2. The issue states no planning size and has no AI planning record, though the
-   change spans several modules and phases.
+   change spans several modules and phases. Lesson
+   `record-planning-size-before-design`.
