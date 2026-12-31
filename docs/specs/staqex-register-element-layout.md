@@ -53,6 +53,36 @@ Scenario: R07 programs without ForEach are unchanged
   Then the output is the same as before this change
 ```
 
+## Proposed revision of R06 (2027-01-01, not approved)
+
+R06 above stays. These are added, for
+[the proposed amendment of ADR 0236](../architecture/adr/0236-register-element-layout.md).
+
+```gherkin
+Scenario: R06b any other use of a declared Fourier operator is rejected
+  Given a program with a ForEach and Operator F = qft(register)
+  When F is used in any way: under another name, inside another operator
+    expression, with apply or capply, as a statement or a binding, inside a
+    ForEach body, or passed to a user function
+  And QASM is emitted
+  Then emission fails with E_QPU_CANONICAL_PROJECTION_UNAVAILABLE
+  And no QASM is produced
+
+Scenario: R06c a Fourier constructor outside a declaration is rejected
+  Given a program with a ForEach
+  When qft, iqft, cqft or ciqft appears anywhere but as the whole value of an
+    Operator declaration in main: inline in apply or capply, inside another
+    expression, or in a user function
+  And QASM is emitted
+  Then emission fails with E_QPU_CANONICAL_PROJECTION_UNAVAILABLE
+
+Scenario: R06d declaring Fourier operators is still emitted
+  Given a program with a ForEach that declares qft, iqft and cqft operators
+  And never references them
+  When QASM is emitted
+  Then emission succeeds as R05 describes
+```
+
 The same register identity applies to the compatibility AST lowering
 (`lower_unit_to_circuit`). The direct-AST form `register(N)`, which has no
 register name and which the compiler rejects, keeps its current wire name.

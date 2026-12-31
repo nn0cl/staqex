@@ -6,6 +6,8 @@ Accepted by the Adjudicator on 2026-12-31 with the specification (LISS-0627).
 Phase 1 Red approved
 the same day; Phase 2 implementation approved on 2027-01-01.
 
+Amendment to decision 3 proposed 2027-01-01, not accepted yet (see below).
+
 ## Context
 
 `ForEach` over a `QubitRegister` is lowered twice, and both lowerings lose
@@ -55,3 +57,28 @@ later `apply` of that operator to States emits nothing.
   measured `Coin` State still reads a register element.
 - `ForEach` programs and other programs follow two layout rules. A later
   decision on register operators should remove that split.
+
+## Proposed amendment to decision 3 (2027-01-01)
+
+Why: the implementation rejects only `State ... = apply(F, ...)`. Many other
+spellings still emit QASM that disagrees with the simulator
+([LISS-0627](../../issues/LISS-0627-foreach-blocks-share-register-wires.md)).
+The wording "applies ... to States" invites a check per spelling.
+
+Replace decision 3 with:
+
+3. When `main` contains a `ForEach`, a register Fourier constructor (`qft`,
+   `iqft`, `cqft`, `ciqft`) may appear only as the whole value of an
+   `Operator` declaration in `main` whose name is referenced nowhere. In every
+   other case the projection is unavailable.
+
+This allows what the projection can express, a declaration, and rejects
+everything else, including spellings that do not exist yet. Alternatives:
+
+- Add the missing spellings to the check. Smaller change in wording, but the
+  next new spelling is emitted silently.
+- Reject every `ForEach` program that constructs a Fourier operator. Removes
+  QASM output from B11 and contradicts R05.
+
+Cost: a program that only mentions such an operator in a harmless way, for
+example by observing it, is rejected too.

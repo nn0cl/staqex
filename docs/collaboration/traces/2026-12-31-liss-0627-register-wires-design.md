@@ -93,6 +93,31 @@ element is chosen in `register_wires.foreach_wire_name` only.
 The review found that R06 rejects only one spelling; a separate context
 confirmed it (recorded in LISS-0627).
 
+## R06 revision design (2027-01-01)
+
+The Adjudicator chose to close the gap before delivery.
+
+[DESIGN CHECK]
+
+- Scope: which `ForEach` programs with Fourier operators the canonical
+  projection rejects. No change to the simulator, to the layout, or to programs
+  without `ForEach`.
+- Inspected: ADR 0236, the specification, `register_layout.py`, the AST node
+  shapes, the LISS-0627 fact check, the examples that construct a Fourier
+  operator (B11, S01 `main_burst_spectrum`).
+- Boundaries: the rule stays in `scientific_semantic/register_layout.py`. No
+  port, adapter or AI contract.
+- Decision for the Adjudicator: the proposed amendment of decision 3.
+- Lesson applied: `changing-an-operation-needs-every-lowering-path`; the rule
+  is stated as what is allowed, so it does not depend on listing spellings.
+- Not covered: the items of LISS-0628, including statement-form `apply` of a
+  plain gate; the generic note shown for the rejection.
+
+Prototype in a scratch copy of ed46444f, not committed: a walk over the AST
+rejected 23 of 23 other uses and constructions and emitted the two
+declaration-only programs; on ed46444f itself, 2 of the 23 were rejected. B11
+QASM is the same, and S01 `main_burst_spectrum` stays rejected.
+
 ## Next Safe Action
 
-The Adjudicator decides how to close the R06 gap before delivery.
+The Adjudicator accepts the amendment and approves Red, or changes it.
