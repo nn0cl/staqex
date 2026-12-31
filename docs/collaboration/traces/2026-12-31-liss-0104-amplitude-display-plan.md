@@ -79,6 +79,26 @@ Read: ADR 0233, the specification, LISS-0104, `environment.py`,
 `stage_observation.py`, its port, `cli_steps.py`, parts of `joint.py` and
 `trace_reduction.py`. Omitted: provider adapters and QASM.
 
+## Phase 1 Red
+
+2026-12-31: the Adjudicator approved the four decisions and Red. Tests only, in
+`tests/test_liss_0104_amplitude_observation_red.py`; Python 3.12.6: 11 failed,
+2 passed.
+
+- The 11 fail for one reason: `--amplitudes` is unknown, so the argument parser
+  exits with 2. Their assertions have therefore not run yet.
+- Pass, guards: `--steps` without the option prints nothing about amplitudes;
+  an observer does not change the terminal distribution.
+- Preconditions run under `--steps` today: every program is accepted and shows
+  the line numbers the tests use. Stored rows were read for the discard cases
+  (independent: no environment; entangled and the later State: environment) and
+  for the unlisted value (rows differ only in `__expr_stmt`).
+- The test for hidden names holds without much force: its program withholds the
+  table, so it guards the marginals and the reason text only.
+
+The tests fix what the plan did not: the two reason texts, the `# amplitudes`
+heading, and six decimals as `+0.707107+0.000000i`.
+
 ## Next Safe Action
 
-- The Adjudicator decides the four points and approves Red.
+- The Adjudicator reviews the tests and approves Green.
