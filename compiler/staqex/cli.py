@@ -178,6 +178,11 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument(
         "--steps", action="store_true", help="print the state after each statement"
     )
+    pi.add_argument(
+        "--amplitudes",
+        action="store_true",
+        help="with --steps, also print the amplitude of each assignment",
+    )
     _add_target(pi)
     pi.set_defaults(func=cmd_inspect)
 

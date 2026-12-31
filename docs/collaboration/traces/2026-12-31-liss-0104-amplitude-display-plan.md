@@ -99,6 +99,24 @@ Read: ADR 0233, the specification, LISS-0104, `environment.py`,
 The tests fix what the plan did not: the two reason texts, the `# amplitudes`
 heading, and six decimals as `+0.707107+0.000000i`.
 
+## Phase 2 Green
+
+2026-12-31: approved by the Adjudicator. Tests unchanged since Phase 1.
+
+- Changed: the observation port, `stage_observation.py`, `cli_steps.py`,
+  `cli.py`, `cli_local.py`. `joint.py` is unchanged.
+- Corrected while checking: `phase` leaves a stored factor of 1, which printed
+  an empty-looking `path_phase` column. Only a factor other than 1 gets a
+  column. No test covers this.
+- Forms checked (process lesson): a function call, and `foreach` through the
+  examples.
+- Over the 100 `examples/**/*.sqx` with `inspect --steps` at seed 0, adding
+  `--amplitudes` changes no exit code, only inserts lines, and raises no
+  traceback: 95 run, 35 print a table, 1 withholds for a discarded entangled
+  coordinate, 5 for an unlisted value.
+- The 5 are `foreach` register elements:
+  [LISS-0626](../../issues/LISS-0626-steps-omit-foreach-register-elements.md).
+
 ## Next Safe Action
 
-- The Adjudicator reviews the tests and approves Green.
+- Phase 3 when the Adjudicator approves; decide LISS-0626.

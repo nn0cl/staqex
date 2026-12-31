@@ -7,6 +7,28 @@ from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
+class AmplitudeRow:
+    """One assignment of the listed coordinates and its stored amplitude."""
+
+    values: tuple[Any, ...]
+    amplitude: complex
+    factors: tuple[complex, ...] = ()
+
+
+@dataclass(frozen=True)
+class AmplitudeTable:
+    """Amplitudes over all listed coordinates (ADR 0233).
+
+    ``factor_names`` lists the coordinates that carry a ``path_phase`` factor,
+    in the order of ``AmplitudeRow.factors``.
+    """
+
+    names: tuple[str, ...]
+    factor_names: tuple[str, ...]
+    rows: tuple[AmplitudeRow, ...]
+
+
+@dataclass(frozen=True)
 class StageObservation:
     """State after one statement, as values only (never the live ``Joint``)."""
 
@@ -14,6 +36,9 @@ class StageObservation:
     marginals: tuple[tuple[str, tuple[tuple[Any, float], ...]], ...]
     mixed_states: tuple[str, ...] = ()
     vacuum: bool = False
+    amplitudes: AmplitudeTable | None = None
+    # "environment" or "unlisted" when the amplitudes are not shown.
+    amplitudes_withheld: str | None = None
 
 
 class ExecutionObserverPort(Protocol):

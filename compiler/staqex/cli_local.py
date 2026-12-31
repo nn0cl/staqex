@@ -112,6 +112,9 @@ def cmd_inspect(args: argparse.Namespace, *, _compile_args) -> int:
     if _parse_target(args.target)[0] == "qpu":
         print("E_INSPECT_SIMULATOR_ONLY: inspect runs on the simulator", file=sys.stderr)
         return 1
+    if args.amplitudes and not args.steps:
+        print("E_AMPLITUDES_REQUIRES_STEPS: use --amplitudes with --steps", file=sys.stderr)
+        return 1
     compiled = _compile_args(args)
     if compiled.unit is None or any(d.get("code") in HARD_CODES for d in compiled.diagnostics):
         _print_diags(compiled.diagnostics)
