@@ -150,6 +150,13 @@ specification is unchanged. Seven cases added, no other test changed; all seven
 fail because QASM is emitted. A throwaway change in a scratch copy makes them
 and the `qft` tests pass (58 tests; the full suite was not run on it).
 
+## Phase 2 for constructors named without a call (2027-01-01)
+
+The Adjudicator approved the implementation. No test was changed. The rule now
+looks at every name, so a call needs no separate check. Over the 100 `.sqx`
+files under `examples/`, `inspect`, `emit-qasm` and `run --seed 1` are the same
+as at dd84bc77 (Python 3.12.6).
+
 ## Next Safe Action
 
-Phase 2 when the Adjudicator approves.
+Phase 3 of this fix when the Adjudicator approves, then delivery.

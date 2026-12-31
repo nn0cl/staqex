@@ -166,4 +166,4 @@ unrelated ``unknown function `system` ``). The statement form runs with exit 0
 and ignores the `apply`, as the QASM does; see
 [LISS-0629](LISS-0629-pipe-in-main-drops-statements.md).
 
-The Adjudicator chose to fix it; Red is written (R06c).
+Closed 2027-01-01: a constructor name alone is now rejected too (R06c).
