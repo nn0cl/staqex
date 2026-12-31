@@ -1,8 +1,14 @@
 # LISS-0627: `ForEach` blocks with the same loop variable share qubits
 
-- Status: implemented 2027-01-01 (Phase 2); Phase 3 done; the R06 gap
-  below is closed (R06b-R06d). Delivery pending.
-  Priority P0 (silent wrong result). Found 2026-12-31 by the separate context that checked
+- Status: done. Completion approved by the Adjudicator on 2027-01-01. Merged
+  into main with [PR #654](https://github.com/nn0cl/staqex/pull/654) (merge
+  commit `b8f9a161`) after its three CI checks passed. One question stays open
+  for the Adjudicator and is not part of this completion: method and attribute
+  spellings of a constructor (the section on them below).
+- Verification of `b8f9a161` (2027-01-01, Python 3.12.6, macOS): repository
+  sanity, spec 161/161, pytest 3308 passed.
+- Priority: P0 (silent wrong result). Found 2026-12-31 by the separate context
+  that checked
   [LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md).
 
 ## Observed
@@ -182,3 +188,17 @@ none builds or applies a transform in the simulator. A program still runs when
 such an expression is never used (an unused local in a method, an uncalled
 `fn`); those are emitted too. The only fields the check misses are the names of
 attribute nodes. Whether to reject them is for the Adjudicator.
+
+## Process review
+
+2027-01-01, same context. Operational problems found. Disposition agreed
+by the Adjudicator: record as lessons in the process lessons log. No planning
+record is written after the fact.
+
+1. The R06 rejection was keyed on one source spelling. The other spellings were
+   probed only at the Phase 3 review, which needed an ADR amendment and two
+   further rounds. This is a recurrence already noted on the open lesson
+   `changing-an-operation-needs-every-lowering-path`.
+2. The issue states no planning size and has no AI planning record, though the
+   change spans several modules and phases. Lesson
+   `record-planning-size-before-design`.
