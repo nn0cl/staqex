@@ -1,6 +1,6 @@
 # Register element layout
 
-Status: approved 2026-12-31, not yet implemented (LISS-0627, [ADR 0236](../architecture/adr/0236-register-element-layout.md)).
+Status: approved 2026-12-31, implemented 2027-01-01 (LISS-0627, [ADR 0236](../architecture/adr/0236-register-element-layout.md)).
 
 ## Acceptance
 

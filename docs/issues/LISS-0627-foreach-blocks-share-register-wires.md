@@ -1,7 +1,7 @@
 # LISS-0627: `ForEach` blocks with the same loop variable share qubits
 
-- Status: proposed; fact checked. Proposed priority P0 (silent wrong
-  result). Found 2026-12-31 by the separate context that checked
+- Status: implemented 2027-01-01 (Phase 2); Phase 3 and delivery pending.
+  Priority P0 (silent wrong result). Found 2026-12-31 by the separate context that checked
   [LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md).
 
 ## Observed
@@ -94,3 +94,5 @@ after a user function call removes the element wire.
 2026-12-31: the Adjudicator decided to fix this first. Design accepted and
 Red written: [ADR 0236](../architecture/adr/0236-register-element-layout.md),
 [specification](../specs/staqex-register-element-layout.md).
+Phase 2 implemented 2027-01-01. S01 `main_burst_spectrum` is no longer
+emitted as QASM (R06).

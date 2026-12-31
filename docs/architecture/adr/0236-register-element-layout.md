@@ -3,7 +3,8 @@
 ## Status
 
 Accepted by the Adjudicator on 2026-12-31 with the specification (LISS-0627).
-Phase 1 Red approved; implementation is not approved yet.
+Phase 1 Red approved
+the same day; Phase 2 implementation approved on 2027-01-01.
 
 ## Context
 

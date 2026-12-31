@@ -69,6 +69,22 @@ value was seen from that, and it is not changed here.
 - A throwaway implementation in a scratch copy made the three files pass
   (54 tests). It is not committed, and the full suite was not run on it.
 
+## Phase 2 Green (2027-01-01)
+
+The Adjudicator approved the implementation. No test was changed.
+
+- `register_wires.py` names element wires; `ForEach` binds a wire only when the
+  `Joint` does not hold it, and caller cleanup keeps element wires.
+- `scientific_semantic/register_layout.py` holds the projection layout. It
+  applies only when `main` contains a `ForEach`.
+- The compatibility lowering uses the same wire name.
+
+Comparison with 5fc254a9 over the 100 `.sqx` files under `examples/`, Python
+3.12.6: `inspect` and `run --seed 1` give the same output (wire names and
+directory paths normalised). `emit-qasm` differs in four files: A01 11 to 14
+qubits, A10 3 to 5, B11 3 to 5, and S01 `main_burst_spectrum` is now rejected
+with `E_QPU_CANONICAL_PROJECTION_UNAVAILABLE` (R06).
+
 ## Next Safe Action
 
-Phase 2 when the Adjudicator approves.
+Phase 3 and review when the Adjudicator approves.

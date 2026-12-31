@@ -1,6 +1,9 @@
 # Evaluator static `forEach` elaboration successor
 
 Status: accepted — current-main Phase 0 acceptance, 2026-10-05.
+F01 amended 2026-12-31 by [ADR 0236](../architecture/adr/0236-register-element-layout.md)
+(LISS-0627): for a named register the wire is `__register_<register>_<index>`,
+and a wire that already exists is not bound again.
 Current implementation/review locally complete; actual79d038b2 all-blocking and
 human final acceptance passed. [PR #607 delivery](../collaboration/reviews/2026-10-06-liss-0583-delivery.md)
 authorized, gated on actual final-head local/CI success; merge not claimed here.

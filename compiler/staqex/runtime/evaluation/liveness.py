@@ -58,6 +58,7 @@ from ...ast_nodes import (
     Var,
     WhenExpr,
 )
+from ...register_wires import is_element_wire
 from ..environment import is_environment_name
 from ..joint import Joint
 
@@ -118,10 +119,15 @@ def trace_out_dead_caller_coords(
     live_out: set[str],
     result_names: list[str],
 ) -> Joint:
-    """Drop caller coordinates absent from live-out and result names."""
+    """Drop caller coordinates absent from live-out and result names.
+
+    Register element wires stay: no statement names them, so liveness cannot
+    tell whether a later ForEach reaches them again.
+    """
     keep = live_out | set(result_names)
     for coord in sorted(joint_coord_names(joint) - keep):
-        joint = joint.trace_out(coord)
+        if not is_element_wire(coord):
+            joint = joint.trace_out(coord)
     return joint
 
 
