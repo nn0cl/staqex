@@ -305,6 +305,26 @@ def test_r06c_a_constructor_in_a_user_function_is_rejected():
     assert_projection_unavailable(fourier_program(body, functions=BUILDS_INSIDE))
 
 
+NAMED_WITHOUT_A_CALL = {
+    "piped into apply": pair("register |> qft"),
+    "piped into a statement": STATES + "    apply(register |> qft, x, y)\n" + PAIR_END,
+    "bound and then called": "    Operator make = qft\n"
+    + "    Operator F = make(register)\n"
+    + pair("F"),
+    "bound and applied": "    Operator F = qft\n" + pair("F"),
+    "iqft": "    Operator F = iqft\n" + END,
+    "cqft": "    Operator F = cqft\n" + END,
+    "ciqft": "    Operator F = ciqft\n" + END,
+}
+
+
+@pytest.mark.parametrize(
+    "body", NAMED_WITHOUT_A_CALL.values(), ids=NAMED_WITHOUT_A_CALL
+)
+def test_r06c_a_constructor_named_without_a_call_is_rejected(body):
+    assert_projection_unavailable(fourier_program(body))
+
+
 def test_r06d_declaring_fourier_operators_is_still_emitted():
     body = (
         DECLARE_F

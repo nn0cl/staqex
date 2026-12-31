@@ -142,6 +142,14 @@ Compared with 447d25dc over the 100 `.sqx` files under `examples/`, Python
 The rejection rule moved to `fourier_eligibility.py`. The review left one gap
 (a constructor named without a call, LISS-0627) and found LISS-0629.
 
+## Phase 1 Red for constructors named without a call (2027-01-01)
+
+The Adjudicator chose to fix the gap, starting from Red. The accepted R06c
+("appears anywhere but as the whole value") already covers it, so the
+specification is unchanged. Seven cases added, no other test changed; all seven
+fail because QASM is emitted. A throwaway change in a scratch copy makes them
+and the `qft` tests pass (58 tests; the full suite was not run on it).
+
 ## Next Safe Action
 
-The Adjudicator decides whether to close that gap before delivery.
+Phase 2 when the Adjudicator approves.

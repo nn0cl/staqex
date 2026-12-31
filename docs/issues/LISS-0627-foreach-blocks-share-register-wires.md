@@ -165,3 +165,5 @@ The binding forms stop in the simulator (for the pipe form, `run` reports an
 unrelated ``unknown function `system` ``). The statement form runs with exit 0
 and ignores the `apply`, as the QASM does; see
 [LISS-0629](LISS-0629-pipe-in-main-drops-statements.md).
+
+The Adjudicator chose to fix it; Red is written (R06c).
