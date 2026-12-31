@@ -85,6 +85,14 @@ directory paths normalised). `emit-qasm` differs in four files: A01 11 to 14
 qubits, A10 3 to 5, B11 3 to 5, and S01 `main_burst_spectrum` is now rejected
 with `E_QPU_CANONICAL_PROJECTION_UNAVAILABLE` (R06).
 
+## Phase 3 (2027-01-01)
+
+The Adjudicator approved Phase 3. One refactor: the wire name of a `ForEach`
+element is chosen in `register_wires.foreach_wire_name` only.
+[Review](../reviews/2027-01-01-liss-0627-phase3-review.md), `same_context`.
+The review found that R06 rejects only one spelling; a separate context
+confirmed it (recorded in LISS-0627).
+
 ## Next Safe Action
 
-Phase 3 and review when the Adjudicator approves.
+The Adjudicator decides how to close the R06 gap before delivery.

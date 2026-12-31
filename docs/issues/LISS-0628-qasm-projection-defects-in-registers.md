@@ -57,3 +57,14 @@ Not defined. Existing QPU IR tests pin the `measure q[0]` of item 1.
 ## Adjudicator decision points
 
 Whether, when, and in which issue to fix these.
+
+## Added 2027-01-01: a statement-form `apply` emits no gate
+
+Found by the separate context that checked the R06 gap of
+[LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md), and reproduced
+in the parent context, at 894028ed, Python 3.12.6. It is item 8 of this record.
+
+`State x = |1>`, `apply(H, x)`, `Measure x`: the simulator gives 0 and 1, 0.5
+each. The emitted QASM is `x` and `measure`, with no `h`, with or without a
+`ForEach` in the program.
+

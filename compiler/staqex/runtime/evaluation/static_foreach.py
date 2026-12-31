@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...ast_nodes import Call, ExprStmt, ForEachStmt, KetLit, LitInt, Var
-from ...register_wires import element_wire_name
+from ...register_wires import foreach_wire_name
 from ...static_hilbert import MVP_MAX_LOGICAL_QUBITS
 from .calls import bind_call
 from .errors import KernelError
@@ -41,10 +41,7 @@ def execute_static_foreach(
             f"the MVP budget ({MVP_MAX_LOGICAL_QUBITS})"
         )
     for index in range(count):
-        if isinstance(collection, Var):
-            wire = element_wire_name(collection.name, index)
-        else:
-            wire = f"__foreach_{stmt.element}_{index}"
+        wire = foreach_wire_name(stmt, index)
         if wire not in joint.variables():
             joint = context._bind_names(
                 joint,

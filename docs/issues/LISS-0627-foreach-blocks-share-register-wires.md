@@ -1,6 +1,7 @@
 # LISS-0627: `ForEach` blocks with the same loop variable share qubits
 
-- Status: implemented 2027-01-01 (Phase 2); Phase 3 and delivery pending.
+- Status: implemented 2027-01-01 (Phase 2); Phase 3 done; R06 is met for
+  one spelling only (see below). Delivery pending.
   Priority P0 (silent wrong result). Found 2026-12-31 by the separate context that checked
   [LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md).
 
@@ -96,3 +97,49 @@ Red written: [ADR 0236](../architecture/adr/0236-register-element-layout.md),
 [specification](../specs/staqex-register-element-layout.md).
 Phase 2 implemented 2027-01-01. S01 `main_burst_spectrum` is no longer
 emitted as QASM (R06).
+
+## Open after Phase 2: R06 rejects only one spelling (fact checked)
+
+Found 2027-01-01 in the Phase 3 review, at 894028ed, Python 3.12.6.
+
+R06 and ADR 0236 decision 3 say that a main with `ForEach` that applies a
+register Fourier operator to States is rejected. The check sees only a
+`StateBind` of the form `State ... = apply(F, ...)` where `F` is the name bound
+to `qft`, `iqft`, `cqft` or `ciqft`. These spellings are still emitted, with
+the `ForEach` block and `Operator F = qft(register)` of the R06 test,
+`State x = |1>`, `State y = |0>` and `Measure y tracing_out x`:
+
+| Spelling | Simulator `y` | Emitted QASM, measured qubit |
+|---|---|---|
+| `Operator G = F`, then `State (x, y) = apply(G, x, y)` | 0 and 1, 0.5 each | no gate, always 0 |
+| `State (x, y) = apply(qft(register), x, y)` | 0 and 1, 0.5 each | no gate, always 0 |
+| `apply(F, x, y)` as a statement | 0 and 1, 0.5 each | no gate, always 0 |
+
+A separate context confirmed the three rows (compile, simulator, QASM, and
+submission to a local fake adapter) and corrected the rest of this section, as
+follows.
+
+- The three emit the same circuit as the program with no `apply`: the QFT gates
+  of the declaration `Operator F = qft(register)` on the register qubits, and
+  nothing on `x` or `y`. The `apply` itself adds no gate in any of them.
+- Passing `F` to a user function is emitted in these forms: statement
+  `use(F, x)`, `State (x, y) = use(F, x, y)` returning `(State, State)`, and
+  `State x = use(F, x)` returning `Qubit`. `State z = use(F, x)` returning
+  `State` is rejected with `QASM_FUNCTION_CALL_UNSUPPORTED`. The simulator
+  stops on a program with such a function with ``unknown function `system` ``,
+  at 894028ed and at 5fc254a9, so there is no value to compare.
+- Further silently wrong spellings: statement `capply(c, F, x)`, one-qubit
+  `apply(F, x)` and `State x = apply(G, x)`, and `iqft` with a statement apply.
+- Emitted and submitted, while the simulator raises `KernelError`:
+  `apply(dagger(F), ...)`, `apply(adjoint(F), ...)`, `apply` of `F * F * F`,
+  `1.0 * F` or `compose(F, F)`, and `State (c, x) = capply(c, F, x)`.
+
+At 5fc254a9 (before Phase 2) the four cases above were emitted too, and the
+Fourier gates of all four overlapped `x` and `y`, since States started at
+qubit 0.
+
+Because there are this many spellings, rejecting by spelling is likely to miss
+some again. A rule that does not depend on it is: in a main with `ForEach`,
+reject when a register Fourier constructor appears anywhere together with any
+use of an operator that is not a `ForEach` body or a plain gate. Its exact form
+is a design decision.
