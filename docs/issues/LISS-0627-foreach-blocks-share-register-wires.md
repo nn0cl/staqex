@@ -78,6 +78,9 @@ same behavior on both. Nothing was submitted to a provider.
 - No duplicate record found. Related QASM defects:
   [LISS-0628](LISS-0628-qasm-projection-defects-in-registers.md).
 
+A third cause, found while writing Red: in the statement loop, the cleanup
+after a user function call removes the element wire.
+
 ## Proposed fixes (not approved)
 
 1. Reject what cannot be lowered correctly. Small; rejects valid programs.
@@ -88,6 +91,6 @@ same behavior on both. Nothing was submitted to a provider.
 
 ## Adjudicator decision points
 
-2026-12-31: the Adjudicator decided to fix this first. Design proposed, not
-yet accepted: [ADR 0236](../architecture/adr/0236-register-element-layout.md),
+2026-12-31: the Adjudicator decided to fix this first. Design accepted and
+Red written: [ADR 0236](../architecture/adr/0236-register-element-layout.md),
 [specification](../specs/staqex-register-element-layout.md).

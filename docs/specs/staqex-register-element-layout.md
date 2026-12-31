@@ -1,6 +1,6 @@
 # Register element layout
 
-Status: proposed (LISS-0627, [ADR 0236](../architecture/adr/0236-register-element-layout.md)).
+Status: approved 2026-12-31, not yet implemented (LISS-0627, [ADR 0236](../architecture/adr/0236-register-element-layout.md)).
 
 ## Acceptance
 
@@ -11,6 +11,12 @@ Scenario: R01 two blocks over one register act on the same wires
   When the program is simulated
   Then there is one element wire for reg, with value 0 and mass 1
   And the total mass of the state is 1
+
+Scenario: R01b a user function call does not reset an element
+  Given a ForEach block applying X over a register
+  And a user function call, then another block applying X over the same register
+  When the program is simulated
+  Then the element has value 0 with mass 1
 
 Scenario: R02 the loop variable name does not decide identity
   Given one register visited by two blocks with different loop variables

@@ -46,7 +46,29 @@ States `burst` and `probe`. The current output puts the `ForEach` gates on the
 qubits that also carry those States, which the simulator keeps separate. The
 `qft` gates reach the States only through that overlap.
 
+## Phase 1 Red (2026-12-31)
+
+The Adjudicator accepted ADR 0236 and the specification and approved Red.
+
+Found while writing the tests: in the statement loop, the cleanup after a user
+function call removes the element wire, so a later block sets it to `|0>`
+again. R01b was added for this. It follows from decision 1; it was not in the
+text the Adjudicator accepted. The path that runs `run` on a program with user
+functions (deferred State binds) does not execute `ForEach` at all; no wrong
+value was seen from that, and it is not changed here.
+
+- New tests: `tests/test_liss_0627_register_layout_red.py` (R01-R07 and the
+  compatibility lowering).
+- Amended: the LISS-0583 `forEach` tests (element wire name, a joint double
+  that lists its wires, one new case: an existing wire is not bound again).
+  The amendment expects the implementation to ask the `Joint` which wires it
+  holds.
+- Result, Python 3.12.6, no source change: 15 failed, 3264 passed; spec
+  161/161. The 15 failures are 11 new tests and 4 LISS-0583 tests. The new
+  tests that pass are the two R07 guards.
+- A throwaway implementation in a scratch copy made the three files pass
+  (54 tests). It is not committed, and the full suite was not run on it.
+
 ## Next Safe Action
 
-The Adjudicator accepts or changes ADR 0236 and the specification, then
-approves Red.
+Phase 2 when the Adjudicator approves.

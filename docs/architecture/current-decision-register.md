@@ -41,6 +41,8 @@ authoritative until the migration register is accepted.
   ([`ADR 0234`](adr/0234-discard-keeps-environment.md)). Implemented by
   LISS-0614, except decision 3 (operations on a mixed operand), which moved to
   LISS-0615.
+- A register element is one wire, identified by register and index (accepted,
+  not implemented; [`ADR 0236`](adr/0236-register-element-layout.md)).
 
 ## Runtime and external boundaries
 

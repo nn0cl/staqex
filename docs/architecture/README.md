@@ -102,6 +102,7 @@ See `docs/collaboration/project-conventions.md`.
 - [`adr/0232-phase-is-a-physical-phase.md`](adr/0232-phase-is-a-physical-phase.md) (Accepted)
 - [`adr/0233-observed-amplitudes.md`](adr/0233-observed-amplitudes.md) (Accepted)
 - [`adr/0234-discard-keeps-environment.md`](adr/0234-discard-keeps-environment.md) (Accepted)
+- [`adr/0236-register-element-layout.md`](adr/0236-register-element-layout.md) (Accepted)
 
 ## Remaining Technology Evaluation
 
