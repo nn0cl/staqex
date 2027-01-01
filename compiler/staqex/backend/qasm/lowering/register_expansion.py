@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from ....ast_nodes import ForEachStmt
+from ....register_wires import foreach_wire_name
 from ..circuit import Gate
 from ....static_hilbert import MVP_MAX_LOGICAL_QUBITS
 from .gate_patterns import _static_register_size, _foreach_apply_call, _unitary_gate_name
@@ -39,8 +40,7 @@ def _expand_registers(binds, stmts, notes, gates, alloc, reject_code):
             )
             continue
         for index in range(count):
-            element_name = f"__foreach_{stmt.element}_{index}"
-            q = alloc(element_name)
+            q = alloc(foreach_wire_name(stmt, index))
             for body_stmt in stmt.body.stmts:
                 call = _foreach_apply_call(body_stmt, stmt.element)
                 if call is None:

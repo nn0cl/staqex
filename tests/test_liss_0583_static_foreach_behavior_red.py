@@ -1,4 +1,7 @@
-"""F01–F05 characterization through the real historical/successor hook."""
+"""F01–F05 characterization through the real historical/successor hook.
+
+F01 is amended for named registers by ADR 0236 (LISS-0627).
+"""
 
 import importlib
 from types import SimpleNamespace
@@ -27,6 +30,21 @@ def loop(collection=None, body=None):
                        Block(body if body is not None else [apply()], SPAN), SPAN)
 
 
+class J(int):
+    """Joint double: an int that also lists the wires it already holds."""
+
+    def __new__(cls, value, wires=()):
+        joint = super().__new__(cls, value)
+        joint.wires = tuple(wires)
+        return joint
+
+    def variables(self):
+        return list(self.wires)
+
+    def __add__(self, other):
+        return J(int(self) + other, self.wires)
+
+
 @pytest.fixture
 def recording(monkeypatch):
     events = []
@@ -41,8 +59,12 @@ def recording(monkeypatch):
         return joint + 10
 
     context = SimpleNamespace(static_register_sizes=sizes, _bind_names=bind_names)
-    hook = Evaluator._run_foreach
-    monkeypatch.setattr(importlib.import_module(hook.__module__), "bind_call", bind_call)
+    installed = Evaluator._run_foreach
+    monkeypatch.setattr(importlib.import_module(installed.__module__), "bind_call", bind_call)
+
+    def hook(context, joint, statement):
+        return installed(context, joint if isinstance(joint, J) else J(joint), statement)
+
     return context, events, hook
 
 
@@ -55,7 +77,7 @@ def test_member_then_body_order_and_original_spans(recording, count):
     assert len(events) == count * 3
     for index in range(count):
         binding, h, x = events[index * 3:index * 3 + 3]
-        wire = f"__foreach_q_{index}"
+        wire = f"__register_reg_{index}"
         assert binding[:3] == ("bind", index * 21, [wire])
         assert binding[3].label == "0" and binding[3].span is SPAN
         assert binding[4:] == ([], None)
@@ -73,6 +95,16 @@ def test_empty_body_binds_each_wire_and_threads_joint(recording):
     context, events, hook = recording
     assert hook(context, 9, loop(body=[])) == 11
     assert [e[0] for e in events] == ["bind", "bind"]
+
+
+def test_a_wire_that_already_exists_is_not_bound_again(recording):
+    context, events, hook = recording
+    hook(context, J(0, ["__register_reg_0"]), loop(body=[apply()]))
+    assert [(e[0], e[2]) for e in events] == [
+        ("apply", "__register_reg_0"),
+        ("bind", ["__register_reg_1"]),
+        ("apply", "__register_reg_1"),
+    ]
 
 
 def register(*args):
@@ -106,7 +138,7 @@ def test_resource_limit_admits_1024_without_state_allocation(recording):
     context, events, hook = recording
     context.static_register_sizes["reg"] = 1024
     assert hook(context, 0, loop(body=[])) == 1024
-    assert len(events) == 1024 and events[-1][2] == ["__foreach_q_1023"]
+    assert len(events) == 1024 and events[-1][2] == ["__register_reg_1023"]
 
 
 def test_overflow_rejects_before_callbacks_without_truncation(recording):

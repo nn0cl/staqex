@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...ast_nodes import Call, ExprStmt, ForEachStmt, KetLit, LitInt, Var
+from ...register_wires import foreach_wire_name
 from ...static_hilbert import MVP_MAX_LOGICAL_QUBITS
 from .calls import bind_call
 from .errors import KernelError
@@ -40,14 +41,15 @@ def execute_static_foreach(
             f"the MVP budget ({MVP_MAX_LOGICAL_QUBITS})"
         )
     for index in range(count):
-        wire = f"__foreach_{stmt.element}_{index}"
-        joint = context._bind_names(
-            joint,
-            [wire],
-            KetLit(label="0", span=stmt.span),
-            logs=[],
-            inspect_out=None,
-        )
+        wire = foreach_wire_name(stmt, index)
+        if wire not in joint.variables():
+            joint = context._bind_names(
+                joint,
+                [wire],
+                KetLit(label="0", span=stmt.span),
+                logs=[],
+                inspect_out=None,
+            )
         for body_stmt in stmt.body.stmts:
             if not isinstance(body_stmt, ExprStmt) or not isinstance(body_stmt.expr, Call):
                 raise KernelError("forEach body supports Kernel operation calls only")
