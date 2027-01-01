@@ -103,7 +103,7 @@ See `docs/collaboration/project-conventions.md`.
 - [`adr/0233-observed-amplitudes.md`](adr/0233-observed-amplitudes.md) (Accepted)
 - [`adr/0234-discard-keeps-environment.md`](adr/0234-discard-keeps-environment.md) (Accepted)
 - [`adr/0236-register-element-layout.md`](adr/0236-register-element-layout.md) (Accepted)
-- [`adr/0237-reserved-name-prefix.md`](adr/0237-reserved-name-prefix.md) (Proposed)
+- [`adr/0237-reserved-name-prefix.md`](adr/0237-reserved-name-prefix.md) (Accepted)
 
 ## Remaining Technology Evaluation
 

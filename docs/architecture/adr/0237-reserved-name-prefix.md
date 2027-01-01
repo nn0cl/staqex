@@ -2,9 +2,9 @@
 
 ## Status
 
-Proposed 2027-01-01 with the
+Accepted by the Adjudicator on 2027-01-01 with the
 [acceptance specification](../../specs/staqex-reserved-name-prefix.md)
-(LISS-0630). Not accepted.
+(LISS-0630). Phase 1 Red approved the same day.
 
 ## Context
 

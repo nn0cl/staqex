@@ -2,8 +2,8 @@
 
 Status: proposed 2027-01-01 for
 [LISS-0630](../issues/LISS-0630-source-name-overwrites-register-element.md),
-with [ADR 0237](../architecture/adr/0237-reserved-name-prefix.md). Not approved;
-no test or production code is written.
+with [ADR 0237](../architecture/adr/0237-reserved-name-prefix.md). Approved the
+same day; Phase 1 Red is written.
 
 ## Acceptance
 

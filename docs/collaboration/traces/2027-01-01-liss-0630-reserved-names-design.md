@@ -6,4 +6,21 @@
   the compile entry points. Omitted: providers, evaluator internals.
 - The prototype (a diagnostic in `lexer_identifiers.py`, one entry in
   `HARD_CODES`) was made in a scratch clone and is not part of the branch.
-- Next safe action: Adjudicator approval of the design and of Phase 1 Red.
+- 2027-01-01: the Adjudicator approved the design and Phase 1 Red.
+
+## Phase 1 Red
+
+`tests/test_liss_0630_reserved_prefix_red.py`, Python 3.12.6, at the commit that
+adds it: 11 failed, 19 passed.
+
+- N01 (3): the command succeeds today (exit 0).
+- N02 (6), N03, N04: no `RESERVED_NAME_PREFIX` diagnostic exists; the programs
+  carry only advisory `QSEM_` codes.
+- N05 (18) and N06 (1) pass today: guards that the rule must not reject them.
+  N05 also shows that each N02 template compiles without a hard diagnostic.
+- N04 precondition: the same two files with `_v` compile without a hard
+  diagnostic (run separately).
+- In the scratch prototype all 30 pass.
+- Correction needed in N01: `run` and `emit-qasm` print no line number for any
+  diagnostic, so the test asserts the line only for `check`.
+- Next safe action: Adjudicator approval of Phase 2.
