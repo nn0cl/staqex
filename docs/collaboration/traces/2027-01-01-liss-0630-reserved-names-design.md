@@ -37,3 +37,6 @@ the identifier table of the language specification. Tests unchanged since Red:
 
 The diagnostic moved to `_report_reserved_name`; tests unchanged, 30 passed.
 [Review](../reviews/2027-01-01-liss-0630-phase3-review.md), same context.
+
+Verification: every blocking suite is run on the commit that adds this line
+(Python 3.12.6, macOS); the counts are reported with the delivery.
