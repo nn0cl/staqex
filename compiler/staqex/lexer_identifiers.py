@@ -28,6 +28,18 @@ def _ident_or_keyword(self, line: int, col: int) -> None:
         self._advance()
     lexeme = self.source[start : self.i]
 
+    if lexeme.startswith("__"):
+        # ADR 0237: the prefix belongs to names the compiler creates.
+        self.diagnostics.append(
+            {
+                "code": "RESERVED_NAME_PREFIX",
+                "token": lexeme,
+                "line": line,
+                "col": col,
+                "message": f"`{lexeme}`: names starting with `__` are reserved",
+            }
+        )
+
     if lexeme in FORBIDDEN:
         self.diagnostics.append(
             {

@@ -24,6 +24,7 @@ from ..scientific_semantic_ir import (
 
 HARD_CODES = {
     "FORBIDDEN_KEYWORD",
+    "RESERVED_NAME_PREFIX",
     "RETIRED_KEYWORD",
     "RETIRED_OPERATOR_INDEX_SYNTAX",
     "BINDER_DOMAIN_INDEX_RETIRED",

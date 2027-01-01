@@ -23,4 +23,12 @@ adds it: 11 failed, 19 passed.
 - In the scratch prototype all 30 pass.
 - Correction needed in N01: `run` and `emit-qasm` print no line number for any
   diagnostic, so the test asserts the line only for `check`.
-- Next safe action: Adjudicator approval of Phase 2.
+- 2027-01-01: the Adjudicator approved Phase 2 with the N01 correction.
+
+## Phase 2 Green
+
+A lexer diagnostic in `lexer_identifiers.py` and one entry in `HARD_CODES`;
+the identifier table of the language specification. Tests unchanged since Red:
+30 passed.
+
+- Next safe action: Adjudicator approval of Phase 3.

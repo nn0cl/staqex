@@ -3,7 +3,8 @@
 Status: proposed 2027-01-01 for
 [LISS-0630](../issues/LISS-0630-source-name-overwrites-register-element.md),
 with [ADR 0237](../architecture/adr/0237-reserved-name-prefix.md). Approved the
-same day; Phase 1 Red is written.
+same day; implemented 2027-01-01. N01 was corrected with the Phase 2 approval:
+`run` and `emit-qasm` print no line for any diagnostic.
 
 ## Acceptance
 
@@ -11,7 +12,8 @@ same day; Phase 1 Red is written.
 Scenario: N01 the reported program is rejected
   Given a program that declares State __register_reg_0 beside a register reg
   When check, run or emit-qasm is used
-  Then the command fails with RESERVED_NAME_PREFIX and the line of the name
+  Then the command fails with RESERVED_NAME_PREFIX and the name
+  And check also reports the line of the name
   And nothing is simulated and no QASM is produced
 
 Scenario: N02 every kind of declaration is covered
