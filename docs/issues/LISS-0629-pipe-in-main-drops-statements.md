@@ -203,3 +203,8 @@ The Adjudicator approved Phase 3 ("Phase 3 へ進む"). Two conditions in
 [Review summary](../collaboration/reviews/2027-01-01-liss-0629-phase3-review.md).
 Sixteen further `run` / `inspect` probes gave the same result as
 statement-by-statement execution.
+
+On 6d8855c4, the same environment: full suite 3323 passed, specification
+verification 161/161, repository sanity and pull request checks passed, and the
+outputs over the 100 examples are the same as at Phase 2. `origin/main` was
+3c55c2d5.
