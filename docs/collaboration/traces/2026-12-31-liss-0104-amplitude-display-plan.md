@@ -134,3 +134,7 @@ LISS-0628) take `main`'s newer text.
   equal those of Phase 2.
 - Records synchronized: specification status, ADR 0233 amendment, decision
   register, LISS-0104.
+
+Verification of `b431db41` (2027-01-01, Python 3.12.6, macOS): `pytest tests/`
+3336 passed, spec 161/161, the repository sanity steps and the PR-only check
+passed. This record is a later, documentation-only commit.
