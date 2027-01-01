@@ -3,8 +3,9 @@
 ## Request
 
 - Date: 2027-01-01
-- User request: design the fix, then Phase 1 Red ("承認して Red へ")
-- Current phase: Phase 1 Red, awaiting test review
+- User request: design the fix, Phase 1 Red ("承認して Red へ"), Phase 2
+  ("実装に進む")
+- Current phase: Phase 2 Green
 - Canonical issue or work plan:
   [LISS-0629](../../issues/LISS-0629-pipe-in-main-drops-statements.md)
 - AI planning record: AIP-LISS-0629-001 (in the issue)

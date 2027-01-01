@@ -1,6 +1,6 @@
 # LISS-0629: a `|>` anywhere in `main` drops every statement-form operation
 
-- Status: Phase 1 Red 2027-01-01, awaiting test review. Priority P0
+- Status: Phase 2 Green 2027-01-01; Phase 3 not started. Priority P0
   (silent wrong result; proposed). Found 2027-01-01 by the separate context that
   checked the last gap of
   [LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md).
@@ -178,3 +178,12 @@ show the defect. The R07 unit reports `PHYSICS_IR_PROVENANCE_ERROR` with and
 without `|>`.
 
 `Snapshot` requires a sink (`Snapshot x to stdout`).
+
+## Phase 2 Green (2027-01-01)
+
+The Adjudicator approved the implementation ("実装に進む"). One production file
+changed, `runtime/evaluation/orchestration.py`: every plan family now applies
+the deferral rule through one helper, and local evolution also requires the
+terminal `Measure`. No test was edited. The new tests (15 passed) and the plan
+and deferral tests (377 passed, including the new ones) were run before the
+commit.

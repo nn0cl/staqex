@@ -9,9 +9,17 @@ from __future__ import annotations
 
 from typing import Any, TextIO
 
-from ...ast_nodes import CompilationUnit
+from ...ast_nodes import CompilationUnit, Measure
 from . import plan_eligibility
 from .context import EvaluatorContext
+
+
+def _main_may_be_deferred(context: EvaluatorContext, unit: CompilationUnit) -> bool:
+    """The deferred path skips every statement that is not a needed StateBind."""
+
+    return unit.main is not None and context._main_deferred_eligible(
+        unit.main.body.stmts
+    )
 
 
 def execute_canonical_unit(
@@ -71,6 +79,8 @@ def execute_pure_transformation_plan(
     context._require_runtime_plan_family(
         plan, "pure_transformation", "transformations"
     )
+    if not _main_may_be_deferred(context, unit):
+        return context._run_legacy_ast_body(unit, stdout=stdout)
     return context._execute_deferred_state_measure_plan(unit, stdout=stdout)
 
 
@@ -84,9 +94,7 @@ def execute_control_mixture_plan(
     """Execute canonical single-level control mixtures."""
 
     context._require_runtime_plan_family(plan, "control_mixture", "controls")
-    if not context._main_deferred_eligible(
-        unit.main.body.stmts if unit.main else []
-    ):
+    if not _main_may_be_deferred(context, unit):
         return context._run_legacy_ast_body(unit, stdout=stdout)
     return context._execute_deferred_state_measure_plan(unit, stdout=stdout)
 
@@ -101,7 +109,10 @@ def execute_evolution_plan(
     """Execute canonical local evolution before terminal Measure."""
 
     context._require_runtime_plan_family(plan, "evolution", "evolutions")
-    if not plan_eligibility.is_minimal_local_evolution(unit):
+    # `inspect` removes the terminal Measure, which the deferred path needs.
+    if not plan_eligibility.is_minimal_local_evolution(unit) or not isinstance(
+        unit.main.body.stmts[-1], Measure
+    ):
         return context._run_legacy_ast_body(unit, stdout=stdout)
     return context._execute_deferred_state_measure_plan(
         plan_eligibility.project_runtime_unit(
@@ -120,9 +131,7 @@ def execute_binder_plan(
     """Execute the bounded local State/Measure slice around an operator binder."""
 
     context._require_runtime_plan_family(plan, "binder", "binders")
-    if unit.main is None or not context._main_deferred_eligible(
-        unit.main.body.stmts
-    ):
+    if not _main_may_be_deferred(context, unit):
         return context._run_legacy_ast_body(unit, stdout=stdout)
     return context._execute_deferred_state_measure_plan(
         plan_eligibility.binder_runtime_unit(unit), stdout=stdout
@@ -139,7 +148,9 @@ def execute_callable_plan(
     """Execute the bounded local callable/object State/Measure slice."""
 
     context._require_runtime_plan_family(plan, "callable", "callables")
-    if not plan_eligibility.is_deferred_callable_eligible(unit):
+    if not _main_may_be_deferred(
+        context, unit
+    ) or not plan_eligibility.is_deferred_callable_eligible(unit):
         return context._run_legacy_ast_body(unit, stdout=stdout)
     return context._execute_deferred_state_measure_plan(unit, stdout=stdout)
 
