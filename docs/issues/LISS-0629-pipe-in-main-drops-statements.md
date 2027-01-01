@@ -187,3 +187,11 @@ the deferral rule through one helper, and local evolution also requires the
 terminal `Measure`. No test was edited. The new tests (15 passed) and the plan
 and deferral tests (377 passed, including the new ones) were run before the
 commit.
+
+On 6f763e8f, Python 3.12.6, local macOS: full suite 3323 passed, specification
+verification 161/161, repository sanity and pull request checks passed. Over
+the 100 examples, eight `run` / `inspect` outputs differ from 3c55c2d5 (the
+same as prototype B): six commands on five programs no longer end in a
+traceback, and two `run`s write their `Inspect` output again; no measured value
+changed. Twenty-nine probe programs combining the triggers and statement
+kinds behave as statement-by-statement execution does.
