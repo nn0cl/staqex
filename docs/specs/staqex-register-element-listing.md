@@ -83,5 +83,6 @@ Scenario: L07 the simulated state is unchanged
 - Rule 3 hides a user's own `State __u` too, and a source name can collide with
   a wire name
   ([LISS-0630](../issues/LISS-0630-source-name-overwrites-register-element.md),
-  fact check pending). Reserving the `__` prefix would make rule 3 exact.
+  confirmed). Fix it first, by rejecting source names that start with `__`;
+  rule 3 then hides compiler names only.
 - Rule 4 still withholds the table after a function call statement.

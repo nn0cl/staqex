@@ -1,9 +1,9 @@
 # LISS-0630: a source name can overwrite a register element
 
-- Status: fact check pending
+- Status: proposed; fact checked
 - Phase: none (no fix approved)
-- Type: bug (suspected)
-- Priority: to be decided
+- Type: bug
+- Priority: P0 proposed (silent wrong result)
 - Initial planning size: S
 - Current planning size: S
 - Owner or agent: Claude
@@ -48,4 +48,24 @@ Whether, when, and in which issue to fix this.
 
 ## Fact check
 
-Pending.
+2027-01-01, separate context (subagent) at 30d03697 (compiler equal to
+`origin/main` `ce647374`). Confirmed.
+
+- Cause: element wires are ordinary coordinate names, and the lexer accepts any
+  name that starts with `_`. Nothing reserves the prefix.
+- Worse case, also reproduced by the parent: with
+  `State __register_reg_0 = |0>` declared before the `ForEach`, the loop reuses
+  the wire. `run` gives 1; the emitted QASM measures the untouched `q[2]`,
+  which is 0.
+- Other `__` spellings tried (register, loop variable, function, `State __u`,
+  `State __expr_stmt`, `Operator __G`) gave no wrong value. Not exhaustive.
+- No specification read states a rule either way. No `.sqx` under `examples/`
+  and no test source uses a `__` name in a program.
+
+Options: (1) reject every source name that starts with `__`, recommended;
+(2) reject only `__register_` and `__foreach_`; (3) generate names the lexer
+cannot produce, which changes F01, ADR 0236 and tests.
+
+Not checked: class methods, dynamic-lane bodies, collisions with other
+generated names, imports across modules, whether a compiler step lexes
+generated `__` names again.

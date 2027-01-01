@@ -1,8 +1,8 @@
 # LISS-0631: a register declared in a user function stops the simulator
 
-- Status: fact check pending
+- Status: proposed; fact checked
 - Phase: none (no fix approved)
-- Type: bug (suspected)
+- Type: bug
 - Priority: to be decided
 - Initial planning size: S
 - Current planning size: S
@@ -53,4 +53,18 @@ Whether, when, and in which issue to fix this.
 
 ## Fact check
 
-Pending.
+2027-01-01, separate context (subagent) at 30d03697 (compiler equal to
+`origin/main` `ce647374`). Confirmed; the parent did not reproduce it again.
+
+- Cause: the `main` loop skips a `QubitRegister` declaration; the user-function
+  loop (`bind_user_function`) evaluates `system()` and fails. Register sizes are
+  also collected from `main` only.
+- A declaration alone fails the same way. `ForEach` in a function with a
+  register parameter gives `unsupported stmt in fn f: ForEachStmt`. An uncalled
+  function runs. `emit-qasm` succeeds on the reproduction with only the measure.
+- No specification searched requires or forbids it.
+
+Options: (1) reject register declarations and `ForEach` outside `main` at
+compile time, recommended; (2) support them, which needs a design for
+frame-local registers; (3) only skip the declaration, which leaves `ForEach`
+failing.
