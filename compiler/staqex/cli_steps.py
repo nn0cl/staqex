@@ -8,12 +8,20 @@ from typing import Any, TextIO
 
 from .runtime.evaluation.errors import KernelDiagnosticError, KernelError
 from .runtime.evaluator import Evaluator
-from .stage_observation_port import AmplitudeTable, StageObservation
+from .stage_observation_port import (
+    AmplitudesWithheld,
+    AmplitudeTable,
+    StageObservation,
+)
 from .stdlib.io_ops import format_marginal_table
 
 _WITHHELD = {
-    "environment": "a discarded coordinate was entangled with the rest",
-    "unlisted": "rows differ only in a value that is not listed",
+    AmplitudesWithheld.ENVIRONMENT: (
+        "a discarded coordinate was entangled with the rest"
+    ),
+    AmplitudesWithheld.UNLISTED_VALUE: (
+        "rows differ only in a value that is not listed"
+    ),
 }
 
 

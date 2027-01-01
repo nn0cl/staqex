@@ -7,7 +7,7 @@
 - Initial/current planning size: L / L
 - Owner/agent: unassigned
 - Adjudicator decision points: checkpoint/diagnostic capabilities; each Slice/phase
-- Status/phase: **in progress**; the first part of Slice C (`inspect --steps`) is implemented, the other Slices are not started (`phase-0-design`)
+- Status/phase: **in progress**; Slice C is implemented in two parts (`inspect --steps` and `--amplitudes`), the other Slices are not started (`phase-0-design`)
 - Type/priority/size: diagnostics tooling / P1 / L
 - Depends on: LISS-0087, LISS-0094 and LISS-0103
 - Branch: `codex/liss-0104-debugger-design` (design); implementation: first part of Slice C
@@ -72,3 +72,17 @@ At `6caa5b0c`, macOS arm64, Python 3.12.6: 13 repository sanity steps passed, sp
 - Depends on LISS-0610 (done) and on LISS-0611 to LISS-0613 reaching `main`. Related defect: [LISS-0614](LISS-0614-discard-of-entangled-coordinate.md); the display does not depend on its fix.
 - Implementation plan after approval: Red for the nine scenarios; then a flag for an inexact reduction, an amplitude field on the observation port, the printer and the option.
 - 2026-12-31: [implementation plan](../collaboration/traces/2026-12-31-liss-0104-amplitude-display-plan.md) proposed; Red not approved.
+
+## Implementation of the amplitude display, 2027-01-01
+
+`inspect --steps --amplitudes` is implemented under
+[ADR 0233](../architecture/adr/0233-observed-amplitudes.md) and the
+[specification](../specs/staqex-simulator-amplitude-observation.md). Red, Green
+and Refactor are recorded in the
+[trace](../collaboration/traces/2026-12-31-liss-0104-amplitude-display-plan.md),
+the [review](../collaboration/reviews/2027-01-01-liss-0104-amplitude-phase3-review.md)
+is same-context. This part of Slice C is implemented; this issue stays open for
+its other slices.
+
+Open: `foreach` register elements are not listed, so such programs show no
+table ([LISS-0626](LISS-0626-steps-omit-foreach-register-elements.md)).

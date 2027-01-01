@@ -120,3 +120,17 @@ heading, and six decimals as `+0.707107+0.000000i`.
 ## Next Safe Action
 
 - Phase 3 when the Adjudicator approves; decide LISS-0626.
+
+## Phase 3 Refactor
+
+2027-01-01: the Adjudicator asked to return to the amplitude display. `main`
+(`1c70f102`) was merged in; the two conflicting issue files (LISS-0627,
+LISS-0628) take `main`'s newer text.
+
+- Refactor: the `AmplitudesWithheld` enum and `_listed_names`. Tests unchanged.
+- Over the 100 examples, exit code, standard output and standard error of
+  `inspect --steps --amplitudes` are equal before and after: 95 run, 35 print a
+  table, 1 withholds for the environment, 5 for an unlisted value. The counts
+  equal those of Phase 2.
+- Records synchronized: specification status, ADR 0233 amendment, decision
+  register, LISS-0104.

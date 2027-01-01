@@ -7,6 +7,7 @@ from typing import Any, Callable, Iterator, Sequence
 from ...stage_observation_port import (
     AmplitudeRow,
     AmplitudeTable,
+    AmplitudesWithheld,
     StageObservation,
 )
 from ..environment import has_environment
@@ -32,13 +33,13 @@ def observed_statements(
 
 
 def _observation(context: Any, stmt: Any, joint: Any) -> StageObservation:
-    table, withheld = _amplitudes(joint)
+    names = _listed_names(joint)
+    table, withheld = _amplitudes(joint, names)
     return StageObservation(
         line=stmt.span.line,
         marginals=tuple(
             (name, tuple(joint.marginal(name).items()))
-            for name in joint.variables()
-            if not name.startswith("__")
+            for name in names
         ),
         mixed_states=tuple(sorted(context.mixed_states)),
         vacuum=joint.is_vacuum(),
@@ -47,17 +48,24 @@ def _observation(context: Any, stmt: Any, joint: Any) -> StageObservation:
     )
 
 
-def _amplitudes(joint: Any) -> tuple[AmplitudeTable | None, str | None]:
+def _listed_names(joint: Any) -> tuple[str, ...]:
+    """Coordinates that are reported; ``__`` names are internal."""
+
+    return tuple(n for n in joint.variables() if not n.startswith("__"))
+
+
+def _amplitudes(
+    joint: Any, names: tuple[str, ...]
+) -> tuple[AmplitudeTable | None, AmplitudesWithheld | None]:
     """Return the table, or why it is not shown (ADR 0233, LISS-0104)."""
 
-    names = tuple(n for n in joint.variables() if not n.startswith("__"))
     if joint.is_vacuum() or not names:
         return None, None
     if has_environment(joint.worlds):
-        return None, "environment"
+        return None, AmplitudesWithheld.ENVIRONMENT
     worlds = joint.merge_support().worlds
     if _differ_only_in_unlisted(worlds, names):
-        return None, "unlisted"
+        return None, AmplitudesWithheld.UNLISTED_VALUE
     # A stored factor of 1 changes nothing, so it gets no column.
     factor_names = tuple(
         name

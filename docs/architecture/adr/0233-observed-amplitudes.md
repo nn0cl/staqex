@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted by the Adjudicator on 2026-12-28 with the specification. Implementation is not approved yet.
+Accepted by the Adjudicator on 2026-12-28 with the specification. Amended 2026-12-31 (below). Implemented 2027-01-01.
 
 ## Context
 
@@ -23,3 +23,16 @@ ADR 0231 observes the state after each statement and left amplitudes out. The si
 ## Consequences
 
 The display depends on LISS-0611 to LISS-0613 reaching `main`: before them, some statements copy a coordinate instead of taking it over, and an independent discard loses phases.
+
+## Amendment, 2026-12-31: how decision 2 is met
+
+Approved by the Adjudicator with the implementation plan. LISS-0614
+([ADR 0234](0234-discard-keeps-environment.md)) removed the inexact reduction:
+an entangled discarded coordinate now stays in the rows as hidden environment.
+Decision 2 therefore reads: amplitudes are withheld when a row carries a hidden
+environment coordinate, because the visible coordinates are then mixed. The
+kernel records no flag. The environment is never removed, so later blocks stay
+withheld, also when a newly bound State is pure by itself.
+
+Amplitudes are also withheld when rows with equal listed values differ in an
+internal `__` value.

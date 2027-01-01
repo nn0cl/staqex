@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Protocol
+
+
+class AmplitudesWithheld(Enum):
+    """Why a statement is reported without amplitudes."""
+
+    ENVIRONMENT = "environment"  # a discarded coordinate was entangled
+    UNLISTED_VALUE = "unlisted_value"  # rows differ only in a value not listed
 
 
 @dataclass(frozen=True)
@@ -37,8 +45,7 @@ class StageObservation:
     mixed_states: tuple[str, ...] = ()
     vacuum: bool = False
     amplitudes: AmplitudeTable | None = None
-    # "environment" or "unlisted" when the amplitudes are not shown.
-    amplitudes_withheld: str | None = None
+    amplitudes_withheld: AmplitudesWithheld | None = None
 
 
 class ExecutionObserverPort(Protocol):
