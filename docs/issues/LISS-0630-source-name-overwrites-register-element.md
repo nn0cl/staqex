@@ -1,6 +1,6 @@
 # LISS-0630: a source name can overwrite a register element
 
-- Status: proposed; fact checked
+- Status: design proposed; fact checked
 - Phase: none (no fix approved)
 - Type: bug
 - Priority: P0 proposed (silent wrong result)
@@ -11,7 +11,7 @@
 - Parent issue: none
 - Depends on: none
 - Blocks: none
-- Related branch: codex/liss-0626-register-element-listing (records only)
+- Related branch: codex/liss-0630-reserved-names
 
 ## Observations
 
@@ -69,3 +69,11 @@ cannot produce, which changes F01, ADR 0236 and tests.
 Not checked: class methods, dynamic-lane bodies, collisions with other
 generated names, imports across modules, whether a compiler step lexes
 generated `__` names again.
+
+## Design, 2027-01-01
+
+The Adjudicator decided to fix this before LISS-0626. Proposed:
+[ADR 0237](../architecture/adr/0237-reserved-name-prefix.md) and the
+[specification](../specs/staqex-reserved-name-prefix.md), N01-N06. Not
+approved. Planning size: S (the lexer and the hard-code list). Phases after
+approval: Red (`tests/test_liss_0630_reserved_prefix_red.py`), Green, Refactor.
