@@ -1,6 +1,6 @@
 # LISS-0629: a `|>` anywhere in `main` drops every statement-form operation
 
-- Status: implemented 2027-01-01, Phase 3 done; not merged. Priority P0
+- Status: done 2027-01-01 (PR #656 merged, 787b9242). Priority P0
   (silent wrong result; proposed). Found 2027-01-01 by the separate context that
   checked the last gap of
   [LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md).
@@ -208,3 +208,17 @@ On 6d8855c4, the same environment: full suite 3323 passed, specification
 verification 161/161, repository sanity and pull request checks passed, and the
 outputs over the 100 examples are the same as at Phase 2. `origin/main` was
 3c55c2d5.
+
+## Completion (2027-01-01)
+
+[PR #656](https://github.com/nn0cl/staqex/pull/656) was merged on the
+Adjudicator's instruction ("通ったらマージして") after its three checks passed,
+with no reviews or comments, as merge commit 787b9242. Recording completion was
+approved ("完了を記録する"). AIP-LISS-0629-001 has no actual values (no per-task
+measure exposed).
+
+Left open, with no issue of its own yet: errors in bindings that nothing needs
+are not reported.
+
+Process review: no operating-contract deviation or operational problem found.
+
