@@ -1,8 +1,17 @@
 # LISS-0629: a `|>` anywhere in `main` drops every statement-form operation
 
-- Status: proposed; reproduced. Proposed priority P0 (silent wrong result).
-  Found 2027-01-01 by the separate context that checked the last gap of
+- Status: design proposed 2027-01-01; awaiting the Adjudicator. Priority P0
+  (silent wrong result; proposed). Found 2027-01-01 by the separate context that
+  checked the last gap of
   [LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md).
+- Type: bug. Planning size: M (initial and current).
+- Related: [LISS-0621](LISS-0621-example-tracebacks.md) (same cause for five
+  of its tracebacks).
+- Related branch: `codex/liss-0629-pipe-design`.
+- Proposed specification:
+  [statements in `main` are never skipped](../specs/staqex-main-statements-take-effect.md).
+
+The title names the first form found. The defect is wider (next section).
 
 ## Observed
 
@@ -34,8 +43,113 @@ those two files.
 
 ## Acceptance notes
 
-Not defined.
+See the proposed specification.
 
 ## Adjudicator decision points
 
 Whether, when, and in which order with the other projection issues to fix this.
+
+## Design intake (2027-01-01)
+
+At `origin/main` 3c55c2d5, Python 3.12.6, `run --seed 1`, compared with the
+same program executed statement by statement (the loop `inspect --steps` uses).
+
+Cause (read and reproduced by the designer; fact check below):
+`runtime/evaluation/orchestration.py` chooses a plan family. The
+`pure_transformation` and `callable` handlers call the deferred executor without
+checking the statement list; `control_mixture` and `binder` check it
+(`_main_deferred_eligible`). The deferred executor runs only `StateBind`s and
+skips every other statement without a diagnostic.
+
+So the trigger is not only `|>`: **declaring any function, even an unused one,**
+selects `callable` when `main` contains a call, and `apply(X, x)` is one.
+
+| `main` has, besides the named statement | `apply` / `capply` statement |
+|---|---|
+| nothing else | correct |
+| an unused `fn` or `class` declaration (not `enum` or `struct`) | skipped |
+| a call of a `fn` | skipped |
+| `|>` (with a function, a builtin, or `r |> qft`) | skipped |
+| `Mix`, or `Evolve` | correct |
+
+Also skipped with a `fn` declared: a statement call of a user function; a
+`ForEach` whose body does not act on its element (statement-by-statement
+execution rejects it); a failing `project` whose result is unused (no error,
+`run` prints 0); an `Inspect` binding that nothing else reads (A09 and S01
+`main_route_interference` lose their `Inspect` output). `Snapshot` is skipped
+too.
+
+`inspect` ends in `AssertionError` on four examples (A04, A09, B17, S01
+`main_route_interference`), and `run` and `inspect` end in `AttributeError` on
+S01 `protocol/compose.sqx`, which has no `main`.
+
+Separate observation: a statement call inside a `fn` body (`fn flip(a: State) ->
+State { apply(X, a) return a }`) stops statement-by-statement execution with
+``unsupported stmt in fn `flip`: ExprStmt``, at 3c55c2d5.
+
+The program under "Observed" needs `pub fn main() -> Unit { ... }` to parse;
+under the fix it ends in ``unitary must be an Operator / gate name``, as it
+does statement by statement. Programs with a statement call of a user function
+likewise start to fail instead of skipping it.
+
+### Options compared
+
+Both were applied to throwaway copies of 3c55c2d5. The full suite passed on
+both (3308 passed). `run --seed 1` and `inspect` were compared over the 100
+`.sqx` files under `examples/`.
+
+| | A: only binds and `Measure` may be deferred | B: the rule the other families already use |
+|---|---|---|
+| Skipped statements and `ForEach` | fixed | fixed |
+| Skipped `Inspect` and failing `project` | not fixed (`project` not run on A) | fixed |
+| `AssertionError` on four examples | fixed | fixed |
+| `compose.sqx` traceback | not fixed | fixed |
+| Example outputs that change | 4 (the crashes) | 8 (crashes, plus restored `Inspect` output in 2 `run`s) |
+
+Recommendation: B. One rule then decides deferral for every family, and it is
+the rule [LISS-0614](LISS-0614-discard-collapses-entangled-state.md) already
+relies on for `project`. No example changes its measured value.
+
+### AI planning record AIP-LISS-0629-001
+
+- Status: proposed
+- Created by: Claude Code, local repository; model as displayed: Sonnet 5.6;
+  reasoning setting: N/A (not displayed to the agent)
+- Created at: 2027-01-01
+- Planning size: M
+- Intended route and scope: Feature Path, Phase 1 Red, Phase 2, Phase 3; the
+  plan dispatch in `orchestration.py`, its tests, and records
+- Estimated token range, midpoint and metric: N/A (no per-task measure exposed)
+- Estimation basis: small code change; several commands and families affected
+- Assumptions: option B; no language or ADR change
+- Confidence: medium-high; both options passed the existing suite
+- Revises: none. Superseded by: none
+
+## Fact check (2027-01-01)
+
+A separate context (subagent) received this record, the specification and the
+code, not the designer's reasoning. It changed nothing and did not run the test
+suite. It confirmed the cause, the table, the skipped statement kinds, the five
+tracebacks and option B's eight output changes; option A's results and the test
+counts were not checked. It added:
+
+1. `inspect` still ends in `AssertionError` on an evolution program under B
+   (`State evolved = Evolve (0) times 1 { 0 }`, `Measure evolved`):
+   `is_minimal_local_evolution` does not require a `Measure`, which `inspect`
+   removes.
+2. Deferred and statement-by-statement execution differ even without functions:
+   a binding nothing needs is not evaluated, so its error is not reported (an
+   unused norm of an unknown function). It found no difference in measured
+   values among programs that pass `check`.
+3. It recommends B plus the evolution requirement, and a separate decision on
+   evaluating every binding (option C: the only one that also reports those
+   errors; it changes the lazy evaluation of the deferred path; not tried).
+
+## B with the evolution requirement (2027-01-01)
+
+The designer added "the last statement is `Measure`" to the evolution handler in
+the throwaway copy of B. The `inspect` crash in item 1 is gone, the full suite
+passed (3308 passed), and the 100 examples give the same output as with B.
+This is the recommended fix, and what the proposed specification states. No
+production code or test in the repository has changed.
+
