@@ -1,6 +1,6 @@
 # Statements in `main` are never skipped
 
-Status: proposed 2027-01-01, not approved
+Status: approved 2027-01-01 for Phase 1 Red
 ([LISS-0629](../issues/LISS-0629-pipe-in-main-drops-statements.md)).
 
 ## Contract

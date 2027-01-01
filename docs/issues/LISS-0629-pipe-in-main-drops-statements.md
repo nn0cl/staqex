@@ -1,6 +1,6 @@
 # LISS-0629: a `|>` anywhere in `main` drops every statement-form operation
 
-- Status: design proposed 2027-01-01; awaiting the Adjudicator. Priority P0
+- Status: Phase 1 Red 2027-01-01, awaiting test review. Priority P0
   (silent wrong result; proposed). Found 2027-01-01 by the separate context that
   checked the last gap of
   [LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md).
@@ -8,7 +8,7 @@
 - Related: [LISS-0621](LISS-0621-example-tracebacks.md) (same cause for five
   of its tracebacks).
 - Related branch: `codex/liss-0629-pipe-design`.
-- Proposed specification:
+- Specification:
   [statements in `main` are never skipped](../specs/staqex-main-statements-take-effect.md).
 
 The title names the first form found. The defect is wider (next section).
@@ -153,3 +153,28 @@ passed (3308 passed), and the 100 examples give the same output as with B.
 This is the recommended fix, and what the proposed specification states. No
 production code or test in the repository has changed.
 
+## Phase 1 Red (2027-01-01)
+
+The Adjudicator approved the design and Phase 1 ("承認して Red へ"). This
+approval covers the tests only.
+
+`tests/test_liss_0629_main_statements_red.py`, on 3c55c2d5 production code,
+Python 3.12.6: 14 failed, 1 passed.
+
+| Test | Result and reason |
+|---|---|
+| R01 (4 cases), R02 | measured 0, expected 1: the `apply` / `capply` is skipped |
+| R03 | `run` prints 0; without the `fn` it fails on the `ForEach` element |
+| R04 | `run` prints 0; without the call it fails in `project` |
+| R05 (2 cases) | the `Inspect` / `Snapshot` output is missing |
+| R06 (3 cases) | `AssertionError` in `observation_deferred.py` |
+| R07 (`run`, `inspect`) | `AttributeError`: the unit has no `main` |
+| R08 (guard) | passes: the deferred path runs the `State`-only `|>` program |
+
+The R04 program does not pass `check` (`LINEAR_IMPLICIT_DISCARD` for the unread
+result), and `run` executes it anyway. A version that names the result in
+`tracing_out` passes `check` but already fails as expected today, so it cannot
+show the defect. The R07 unit reports `PHYSICS_IR_PROVENANCE_ERROR` with and
+without `|>`.
+
+`Snapshot` requires a sink (`Snapshot x to stdout`).
