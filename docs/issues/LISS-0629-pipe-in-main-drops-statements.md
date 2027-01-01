@@ -1,6 +1,6 @@
 # LISS-0629: a `|>` anywhere in `main` drops every statement-form operation
 
-- Status: Phase 2 Green 2027-01-01; Phase 3 not started. Priority P0
+- Status: implemented 2027-01-01, Phase 3 done; not merged. Priority P0
   (silent wrong result; proposed). Found 2027-01-01 by the separate context that
   checked the last gap of
   [LISS-0627](LISS-0627-foreach-blocks-share-register-wires.md).
@@ -195,3 +195,11 @@ same as prototype B): six commands on five programs no longer end in a
 traceback, and two `run`s write their `Inspect` output again; no measured value
 changed. Twenty-nine probe programs combining the triggers and statement
 kinds behave as statement-by-statement execution does.
+
+## Phase 3 Refactor (2027-01-01)
+
+The Adjudicator approved Phase 3 ("Phase 3 へ進む"). Two conditions in
+`orchestration.py` were rewritten for reading; no behavior changes.
+[Review summary](../collaboration/reviews/2027-01-01-liss-0629-phase3-review.md).
+Sixteen further `run` / `inspect` probes gave the same result as
+statement-by-statement execution.

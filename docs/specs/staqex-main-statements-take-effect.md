@@ -1,6 +1,6 @@
 # Statements in `main` are never skipped
 
-Status: approved 2027-01-01 through Phase 2
+Status: implemented 2027-01-01
 ([LISS-0629](../issues/LISS-0629-pipe-in-main-drops-statements.md)).
 
 ## Contract

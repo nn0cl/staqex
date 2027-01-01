@@ -1295,3 +1295,17 @@ Record meta-level patterns only. No session transcripts.
   link the AI planning record before asking for Red approval.
 - Source issue or work plan: LISS-0627
 - Status: open
+
+## Lesson
+
+- Date: 2027-01-01
+- Class: shortcut-path-checks-its-precondition-at-every-entry
+- Pattern: a faster execution path that does only part of the work had a stated
+  precondition, and only some of its callers checked it. The others dropped
+  work without any diagnostic, and every blocking suite passed.
+- What later design or implementation must do: when adding or changing a caller
+  of a partial execution path, list all callers and show how each meets the
+  precondition; compare the shortcut with the full path over programs that
+  break the precondition.
+- Source issue or work plan: LISS-0629
+- Status: applied (every caller checks the rule)

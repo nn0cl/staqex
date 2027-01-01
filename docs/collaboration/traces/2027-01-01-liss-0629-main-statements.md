@@ -4,8 +4,8 @@
 
 - Date: 2027-01-01
 - User request: design the fix, Phase 1 Red ("承認して Red へ"), Phase 2
-  ("実装に進む")
-- Current phase: Phase 2 Green
+  ("実装に進む"), Phase 3 ("Phase 3 へ進む")
+- Current phase: Phase 3 done
 - Canonical issue or work plan:
   [LISS-0629](../../issues/LISS-0629-pipe-in-main-drops-statements.md)
 - AI planning record: AIP-LISS-0629-001 (in the issue)
@@ -50,4 +50,4 @@
 ## Verification
 
 - The new test file only: 14 failed, 1 passed, on 3c55c2d5 production code.
-- The full suite was not run for Phase 1.
+- The full suite was not run for Phase 1. Later runs are in the issue.
