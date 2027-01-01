@@ -70,7 +70,7 @@ while `run` succeeds; and a program with an H1 `theory` block and no
 
 ## Partly fixed (2027-01-01)
 
-[LISS-0629](LISS-0629-pipe-in-main-drops-statements.md), once merged, removes
+[LISS-0629](LISS-0629-pipe-in-main-drops-statements.md), merged, removes
 the four `AssertionError` cases and the `compose.sqx` `AttributeError`. The
 `inspect` tracebacks from uncaught `KernelError` and the H1 `theory` assertion
 remain. The status of this issue is unchanged.

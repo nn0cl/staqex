@@ -5,7 +5,7 @@
 - Date: 2027-01-01
 - User request: design the fix, Phase 1 Red ("承認して Red へ"), Phase 2
   ("実装に進む"), Phase 3 ("Phase 3 へ進む")
-- Current phase: Phase 3 done
+- Current phase: done (merged in PR #656)
 - Canonical issue or work plan:
   [LISS-0629](../../issues/LISS-0629-pipe-in-main-drops-statements.md)
 - AI planning record: AIP-LISS-0629-001 (in the issue)
