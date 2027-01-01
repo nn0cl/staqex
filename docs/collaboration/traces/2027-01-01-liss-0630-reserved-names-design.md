@@ -31,4 +31,9 @@ A lexer diagnostic in `lexer_identifiers.py` and one entry in `HARD_CODES`;
 the identifier table of the language specification. Tests unchanged since Red:
 30 passed.
 
-- Next safe action: Adjudicator approval of Phase 3.
+- 2027-01-01: the Adjudicator approved Phase 3.
+
+## Phase 3 Refactor
+
+The diagnostic moved to `_report_reserved_name`; tests unchanged, 30 passed.
+[Review](../reviews/2027-01-01-liss-0630-phase3-review.md), same context.

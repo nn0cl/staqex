@@ -1,6 +1,6 @@
 # LISS-0630: a source name can overwrite a register element
 
-- Status: implemented; Phase 3 pending; fact checked
+- Status: implemented and reviewed; not merged; fact checked
 - Phase: none (no fix approved)
 - Type: bug
 - Priority: P0 proposed (silent wrong result)
