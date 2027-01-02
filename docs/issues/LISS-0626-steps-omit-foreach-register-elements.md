@@ -44,3 +44,15 @@ the source declares (confirmed below).
 ## Adjudicator decision points
 
 Whether, when, and in which issue to show register elements.
+
+## Design, 2027-01-01
+
+- Proposed: [listing specification](../specs/staqex-register-element-listing.md),
+  scenarios L01-L07. Not approved.
+- Planning size: S. One presentation rule used by `cli_local.py` and
+  `stage_observation.py`, with the label derived next to `register_wires.py`.
+- Phases after approval: Red (`tests/test_liss_0626_register_listing_red.py`,
+  each test run before Green is requested), Green, Refactor.
+- Found during design:
+  [LISS-0630](LISS-0630-source-name-overwrites-register-element.md),
+  [LISS-0631](LISS-0631-register-in-user-function-stops.md).

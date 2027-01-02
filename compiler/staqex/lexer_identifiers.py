@@ -22,11 +22,32 @@ _SCIENTIFIC_ALIASES = {
 }
 
 
+# ADR 0237: the prefix belongs to names the compiler and the simulator create.
+_RESERVED_PREFIX = "__"
+
+
+def _report_reserved_name(self, lexeme: str, line: int, col: int) -> None:
+    self.diagnostics.append(
+        {
+            "code": "RESERVED_NAME_PREFIX",
+            "token": lexeme,
+            "line": line,
+            "col": col,
+            "message": (
+                f"`{lexeme}`: names starting with `{_RESERVED_PREFIX}` are reserved"
+            ),
+        }
+    )
+
+
 def _ident_or_keyword(self, line: int, col: int) -> None:
     start = self.i
     while not self._at_end() and self._is_ascii_identifier_part(self._peek()):
         self._advance()
     lexeme = self.source[start : self.i]
+
+    if lexeme.startswith(_RESERVED_PREFIX):
+        _report_reserved_name(self, lexeme, line, col)
 
     if lexeme in FORBIDDEN:
         self.diagnostics.append(

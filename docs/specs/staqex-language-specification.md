@@ -169,6 +169,7 @@ aligned for that inventory.
 | Encoding | UTF-8 | UTF-8, **NFC-normalized** on read | LISS-0069 |
 | Identifiers | ASCII `letter (letter \| digit)*` with `letter = [A-Za-z_]` | + restricted UAX #31 Unicode profile | LISS-0069 additive |
 | Case | Case-sensitive (`state` ≠ `State`) | Preserve | — |
+| Reserved prefix | Names starting with `__` are rejected (`RESERVED_NAME_PREFIX`, [ADR 0237](../architecture/adr/0237-reserved-name-prefix.md)) | Preserve | — |
 | Confusables | — | Public identifiers: confusable diagnostics | LISS-0069 |
 
 **During transition:** ASCII identifiers and ASCII Pauli atoms remain valid
